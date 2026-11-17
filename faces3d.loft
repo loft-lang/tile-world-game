@@ -1441,6 +1441,16 @@ fn card(out: vector<Face>, sprite: integer, bx: float, by: float, bz: float, yaw
                      (bx + rx, by, bz + rz, 1.0, 1.0), (bx - rx, by, bz - rz, 0.0, 1.0)], light);
 }
 
+// Something that lies on its side on the floor (a stick: `theme::thing_lies`): its picture flat
+// on the ground at (bx, by, bz), a hair over it, as long as a card of it would stand tall, its
+// top to the east.  It is in the world, and turns to no eye.
+fn laid(out: vector<Face>, sprite: integer, bx: float, by: float, bz: float, light: Lit) {
+  half = FURNITURE * 0.5;
+  up = by + 0.02;
+  face_at(out, sprite, [(bx - half, up, bz - half, 0.0, 1.0), (bx + half, up, bz - half, 0.0, 0.0),
+                        (bx + half, up, bz + half, 1.0, 0.0), (bx - half, up, bz + half, 1.0, 1.0)], light);
+}
+
 /// The cards of cells x0 ..= x1, y0 ..= y1 on layers z0 ..= z1, from `cl` and `lt` (as
 /// `faces_box`'s, the layers z0 ..= z1 enough), turned to face an eye looking `yaw`: what stands up
 /// but does not stop sight (a tree, a fence, an open door) and the stacks of things; the things
@@ -1491,7 +1501,9 @@ pub fn cards_box(g: const game::Game, cl: const Cells, lt: const Light, x0: inte
         for t in tile_world::things(w.w, x, y, z) {
           th = rules::thing_height(w, t);
           size = if th == 0 { ITEM } else { FURNITURE };
-          if moving || !theme::thing_moves(g.look, t) {
+          if theme::thing_lies(g.look, t) {
+            laid(out, theme::thing_sprite_at(g.look, t, w.now, rules::low(w, x, y, z)), (x as float) + 0.5, h, (y as float) + 0.5, light);
+          } else if moving || !theme::thing_moves(g.look, t) {
             card(out, theme::thing_sprite_at(g.look, t, w.now, rules::low(w, x, y, z)), (x as float) + 0.5, h,
                  (y as float) + 0.5, yaw, light, size);
           }

@@ -55,7 +55,10 @@ struct ThingLook {
   holding: vector<HeldLook>,
   sound: text,
   /// A bomb's frames while it is lit (its fuse spitting sparks), SPARK_MS apart; empty for none.
-  fused: vector<integer>
+  fused: vector<integer>,
+  /// On the floor it lies on its side (a stick): a view that stands things up as cards lays this
+  /// one down.  Its picture is drawn standing, as it is held.
+  lies: boolean = false
 }
 
 /// How long one frame of a lit fuse's sparks shows: faster than a flame's flicker.
@@ -236,7 +239,8 @@ pub fn load(raw: text, dir: text, k: const rules::Kinds) -> Theme? {
     fu = e.field("fused");
     for i in 0..fu.len() { fused += [sprite(th, fu.item(i).as_text())]; }
     th.things += [ThingLook { id: rules::thing_id(k, name), tile: tile, look: frames_of(th, e),
-                              holding: held, sound: sound, fused: fused }];
+                              holding: held, sound: sound, fused: fused,
+                              lies: if e.kind() == "JString" { false } else { e.field("lies").as_bool() ?? false } }];
   }
   tr = v.field("tracks");
   for sides in tr.keys() {
@@ -462,6 +466,13 @@ pub fn holding_sprite(th: const Theme, holder: integer, held: integer, now: inte
     if h.thing == held { return pick(h.look, now, low); }
   }
   -1
+}
+
+/// Whether thing `thing` lies on its side when it is on the floor (theme.json: `"lies": true`).
+pub fn thing_lies(th: const Theme, thing: integer) -> boolean {
+  look = th.things[thing];
+  if !look { return false; }
+  look.lies
 }
 
 /// The sound event moving thing `thing` makes, "" when the theme names none.

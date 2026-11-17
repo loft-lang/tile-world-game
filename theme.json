@@ -147,7 +147,7 @@
     "derailed_cart": "town:57",
     "lever_straight": "world:52",
     "lever_turn": "world:53",
-    "stick": "world:0",
+    "stick": { "tile": "world:0", "lies": true },
     "torch": "world:1",
     "bow": "world:66",
     "bomb": {
