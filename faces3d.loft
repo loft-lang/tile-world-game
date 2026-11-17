@@ -565,6 +565,7 @@ pub fn faces_box(g: const game::Game, cl: const Cells, lt: const Light, x0: inte
   stairs_up = rules::tr(w, "stairs_up");
   stairs_down = rules::tr(w, "stairs_down");
   bl = blocks(g);
+  fence = rules::tr(w, "fence");
   for z in z0..=z1 {
     sh = layer_light(lt, z);
     below = layer_light(lt, z - 1);
@@ -622,6 +623,9 @@ pub fn faces_box(g: const game::Game, cl: const Cells, lt: const Light, x0: inte
           face_at(out, s, [(fx, fz, fy, 0.0, 0.0), (fx + 1.0, fz, fy, 1.0, 0.0), (fx + 1.0, fz, fy + 1.0, 1.0, 1.0),
                         (fx, fz, fy + 1.0, 0.0, 1.0)], here);
         }
+        // A fence stands where it is built, as a wall does: from the cell's middle to each side
+        // another fence's cell lies on, or across the cell when it stands alone.
+        if k == fence && (ci & C_UP) != 0 { fence_panels(g, w, cl, out, x, y, z, fence, here); }
         // The ceiling over an open cell under rock.
         if from_below && whole(g, w, cl, x, y, z + 1) {
           up = game::kind_sprite(g, w, x, y, z + 1, true);
@@ -747,6 +751,43 @@ fn roof(g: const game::Game, w: const rules::Level, cl: const Cells, out: vector
     face_at(out, theme::tile_sprite(g.look, mat.tile), [(fx, u, fy + 1.0, 0.0, 1.0), (fx + 1.0, u, fy + 1.0, 1.0, 1.0),
                                                      (fx + 1.0, u, fy, 1.0, 0.0), (fx, u, fy, 0.0, 0.0)], dim(light, 0.7));
   }
+}
+
+// A fence's cell (x, y, z), standing where it is built.  Its picture is the one seen from the
+// front — a rail, the middle of three in its sheet with the run's left end (a post) before it and
+// its right end after it — not the 2D's, which shows a fence from above.  Along a straight run
+// every cell is a whole picture, the run's two ends with their posts; where a run turns or
+// meets another, the cell has half a rail towards each fence beside it.
+fn fence_panels(g: const game::Game, w: const rules::Level, cl: const Cells, out: vector<Face>, x: integer, y: integer, z: integer,
+                fence: integer, light: Lit) {
+  mi = materials::at(g.mats, w.w, x, y, z);
+  tile = if mi >= 0 { (g.mats.list[mi] ?? materials::none_material()).tile } else { 0 };
+  rail = if tile > 0 { theme::tile_sprite(g.look, tile) } else { game::kind_sprite(g, w, x, y, z, false) };
+  first = if tile > 0 { theme::tile_sprite(g.look, tile - 1) } else { rail };
+  last = if tile > 0 { theme::tile_sprite(g.look, tile + 1) } else { rail };
+  fx = x as float;
+  fy = y as float;
+  west = kind_at(g, w, cl, x - 1, y, z) == fence;
+  east = kind_at(g, w, cl, x + 1, y, z) == fence;
+  north = kind_at(g, w, cl, x, y - 1, z) == fence;
+  south = kind_at(g, w, cl, x, y + 1, z) == fence;
+  across = ((fx, fy + 0.5), (fx + 1.0, fy + 0.5));
+  along = ((fx + 0.5, fy), (fx + 0.5, fy + 1.0));
+  if !north && !south {
+    // a run from west to east, or a fence on its own: a post where the run ends
+    panel(out, if west { rail } else { first }, across.0, across.1, z, 0.0, 0.5, 0.0, 1.0, light);
+    panel(out, if east { rail } else { last }, across.0, across.1, z, 0.5, 1.0, 0.0, 1.0, light);
+    return;
+  }
+  if !west && !east {
+    panel(out, if north { rail } else { first }, along.0, along.1, z, 0.0, 0.5, 0.0, 1.0, light);
+    panel(out, if south { rail } else { last }, along.0, along.1, z, 0.5, 1.0, 0.0, 1.0, light);
+    return;
+  }
+  if west { panel(out, rail, across.0, across.1, z, 0.0, 0.5, 0.0, 1.0, light); }
+  if east { panel(out, rail, across.0, across.1, z, 0.5, 1.0, 0.0, 1.0, light); }
+  if north { panel(out, rail, along.0, along.1, z, 0.0, 0.5, 0.0, 1.0, light); }
+  if south { panel(out, rail, along.0, along.1, z, 0.5, 1.0, 0.0, 1.0, light); }
 }
 
 // --- Block houses ---
@@ -1146,6 +1187,7 @@ pub fn cards_box(g: const game::Game, cl: const Cells, lt: const Light, x0: inte
                  heights: const vector<float> = []) -> vector<Face> {
   w = g.world;
   out: vector<Face> = [];
+  fence = rules::tr(w, "fence");
   wd = x1 - x0 + 1;
   ht = y1 - y0 + 1;
   for z in z0..=z1 {
@@ -1158,7 +1200,8 @@ pub fn cards_box(g: const game::Game, cl: const Cells, lt: const Light, x0: inte
         light = lit(sh, x, y);
         base = (z as float) + STEP * (rise_of(ci) as float);
         if len(heights) > 0 { base = heights[((z - z0) * ht + (y - y0)) * wd + (x - x0)] ?? base; }
-        if (ci & C_UP) != 0 && (ci & C_SOLID) == 0 {
+        // (a fence is no card: it stands in the world as a wall does, `fence_panels`)
+        if (ci & C_UP) != 0 && (ci & C_SOLID) == 0 && k != fence {
           card(out, game::kind_sprite(g, w, x, y, z, false), (x as float) + 0.5, base, (y as float) + 0.5, yaw, light);
           // two tiles tall (a tall tree): its upper tile on top of it
           mi = materials::at(g.mats, w.w, x, y, z);
