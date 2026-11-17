@@ -29,6 +29,7 @@ graphics           loft-libs-graphics   main
 gridmesh           loft-libs-graphics   main
 gpu                loft-libs-graphics   main
 gpu_gl             loft-libs-graphics   main
+gpu_metal          loft-libs-graphics   main
 gpu_record         loft-libs-graphics   main
 scene3d            loft-libs-graphics   main
 mesh3d             loft-libs-assets     main

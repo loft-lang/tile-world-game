@@ -12,6 +12,7 @@ use render3d;
 use fixedview;
 use raster3d;
 use gpu_gl;
+use gpu_metal;
 use imaging;
 use playlog;
 
@@ -228,16 +229,27 @@ fn main() {
     picture(game, shot);
     return;
   }
-  if !screen::open(game::W, game::H, 4, "tile_world - the first climb", fill: true) {
+  // The fixed camera from the south (fixedview.loft), drawn on the GPU where one opens (scene3d):
+  // a Mac through Metal (gpu_metal), every other machine through OpenGL; TW_GPU=gl asks for
+  // OpenGL on a Mac too, TW_GPU=0 keeps the CPU, the Tanmatsu's view (SCENE_CONTRACT.md).
+  fv = fixedview::view();
+  on_gpu = env_variable("TW_GPU") ?? "";
+  backend = if gpu_metal::table() != 0 && on_gpu != "gl" { gpu_metal::table() } else { gpu_gl::table() };
+  if on_gpu != "0" { fixedview::use_gpu(fv, backend); }
+  // The game in that view's own window, and no other (`solo`): the 2D window is opened only
+  // where the view has none (no GPU, TW_GPU=0) or TW_VIEW=flat asks for the flat picture.
+  solo = (env_variable("TW_VIEW") ?? "") != "flat" && fixedview::open_window(fv);
+  if !solo && !screen::open(game::W, game::H, 4, "tile_world - the first climb", fill: true) {
     println("this machine has no screen loft can open (no display?)");
     return;
   }
   audio::init(44100);
   _ = audio::start();
-  window_keys = screen::has_keys();
+  window_keys = solo || screen::has_keys();
   if !window_keys { _ = input::device_open(); }
   // No title screen (owner, 2026-11-16: Kenney is thanked in the game itself, a way to be found).
-  size = fit_display(game);
+  size = (game::W, game::H);
+  if !solo { size = fit_display(game); }
   timing = Timing { frames: 0, draw: 0, copy: 0, show: 0, since: ticks() };
   // Which world (WORLD.md): TW_WORLD names one; in a browser the page the play server served
   // (/orbury, /demo) says which, as `world <start place>` on the host's input before the game
@@ -264,43 +276,47 @@ fn main() {
   // The first-person view (render3d.loft): V in a browser page; what the GPU holds for it.
   v3 = render3d::view();
   gpu = render3d::gpu();
-  // The fixed camera from the south (fixedview.loft): F5, or TW_VIEW=fixed to start in it.
-  fv = fixedview::view();
   // The game is seen in 3D (owner, 2026-11-16: the 2D view goes — it does not work with the 3D
   // work).  It starts in this view, the editor too (its keys; its pointer and panel not yet); the
   // flat picture is left only where no 3D draws yet: the hero out on a field's ground.  TW_VIEW=flat starts without it, while those last.
   // (Not in a browser page: there this view came up black with the game served to a headless
   // Chrome, 2026-11-16; a page's 3D is the first-person view, F1.)
-  if (env_variable("TW_VIEW") ?? "") != "flat" && !tiles::on_display(game.surface) { fv.on = true; }
+  if solo || ((env_variable("TW_VIEW") ?? "") != "flat" && !tiles::on_display(game.surface)) { fv.on = true; }
   // In a page the game starts in the first-person view, drawn by the page's GPU.
-  if (env_variable("TW_VIEW") ?? "") != "flat" { _ = render3d::start(v3, gpu, game); }
-  // Drawn on the GPU in the device's own window where it opens (scene3d), on the CPU through
-  // screen where it does not; TW_GPU=0 keeps the CPU, the Tanmatsu's view (SCENE_CONTRACT.md).
-  if (env_variable("TW_GPU") ?? "") != "0" { fixedview::use_gpu(fv, gpu_gl::table()); }
-  pointing = screen::has_pointer();
+  if !solo && (env_variable("TW_VIEW") ?? "") != "flat" { _ = render3d::start(v3, gpu, game); }
+  pointing = !solo && screen::has_pointer();
   aim(game, view, size);
   game::draw(game);
   mask(game);
-  present(game, size, timing);
+  if !solo { present(game, size, timing); }
   fixed_shot = env_variable("TW_FIXEDSHOT") ?? "";
   fixed_frames = 0;
   last = ticks() / 1000;
   was_at = (-1, -1);
   was_buttons = 0;
   panel_changed = false;
-  while screen::poll(15) {
-    at_ptr = screen::pointer();
-    btn = screen::buttons();
-    typed_now = screen::typed();
+  nothing: vector<boolean> = [for _ in 0..256 { false }];
+  while if solo { fixedview::has_window(fv) } else { screen::poll(15) } {
+    at_ptr = (0, 0);
+    btn = 0;
+    typed_now = "";
+    if !solo {
+      at_ptr = screen::pointer();
+      btn = screen::buttons();
+      typed_now = screen::typed();
+    }
     if window_keys {
-      raw = fixedview::keys(fv, screen::keys());
+      // the view's window takes its own events here, and closed by its owner it ends the game
+      raw = fixedview::keys(fv, if solo { nothing } else { screen::keys() });
+      if solo && !fixedview::has_window(fv) { break; }
       if playlog::keys(plog, game.world.now, raw, K_LOG) {
         plog.console = !plog.console;
         playlog::write(plog, "clock {game.world.now}  console log {if plog.console { "on" } else { "off" }}");
       }
       fixed_was = fv.on;
-      if fixedview::toggle(fv, raw) != fixed_was && !fv.on { panel_changed = true; }
-      game.keys.input_tick_from_state(render3d::keys(v3, gpu, game, raw, screen::program_keys()), at_ptr.0 as float, at_ptr.1 as float, btn, screen::wheel());
+      if !solo && fixedview::toggle(fv, raw) != fixed_was && !fv.on { panel_changed = true; }
+      game.keys.input_tick_from_state(render3d::keys(v3, gpu, game, raw, solo || screen::program_keys()), at_ptr.0 as float, at_ptr.1 as float, btn,
+                                      if solo { 0 } else { screen::wheel() });
     } else {
       game.keys.input_tick_device();
     }
@@ -311,7 +327,7 @@ fn main() {
     }
     now = ticks() / 1000;
     if plog.on && now - last > SLOW_MS { playlog::write(plog, "clock {game.world.now}  slow frame: {now - last} ms"); }
-    resized = screen::width() != size.0 || screen::height() != size.1;
+    resized = !solo && (screen::width() != size.0 || screen::height() != size.1);
     if resized {
       size = fit_display(game);
       view.fit = fit_of(size);
@@ -368,7 +384,8 @@ fn main() {
         fixed_frames += 1;
         if fixed_frames == 150 {
           px3 = fixedview::grab(fv);
-          img = imaging::Image { name: "frame", width: raster3d::WIDTH, height: raster3d::HEIGHT, data: [] };
+          gsz = fixedview::grab_size(fv);
+          img = imaging::Image { name: "frame", width: gsz.0, height: gsz.1, data: [] };
           for c in px3 {
             p = c as integer;
             img.data += [imaging::Pixel { r: ((((p >> 11) & 31) * 255 / 31) ?? 0) & 255, g: ((((p >> 5) & 63) * 255 / 63) ?? 0) & 255, b: (((p & 31) * 255 / 31) ?? 0) & 255, a: 255 }];
@@ -377,6 +394,10 @@ fn main() {
           return;
         }
       }
+    } else if solo {
+      // nothing of the flat picture is shown without the 2D window (a field whose place has no
+      // 3D yet): the game goes on, at the window's pace
+      fixedview::idle(fv);
     } else if v3.on && !game.editing && (!game.on_field || game::on_town(game)) {
       aim(game, view, size);
       render3d::draw(v3, gpu, game, changed || resized, now);
@@ -407,7 +428,7 @@ fn main() {
     }
     last = now;
   }
-  screen::close();
+  if !solo { screen::close(); }
   audio::stop_output();
   if !window_keys { input::device_close(); }
 }

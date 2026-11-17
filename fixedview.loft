@@ -310,6 +310,31 @@ pub fn present(v: FixedView) -> boolean {
 
 // --- What draws: raster3d on the CPU, or scene3d on a GPU (SCENE_CONTRACT.md) ---
 
+/// The view's own window, opened where the machine has a GPU: over the whole screen unless
+/// TW_FULL=0, then (and where that does not open) a window of twice the view's size.  False where
+/// there is no GPU or it opens no window: the view is then drawn on the CPU.  A game that gets
+/// this window needs no other (`main.loft`'s `solo`).
+pub fn open_window(v: FixedView) -> boolean {
+  if v.table != 0l && !v.dev {
+    if (env_variable("TW_FULL") ?? "") != "0" { v.dev = gpu::open_fullscreen(v.table, TITLE); }
+    if !v.dev { v.dev = gpu::open(v.table, 2 * raster3d::WIDTH, 2 * raster3d::HEIGHT, TITLE); }
+    if !v.dev { v.table = 0l; }
+  }
+  v.dev != null
+}
+
+/// Whether the view's own window is open.
+pub fn has_window(v: const FixedView) -> boolean { v.dev != null }
+
+/// The scene as it was last drawn, shown again: for a frame in which the view draws nothing new,
+/// so the window keeps the display's pace.
+pub fn idle(v: FixedView) {
+  if v.dev && v.gs {
+    v.gs!.draw(v.dev!);
+    v.dev!.present();
+  }
+}
+
 // The device's window closed, and the scene on it gone with it: a new one when the view is on again.
 fn close(v: FixedView) {
   v.gs = null;
@@ -319,10 +344,7 @@ fn close(v: FixedView) {
 // A scene to draw in: the device's window opened where there is a GPU (once, while the view is on),
 // the CPU's scene where there is none or it does not open.
 fn new_scene(v: FixedView) {
-  if v.table != 0l && !v.dev {
-    v.dev = gpu::open(v.table, raster3d::WIDTH, raster3d::HEIGHT, TITLE);
-    if !v.dev { v.table = 0l; }
-  }
+  _ = open_window(v);
   if v.dev {
     v.gs = scene3d::new_scene(v.dev!, gpu::INTO_WINDOW, SKY_ARGB);
     if v.gs { return; }
@@ -340,7 +362,8 @@ fn live(v: const FixedView) -> boolean {
 
 // The screen's size: the device's window, or the CPU's frame.
 fn screen_size(v: const FixedView) -> (integer, integer) {
-  if v.dev && v.gs { (v.dev!.width(), v.dev!.height()) } else { (raster3d::WIDTH, raster3d::HEIGHT) }
+  // the view's own size on a GPU too: the scene fits it into the window, however large
+  (raster3d::WIDTH, raster3d::HEIGHT)
 }
 
 fn e_picture(v: FixedView, px: const vector<i32>) {
@@ -1382,16 +1405,23 @@ pub fn differs_from_fresh(v: const FixedView, g: const game::Game) -> integer {
 }
 
 /// The frame the view last drew, as it is — read back from the device's window where it draws
-/// there, else the CPU's — as RGB565, WIDTH by HEIGHT; and which it was.  For looking at the live
+/// there, else the CPU's — as RGB565, `grab_size` wide and high; and which it was.  For looking at the live
 /// game's frame without a screen (main.loft, TW_FIXEDSHOT).
 pub fn grab(v: FixedView) -> vector<i32> {
   if !v.dev || !v.gs { return v.px; }
   out: vector<i32> = [];
+  // drawn again first: a frame that was presented is the display's, and not there to read
+  v.gs!.draw(v.dev!);
   for c in v.dev!.capture() {
     p = (c as i64 & 16777215l) as integer;
     out += [((((p >> 19) & 31) << 11) | (((p >> 10) & 63) << 5) | ((p >> 3) & 31)) as i32];
   }
   out
+}
+
+/// The size of what `grab` answers: the device's window, or the CPU's frame.
+pub fn grab_size(v: const FixedView) -> (integer, integer) {
+  if v.dev && v.gs { (v.dev!.width(), v.dev!.height()) } else { (raster3d::WIDTH, raster3d::HEIGHT) }
 }
 
 /// Whether the view draws in a device's window (the GPU) or on the CPU.
