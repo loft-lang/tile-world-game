@@ -327,6 +327,7 @@ fn main() {
   was_at = (-1, -1);
   was_buttons = 0;
   panel_changed = false;
+  marks_seen = game.marks;
   nothing: vector<boolean> = [for _ in 0..256 { false }];
   while if solo_first { render3d::poll(gpu) } else if solo { fixedview::has_window(fv) } else { screen::poll(15) } {
     at_ptr = (0, 0);
@@ -377,6 +378,12 @@ fn main() {
     // the fixed view shows a town's houses at their angles: the keys follow (game::town_way)
     game.town_keys = fv.on;
     changed = game::update(game, now - last, now);
+    // F4 marks a moment: where it was, written for whoever looks at it after (as last-view.txt
+    // says where the game was left), whether or not the play log is on.
+    if game.marks != marks_seen {
+      marks_seen = game.marks;
+      _ = file("last-mark.txt").write("MARK {game.marks}: TW_WORLD={game.place} TW_HERO=\"{game.world.hero_x} {game.world.hero_y} {game.world.hero_z}\" TW_YAW={render3d::looking(v3) as integer}\n");
+    }
     log_flush(plog, game);
     render3d::after(v3, game);
     if fv.on && (!game.on_field || game::on_town(game)) {
