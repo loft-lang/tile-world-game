@@ -240,7 +240,11 @@ fn main() {
   // where the view has none (no GPU, TW_GPU=0) or TW_VIEW=flat asks for the flat picture.
   // TW_VIEW=first starts in the first-person view (render3d.loft), which draws in a window of its
   // own over the whole screen, beside the 2D one.
+  // Where the first-person view opens a window of its own (`screen::program_keys()`: a Mac), the
+  // game starts in it and roaming free: a machine with a GPU to spare.  The fixed camera and the
+  // steps from tile to tile are the small machine's (the Tanmatsu), and TW_VIEW=fixed here.
   wanted_view = env_variable("TW_VIEW") ?? "";
+  if wanted_view == "" && screen::program_keys() { wanted_view = "first"; }
   solo = wanted_view != "flat" && wanted_view != "first" && fixedview::open_window(fv);
   if !solo && !screen::open(game::W, game::H, 4, "tile_world - the first climb", fill: true) {
     println("this machine has no screen loft can open (no display?)");
@@ -286,7 +290,11 @@ fn main() {
   // Chrome, 2026-11-16; a page's 3D is the first-person view, F1.)
   if solo || (wanted_view != "flat" && wanted_view != "first" && !tiles::on_display(game.surface)) { fv.on = true; }
   // In a page the game starts in the first-person view, drawn by the page's GPU.
-  if !solo && wanted_view != "flat" { _ = render3d::start(v3, gpu, game, wanted_view == "first" && screen::program_keys()); }
+  if !solo && wanted_view != "flat" {
+    first = render3d::start(v3, gpu, game, wanted_view == "first" && screen::program_keys());
+    // TW_FREE=0: on the tiles, as F3 switches it in the game
+    if first && wanted_view == "first" && (env_variable("TW_FREE") ?? "") != "0" { game.free = true; }
+  }
   pointing = !solo && screen::has_pointer();
   aim(game, view, size);
   game::draw(game);

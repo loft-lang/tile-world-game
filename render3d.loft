@@ -52,6 +52,8 @@ const NIGHT_SKY = (0.04, 0.05, 0.12);
 const FAR_SKY = 15.0;
 // How fast the view turns to the hero's facing, in degrees a millisecond.
 const TURN = 0.6;
+// And roaming free, with a key held: a quarter turn in half a second.
+const FREE_TURN = 0.18;
 // The key the offscreen picture is cleared to: what is left of it is transparent (RGB565 magenta).
 const CLEAR = 63519;
 
@@ -174,7 +176,9 @@ pub struct View3D {
   hex_night: boolean = false,
   /// What a cell stands on in the hex version, kept per cell as it is first asked (`hex_y`): the
   /// place's hex version does not change while it is the place.
-  hex_stand: hash<HexStand[key]> = []
+  hex_stand: hash<HexStand[key]> = [],
+  /// Roaming free (game.loft `free`): when the keys were last read, to turn at one rate.
+  steer_at: integer = 0
 }
 
 /// Where the cell with this key stands in the hex version: the house whose outline holds its
@@ -289,6 +293,32 @@ pub fn steer(v: View3D, g: game::Game, keys: const vector<boolean>) -> vector<bo
     g.field_first = true;
     g.field_turn = (if right { 1 } else { 0 }) - (if left { 1 } else { 0 });
     g.field_go = if fwd { 1 } else if back { -1 } else { 0 };
+    return out;
+  }
+  if g.free {
+    // roaming free: left and right turn the eye smoothly, forward and back walk the way it
+    // looks; the hero faces the nearest of the four ways, which is the cell Q acts on
+    at = ticks() / 1000;
+    ms = at - v.steer_at;
+    if ms < 0 || ms > 50 { ms = 16; }
+    v.steer_at = at;
+    v.yaw += FREE_TURN * (ms as float) * (((if right { 1 } else { 0 }) - (if left { 1 } else { 0 })) as float);
+    while v.yaw > 180.0 { v.yaw -= 360.0; }
+    while v.yaw < -180.0 { v.yaw += 360.0; }
+    // yaw is degrees from north towards the east; north is the way y falls
+    east = sin(v.yaw * PI / 180.0);
+    south = 0.0 - cos(v.yaw * PI / 180.0);
+    go = if fwd { 1.0 } else if back { -1.0 } else { 0.0 };
+    g.free_first = true;
+    g.free_dx = go * east;
+    g.free_dy = go * south;
+    if abs(east) > abs(south) {
+      g.world.face_x = if east > 0.0 { 1 } else { -1 };
+      g.world.face_y = 0;
+    } else {
+      g.world.face_x = 0;
+      g.world.face_y = if south > 0.0 { 1 } else { -1 };
+    }
     return out;
   }
   fx = g.world.face_x;
@@ -1743,16 +1773,23 @@ pub fn draw(v: View3D, gpu: const Gpu, g: game::Game, changed: boolean, now: int
   ms = if v.last == 0 { 16 } else { now - v.last };
   v.last = now;
   w = g.world;
-  // Turn towards the facing, the short way round.
-  target = motion::facing(w.face_x, w.face_y) as float;
-  d = target - v.yaw;
-  while d > 180.0 { d -= 360.0; }
-  while d < -180.0 { d += 360.0; }
-  turn = TURN * (ms as float);
-  v.yaw += if d > turn { turn } else if d < -turn { -turn } else { d };
+  if !g.free {
+    // Turn towards the facing, the short way round.  (Roaming free the keys turn the eye: `steer`.)
+    target = motion::facing(w.face_x, w.face_y) as float;
+    d = target - v.yaw;
+    while d > 180.0 { d -= 360.0; }
+    while d < -180.0 { d += 360.0; }
+    turn = TURN * (ms as float);
+    v.yaw += if d > turn { turn } else if d < -turn { -turn } else { d };
+  }
   p = motion::fine_pose(g.motion, w.face_x, w.face_y, w.now);
   ex = (w.hero_x as float) + 0.5 + p.x / (TS as float);
   ez = (w.hero_y as float) + 0.5 + p.y / (TS as float);
+  if g.free {
+    // roaming free the eye is where the body is, between the tiles
+    ex += (g.free_x as float) / 256.0;
+    ez += (g.free_y as float) / 256.0;
+  }
   ey = (w.hero_z as float) + STEP * (w.hero_h as float) + EYE + p.hop / 64.0;
   if g.on_field {
     // out on a field's ground: the eye where the body is and looking the way it faces, not on a

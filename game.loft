@@ -285,6 +285,12 @@ pub struct Game {
   pub free_y: integer = 0,
   free_stop_x: integer = 0,
   free_stop_y: integer = 0,
+  /// Roaming free in the first-person view (render3d::steer): the body walks the way the eye
+  /// looks, not along the keys' north, south, east and west.  `free_dx`, `free_dy` is that way
+  /// this frame, a unit long (or nothing: standing); asked again every frame.
+  pub free_first: boolean = false,
+  pub free_dx: float = 0.0,
+  pub free_dy: float = 0.0,
   /// The play log (TW_LOG, main.loft): on, the lines of what happened — the world's (every act of
   /// every enemy and person) and the hero's — gathered here for main.loft to write out.
   pub logging: boolean = false,
@@ -2861,16 +2867,33 @@ fn roam(g: Game, ms: integer) -> boolean {
   if g.keys.is_action_pressed("right") { dx += 1; }
   if g.keys.is_action_pressed("up") { dy -= 1; }
   if g.keys.is_action_pressed("down") { dy += 1; }
+  // How far each way a cell's worth of walking goes: along the keys (a diagonal as fast as a
+  // straight), or in the first-person view the way the eye looks, which faces the hero itself.
+  fx = dx as float;
+  fy = dy as float;
+  if dx != 0 && dy != 0 {
+    fx = fx * 0.7071;
+    fy = fy * 0.7071;
+  }
+  first = g.free_first;
+  if first {
+    g.free_first = false;
+    fx = g.free_dx;
+    fy = g.free_dy;
+    dx = if fx > 0.05 { 1 } else if fx < -0.05 { -1 } else { 0 };
+    dy = if fy > 0.05 { 1 } else if fy < -0.05 { -1 } else { 0 };
+  }
   if dx != g.free_stop_x { g.free_stop_x = 0; }
   if dy != g.free_stop_y { g.free_stop_y = 0; }
   if dx == 0 && dy == 0 { return false; }
-  // Facing the way it goes: across first, as the keys read.
-  g.world.face_x = if dx != 0 { dx } else { 0 };
-  g.world.face_y = if dx != 0 { 0 } else { dy };
-  pace = 256 * ms / FREE_CELL_MS ?? 0;
-  if dx != 0 && dy != 0 { pace = pace * 181 / 256 ?? 0; }
-  if g.free_stop_x == 0 { g.free_x += dx * pace; }
-  if g.free_stop_y == 0 { g.free_y += dy * pace; }
+  if !first {
+    // Facing the way it goes: across first, as the keys read.
+    g.world.face_x = if dx != 0 { dx } else { 0 };
+    g.world.face_y = if dx != 0 { 0 } else { dy };
+  }
+  pace = (256 * ms / FREE_CELL_MS ?? 0) as float;
+  if g.free_stop_x == 0 { g.free_x += (fx * pace) as integer; }
+  if g.free_stop_y == 0 { g.free_y += (fy * pace) as integer; }
   pulling = g.take_down && g.keys.is_action_pressed("take");
   if pulling { g.take_stepped = true; }
   cross_x(g, pulling);
