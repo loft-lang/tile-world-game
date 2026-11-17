@@ -62,6 +62,7 @@ camera, the movement).  Everything in § The moves is above that line and is its
 | Every block house in the levels has one shape (roof rows, then at most one wall row) | Measured: 141 of 141 columns in `levels/` |
 | The hex houses, the walk-in square houses and the village's block houses are one family: wall surfaces and a roof record | **Assumed.**  The three are built from different records today; § Move 1's steps 1a and 1e are the probes |
 | A roof and a wall can be handed to a library as plain numbers, with no hex cells behind them | Measured, by reading: a roof is `hex_roof::RoofFit`; a wall is a `hex_edge` surface (a normal and an offset) with a material.  `hex_draw::WallSurface` is exact on the hex lattice and is not the form to hand over |
+| The hex primitives do what their descriptions say | **Assumed, and not to be assumed** (owner): derived from plans, never used by a game, none locked in.  Each is tested by the step that first uses it |
 | Every roof the game draws is one `RoofFit` | **No.**  Measured, by reading: its ordinary hipped roof is not (§ Move 1, the two things missing) |
 | `scene3d`'s free camera can draw the first-person view | **Assumed.**  It has no fog and no "what the hero holds"; § Move 4 |
 | A library beside `tile_world` can hold the cells' face builder without the game's rules | **Assumed.**  The builder asks the rules about stairs, doors and things; § Move 3 says what would have to come with it |
@@ -132,21 +133,35 @@ in `faces3d.loft` (the square places); the libraries already hold each piece of 
 replaces the handwork with the primitives, and adds to the libraries only the two things the
 reading found missing.
 
+**The primitives are there, and not yet proven** (owner).  They were derived from plans and
+have their own tests, but no game has stood on them, and the owner has locked none of them in:
+"there" in the table below means written, not trusted.  So this move is also their first real
+use, and each step treats a primitive as a claim:
+
+- where a primitive does not say what the game's house needs, or says it wrongly, the primitive
+  is what changes — in its library, with a test from the game's case — never a way round it
+  in the game;
+- a primitive is locked in only by the owner, after the game draws with it and the pictures
+  hold (§ How a move is locked in, and reviewed); until then the game's own geometry stays
+  beside it, switched, so the two can be compared;
+- what is found goes on the list in § What the primitives needed, so the work a primitive
+  still needs is seen, not discovered again.
+
 **What the game builds by hand, and the primitive that is it:**
 
 | The game, by hand | The primitive | State |
 |---|---|---|
-| A house's outline and its straight walls (`hexscene`'s corners) | `hex_draw`: walls from the cells, mitred (`cells_outlines`, `surface_meet`) | Used today |
-| A wall: from a corner to the next, run on past each by half its thickness so the corners close | `hex_edge::Surfaces`: a straight surface, a point any way along it (`surf_point`); `Junctions`: whether two surfaces close a corner | There, not used |
-| A wall's height (its part's eaves, the low wall carried past them) | `hex_edge::Materials`: a material's height | There, not used |
+| A house's outline and its straight walls (`hexscene`'s corners) | `hex_draw`: walls from the cells, mitred (`cells_outlines`, `surface_meet`) | Used today, not locked in |
+| A wall: from a corner to the next, run on past each by half its thickness so the corners close | `hex_edge::Surfaces`: a straight surface, a point any way along it (`surf_point`); `Junctions`: whether two surfaces close a corner | There, unproven |
+| A wall's height (its part's eaves, the low wall carried past them) | `hex_edge::Materials`: a material's height | There, unproven |
 | A door, a window (`hexscene::Gap`: a stretch of a wall left open) | `hex_edge::Features`: a stretch of a surface (from, to) with its own material; `hex_draw::cells_openings`: a kind, a centre, a width | Openings used; features not |
-| A fence, a low wall, a hedge along a yard: from a to b, a height, a thickness, in pieces that follow the ground | The same: a surface, a material with a height; the ground under it from `hex_ground` | There, not used |
+| A fence, a low wall, a hedge along a yard: from a to b, a height, a thickness, in pieces that follow the ground | The same: a surface, a material with a height; the ground under it from `hex_ground` | There, unproven |
 | A fence's posts and rails | Stretches of that surface, each between two heights | The same primitive |
-| A flat roof, a roof garden's grass, a terrace's paving | `hex_roof::RoofFit`, a plane | There, not used |
-| An attic's roof: a ridge the whole length, a gable at each end | `RoofFit`, a ridge whose ends reach past the walls: inside the house the distance is to the line | There, not used |
+| A flat roof, a roof garden's grass, a terrace's paving | `hex_roof::RoofFit`, a plane | There, unproven |
+| An attic's roof: a ridge the whole length, a gable at each end | `RoofFit`, a ridge whose ends reach past the walls: inside the house the distance is to the line | There, unproven |
 | A dormer | A small ridge roof and three stretches of wall, on the slope | A composition; no primitive of its own |
-| A gazebo's roof on pillars | `hex_roof`: a pyramid | There, not used |
-| The village's block house, a walk-in square house's pitched roof (`faces3d`) | The same wall surfaces and roof record, written down from the house's cells | There, not used |
+| A gazebo's roof on pillars | `hex_roof`: a pyramid | There, unproven |
+| The village's block house, a walk-in square house's pitched roof (`faces3d`) | The same wall surfaces and roof record, written down from the house's cells | There, unproven |
 | The lift from a wall to something drawn | `hex_shape`: a marked edge is the quad standing on the segment between its two corners | The rule is there, per hex edge |
 
 **The two things missing**, each small, each a library change of its own:
@@ -191,6 +206,17 @@ with parts that move (later, and not waited for); the ground itself.
 - **Done when:** the three roofs and the two fences of § In the game are one of each, in
   `hex_roof` and `hex_edge`; a check in the game fails when wall or roof geometry is worked out
   in it again.
+
+#### What the primitives needed
+
+Filled as the steps run: the primitive, what the game's case showed, what was changed.  From
+the reading alone, before any step:
+
+| Primitive | What the game's case shows | State |
+|---|---|---|
+| `hex_roof::RoofFit` | No hipped roof with flat ends: its ridge rounds them | To add (1b) |
+| `hex_edge::Features` | Whether it can say a window (open between two heights) is not known | To find out (1a) |
+| `hex_edge::Surfaces`, `Materials` | Nothing answers a surface as something drawn | To add (1c) |
 
 **Measured, by reading the libraries and the game at their `main`:** the table above; that the
 game's ordinary roof is the distance to the outline (`part_faces`: the ridge shortened by half
