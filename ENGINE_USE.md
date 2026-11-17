@@ -1,0 +1,43 @@
+<!--
+Copyright (c) 2026 Jurjen Stellingwerff
+SPDX-License-Identifier: LGPL-3.0-or-later
+-->
+
+# What the libraries give, and what the game uses of it
+
+The game is there for the engine and the libraries behind it (owner): does it run on any
+device, does it run well there, does it show what they can do.  This page keeps the two lists
+side by side for the drawing libraries, so that a feature already there is used and not built
+again, and a thing the game builds itself is seen as a candidate for a library.  Add to it with
+every change that touches a library call; each library's own API is in loft's
+`doc/claude/LIBRARIES.md`.
+
+## The GPU side (loft-libs-graphics)
+
+| Library | What it gives | Used by the game | There, not used yet |
+|---|---|---|---|
+| `gpu` | A window or the whole screen, its keys, pointer, typed text and events; buffers, index lists, textures (put in place, RGB565, nearest, smaller copies), depth textures, targets to draw into; pipelines (triangles, lines, points; depth, blend, cull); a uniform block; passes that clear or keep; viewport and scissor; drawing plain, indexed and in copies; a frame captured or shown | The first-person view (`render3d.loft`): the whole-screen window and its keys, buffers replaced each frame, an atlas put in place and read nearest, two pipelines, one block, capture (`TW_FIRSTSHOT`).  The fixed view through `scene3d` | Index lists, copies (one card drawn many times), targets, smaller copies of a texture, scissor, lines and points, the pointer and typed text (the editor's panel needs both) |
+| `gpu_metal`, `gpu_gl` | The backend: Metal on a Mac; OpenGL on Linux, a Mac, Android and in a page | Both (`TW_GPU=gl` asks for OpenGL on a Mac); a program's shaders carry a source for each | — |
+| `gpu_host` | Opens a device on the backend the machine has, so a game names none | Not used: `main.loft` picks the backend itself | All of it: replaces the pick in `main.loft` |
+| `gpu_paint` | Rectangles, images and sprites at pixel positions, blended; sprite sheets, also in a scene with depth | The first-person view's overlay: one image over the frame | Rectangles, sprites, sheets |
+| `gpu_record` | A backend that draws nothing and writes down every call: a view's drawing tested with no display | Not used | A test of `render3d`'s frame on every machine |
+| `scene3d` | A scene given once — tiles of faces by key, the cells' light, torches lit smoothly, actors as cards, an overlay with see-through pixels — drawn by the fixed camera or a free one, cut away in front of the hero, fitted into any window | The fixed view (`fixedview.loft`): tiles, light, torches, actors, the cut-away, the overlay, the fit | The free camera |
+
+## What the game builds itself, that a library could hold
+
+| In the game | Where | What a library would need |
+|---|---|---|
+| A tile world's cells as 3D faces: floors, walls, stairs, slanted cells, pitched roofs, the village's block houses with their roofs, fences as panels, cards two tiles tall | `faces3d.loft` | Owner: houses and fences belong on the library side.  The faces are the world's (`tile_world`), so the builder's home is beside it; the pictures come from the game's theme |
+| An overlay picture with see-through pixels put into a texture | `render3d.loft` `overlay_picture` | `gpu`'s `put_rgb565` takes every pixel as opaque; `scene3d` already keeps a see-through value for its own overlay |
+| A frame written to a file from any spot (`TW_HERO`, `TW_YAW`, `TW_FIRSTSHOT`, `TW_FIXEDSHOT`) | `main.loft` | A game's "look at a frame without a screen" as one call |
+| The window's keys as the game's input in each view | `main.loft` | One input contract from the host, whichever window is the game's |
+
+## Where it was run
+
+| Machine | First-person view | Fixed view |
+|---|---|---|
+| A Mac, Metal | Run: the demo village and Orbury, compared with OpenGL (1 pixel of 1.9 million differs) | Run |
+| A Mac, OpenGL | Run | Run |
+| A browser page | Not run since the view moved to `gpu` | Not shown in a page |
+| Linux, Android | Not run | Not run |
+| The Tanmatsu (the CPU's `raster3d`) | Not its view | Not run since the houses, trees and fences changed |
