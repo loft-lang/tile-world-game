@@ -23,6 +23,20 @@ every change that touches a library call; each library's own API is in loft's
 | `gpu_record` | A backend that draws nothing and writes down every call: a view's drawing tested with no display | Not used | A test of `render3d`'s frame on every machine |
 | `scene3d` | A scene given once — tiles of faces by key, the cells' light, torches lit smoothly, actors as cards, an overlay with see-through pixels — drawn by the fixed camera or a free one, cut away in front of the hero, fitted into any window | The fixed view (`fixedview.loft`): tiles, light, torches, actors, the cut-away, the overlay, the fit | The free camera |
 
+## The world side (loft-libs-world)
+
+The full list of primitives is in [LIBRARY_MOVE.md § In the libraries](LIBRARY_MOVE.md).  Against
+the game:
+
+| Library | Used by the game | There, not used yet |
+|---|---|---|
+| `hex_field`, `hex_form`, `hex_shape`, `hex_ground`, `hex_place` | The hex town: cells, plans, boxes, the ground, turning and templates | `hex_place`'s `Pose` (a posed body against the world) |
+| `hex_draw` | Walls from cells, rooms and inner walls, openings, outlines | The building drawn in one call (`housedraw`) |
+| `hex_roof` | Not used: the game works its roofs out by hand, three times | All of it: a roof as a `RoofFit`, its height anywhere |
+| `hex_edge` | Not used by name | Walls as surfaces, materials with a height, openings as features, corners as junctions |
+| `hex_body` | Not used | Rigs, joints, poses, wheels: the lift and the raft (owner) |
+| `hex_fit`, `hex_recover`, `hex_terrain`, `hex_world` | Not fetched | Authoring checks, a model rebuilt from the field, the overland, chunks saved |
+
 ## What the game builds itself, that a library could hold
 
 | In the game | Where | What a library would need |

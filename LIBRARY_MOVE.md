@@ -67,20 +67,38 @@ camera, the movement).  Everything in § The moves is above that line and is its
 
 ## What exists
 
-### In the libraries the game fetches
+### In the libraries
 
-| Subject | Library | What it holds |
+The primitives a house, a roof, a fence and a moving thing are made of all exist, read from the
+libraries' `main` (their bodies, not only their lists of calls).  A first form of this page said
+that no library turns a house into faces; that was read off the lists and was wrong in what it
+implied: what the game builds by hand is these primitives' last, small step.
+
+| Primitive | Library | What it is |
 |---|---|---|
+| A structure as a form | `hex_form` | The turtle form on the lattice and its text; a `Plan`, the local frame that draws one building at 12 orientations |
+| The field | `hex_field` | Sets of cells, edges with a material, heights, labels; an outline traced |
+| A wall as a surface | `hex_edge` | `Surfaces`: a straight wall or an arc, with its distance and normal anywhere and a point at any way along it; `Junctions`, where two surfaces meet and whether the corner closes |
+| What a wall is made of | `hex_edge` | `Materials`: solid or not, **its height**, how much it hides, sounds, bounces |
+| A door, a window | `hex_edge`, `hex_draw` | `Features`: a stretch of a surface (from, to) with its own material; an opening as a kind, a point and a width, the same on every wall at every angle |
+| A house from its cells | `hex_draw` | Straight walls mitred into each other from the cells alone, a wall's two ends, rooms and inner walls, the building drawn floor, walls, openings and roof |
+| A wall's mesh | `hex_shape` | The rule: a marked edge is the quad standing on the segment between its two corners (`wall_mesh_segments`, and how far that strays from the straight wall) |
+| Lines, boxes, arcs | `hex_shape`, `hex_way` | A wall by its heading, a box with parts, an arc; a way as an exact centreline with offsets |
+| A roof | `hex_roof` | Cone, ridge, hip, dome and vaults from one rule (a distance to a point, a line or a segment); `RoofFit`, the roof as eight numbers, and `roof_eval`, its height anywhere; where it would pond, how level its eaves are |
+| The ground | `hex_ground`, `hex_terrain`, `hex_world` | Terraces, a hill, a seat, a cut, cliffs; the overland layer; chunks saved and loaded |
+| Putting a structure somewhere | `hex_place` | Place, seat on ground, combine, turn; `Pose`, a posed body against the world, exact inside its frame |
+| Something that moves | `hex_body` | A `Rig` of bones, joints with limits, a pose computed from the joint values, a 3D frame for each bone, a wheel that rolls by construction, boxes for collision |
+| Checking and recovering | `hex_fit`, `hex_recover` | Refusing at authoring what would not come back; a model rebuilt from the field, exactly |
+| Meshes and chunks | `gridmesh`, `mesh3d`, `glb` | Chunks, what changed, render groups, a mesh of segments; generic meshes; export |
 | A square world | `tile_world` | Layered cells, paths, sight, light, a count of changes |
-| Hex ground and fields | `hex_grid`, `hex_field`, `hex_ground`, `hex_way`, `hex_edge`, `hex_place`, `hex_form`, `hex_shape` | Coordinates, sets of cells, edges, heights, ground shaped into terraces and cuts, tracks, plans, boxes and walls on the lattice |
-| Houses as data | `hex_draw` | A building in 12 orientations (floor, thin walls, openings, a ridge roof); straight walls, rooms and inner walls from cells alone; doors and windows as a kind, a point and a width |
-| Roofs as data | `hex_roof` | Cone, ridge, hip, dome and vaults as a height per cell; fitting a roof back from heights |
-| Meshes | `mesh3d`, `gridmesh`, `glb` | Generic vertices and shapes; chunks, dirty tracking and render groups; glTF export |
-| Drawing on a GPU | `gpu`, `gpu_gl`, `gpu_metal`, `gpu_paint`, `gpu_record` | The neutral layer, two backends, a painter, a recorder for tests |
-| A 3D scene | `scene3d`, `raster3d` (the game's own, in `local/`) | Tiles of faces, light, torches, actors, cut-away, overlay; a fixed and a free camera on a GPU, the fixed one on a CPU |
-| 2D, sound, input, files | `tiles`, `screen`, `graphics`, `imaging`, `audio`, `input`, `web`, `server` | Tile sheets and surfaces, a small frame on any screen, PNG, clips and a mix, bindings, HTTP |
+| Drawing | `gpu` and its backends, `gpu_paint`, `gpu_record`, `scene3d`, `raster3d` (the game's, in `local/`) | The neutral GPU layer; a scene of faces with light, torches, actors, both cameras; the same on a CPU |
+| 2D, sound, input | `tiles`, `screen`, `graphics`, `imaging`, `audio`, `input`, `web`, `server` | Tile sheets and surfaces, a frame on any screen, PNG, clips, bindings, HTTP |
 
-No library turns a house, a roof or a fence into faces.
+**What the game uses of them today:** `hex_field`, `hex_form`, `hex_draw`, `hex_ground`,
+`hex_shape` and `hex_place` by name.  Not yet: `hex_roof` (its roofs are worked out by hand),
+`hex_edge`'s surfaces, materials and features, `hex_body`, `hex_fit`, `hex_recover`.
+**What it will use before it is finished** (owner): the moving things — the lift, the raft —
+are bodies and poses, `hex_body`'s and `hex_place`'s.
 
 ### In the game
 
