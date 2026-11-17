@@ -1200,14 +1200,23 @@ pub fn cards_box(g: const game::Game, cl: const Cells, lt: const Light, x0: inte
         light = lit(sh, x, y);
         base = (z as float) + STEP * (rise_of(ci) as float);
         if len(heights) > 0 { base = heights[((z - z0) * ht + (y - y0)) * wd + (x - x0)] ?? base; }
-        // (a fence is no card: it stands in the world as a wall does, `fence_panels`)
-        if (ci & C_UP) != 0 && (ci & C_SOLID) == 0 && k != fence {
-          card(out, game::kind_sprite(g, w, x, y, z, false), (x as float) + 0.5, base, (y as float) + 0.5, yaw, light);
-          // two tiles tall (a tall tree): its upper tile on top of it
+        // (a fence is no card where `faces_box` draws the place: there it stands in the world as a
+        // wall does, `fence_panels`.  On given heights — the hex town, whose ground `faces_box`
+        // does not draw — it is a card still.)
+        if (ci & C_UP) != 0 && (ci & C_SOLID) == 0 && (k != fence || len(heights) > 0) {
+          // two tiles tall (a tall tree): its own picture is the lower one with another on top
+          // of it (`top`), or the upper one with another under it (`foot`)
           mi = materials::at(g.mats, w.w, x, y, z);
-          top = if mi >= 0 { (g.mats.list[mi] ?? materials::none_material()).top } else { 0 };
-          if top != 0 {
-            card(out, theme::tile_sprite(g.look, top), (x as float) + 0.5, base + TALL, (y as float) + 0.5, yaw, light);
+          mat = if mi >= 0 { g.mats.list[mi] ?? materials::none_material() } else { materials::none_material() };
+          own = game::kind_sprite(g, w, x, y, z, false);
+          cx = (x as float) + 0.5;
+          cy = (y as float) + 0.5;
+          if mat.foot != 0 {
+            card(out, theme::tile_sprite(g.look, mat.foot), cx, base, cy, yaw, light);
+            card(out, own, cx, base + TALL, cy, yaw, light);
+          } else {
+            card(out, own, cx, base, cy, yaw, light);
+            if mat.top != 0 { card(out, theme::tile_sprite(g.look, mat.top), cx, base + TALL, cy, yaw, light); }
           }
         }
         if (ci & C_THINGS) == 0 { continue; }

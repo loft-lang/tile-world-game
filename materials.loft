@@ -49,7 +49,10 @@ pub struct Material {
   pub pitched: boolean = false,
   /// The tile that stands on top of it, where its picture is the lower half of something two
   /// tiles tall (a tall tree: its trunk and lower branches, the crown above); 0 for none.
-  pub top: integer = 0
+  pub top: integer = 0,
+  /// The tile it stands on, where its picture is the upper half of something two tiles tall (a
+  /// tall tree's crown: the trunk under it); 0 for none.
+  pub foot: integer = 0
 }
 
 struct Owner {
@@ -152,7 +155,7 @@ pub fn load(raw: text, k: const rules::Kinds) -> Materials {
     m.list += [Material { name: name, kind: kind, tile: tile, variants: vs, pieces: pieces, glyph: word(e, "glyph"),
                           under: word(e, "under"), group: word(e, "group"),
                           pitched: e.field("pitched").as_bool() ?? false,
-                          top: number(sheets, word(e, "top")) }];
+                          top: number(sheets, word(e, "top")), foot: number(sheets, word(e, "foot")) }];
     for t in owned {
       if t != 0 && !m.owners[t] { m.owners += [Owner { tile: t, material: index }]; }
     }
