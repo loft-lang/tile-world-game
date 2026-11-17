@@ -243,10 +243,20 @@ fn main() {
   // Where the first-person view opens a window of its own (`screen::program_keys()`: a Mac), the
   // game starts in it and roaming free: a machine with a GPU to spare.  The fixed camera and the
   // steps from tile to tile are the small machine's (the Tanmatsu), and TW_VIEW=fixed here.
+  // That is known only once the 2D window is open, so it is opened first and closed again where
+  // the fixed view's window serves alone.
   wanted_view = env_variable("TW_VIEW") ?? "";
-  if wanted_view == "" && screen::program_keys() { wanted_view = "first"; }
+  opened = false;
+  if wanted_view == "" || wanted_view == "first" {
+    opened = screen::open(game::W, game::H, 4, "tile_world - the first climb", fill: true);
+    wanted_view = if opened && screen::program_keys() { "first" } else { "" };
+  }
   solo = wanted_view != "flat" && wanted_view != "first" && fixedview::open_window(fv);
-  if !solo && !screen::open(game::W, game::H, 4, "tile_world - the first climb", fill: true) {
+  if solo && opened {
+    screen::close();
+    opened = false;
+  }
+  if !solo && !opened && !screen::open(game::W, game::H, 4, "tile_world - the first climb", fill: true) {
     println("this machine has no screen loft can open (no display?)");
     return;
   }
