@@ -128,7 +128,13 @@ pub struct Gl {
   hand: graphics::GpuMesh,
   /// The hex version's render groups, a mesh each (HEX_SLOTS of them, made when the view opens:
   /// the draw only fills them).
-  hex: vector<graphics::GpuMesh>
+  hex: vector<graphics::GpuMesh>,
+  /// What lies over the view in a window of its own (`own_overlay`): the status line and what
+  /// is said, as a picture `over_w` by `over_h` stretched over the window, and what paints it.
+  over: graphics::Texture,
+  over_w: integer,
+  over_h: integer,
+  paint: graphics::Painter
 }
 
 /// What the GPU holds, for the caller to keep: none until the view is first switched on.
@@ -179,6 +185,8 @@ pub struct View3D {
   hex_stand: hash<HexStand[key]> = [],
   /// Roaming free (game.loft `free`): when the keys were last read, to turn at one rate.
   steer_at: integer = 0,
+  /// The surface the overlay is drawn on in a window of the view's own (0: none yet).
+  over: integer = 0,
   /// A picture of the view asked for (`shoot`): the file, and the frames still to draw before it.
   shot: text = "",
   shot_in: integer = 0,
@@ -291,7 +299,13 @@ fn open(v: View3D, gpu: Gpu) -> boolean {
   m_hand = win.upload(zero, 8);
   groups: vector<graphics::GpuMesh> = [];
   for _ in 0..HEX_SLOTS { groups += [win.upload(zero, 8)]; }
-  gpu.gls += [Gl { win: win, shader: sh, atlas: atlas, place: m_place, cards: m_cards, hand: m_hand, hex: groups }];
+  // The overlay: OVER_H of the game's pixels high, as wide as the window's shape makes it.
+  over_w = if win.height() > 0 { ((OVER_H * win.width() / win.height() ?? OVER_H) + 7) / 8 * 8 ?? OVER_H } else { OVER_H };
+  over = win.texture(over_w, OVER_H);
+  over.filter(true);
+  paint = win.painter() ?? return false;
+  gpu.gls += [Gl { win: win, shader: sh, atlas: atlas, place: m_place, cards: m_cards, hand: m_hand, hex: groups,
+                   over: over, over_w: over_w, over_h: OVER_H, paint: paint }];
   v.scratch = tiles::surface(TS, TS) ?? 0;
   true
 }
@@ -1854,7 +1868,8 @@ pub fn draw(v: View3D, gpu: const Gpu, g: game::Game, changed: boolean, now: int
     gl.win.depth_write(true);
     gl.atlas.bind(0);
     gl.shader.set_int("atlas", 0);
-    gl.shader.set_mat4("mvp", mul(perspective(FIELD, aspect, 0.05, 40.0), look(ex, ey, ez, v.yaw)));
+    mvp = mul(perspective(FIELD, aspect, 0.05, 40.0), look(ex, ey, ez, v.yaw));
+    gl.shader.set_mat4("mvp", mvp);
     gl.shader.set_vec3("eye", ex, ey, ez);
     gl.shader.set_float("fogd", if sky { FAR_SKY } else { FOG });
     gl.shader.set_vec3("fogc", fog.0, fog.1, fog.2);
@@ -1880,6 +1895,9 @@ pub fn draw(v: View3D, gpu: const Gpu, g: game::Game, changed: boolean, now: int
     gl.win.disable(graphics::GL_CULL_FACE);
     gl.win.disable(graphics::GL_BLEND);
     gl.win.viewport(0, 0, ww, wh);
+    // In its own window the status line and what is said are painted over the frame here; in a
+    // page they are on the game's surface, which lies over the canvas (`overlay`).
+    if !tiles::on_display(g.surface) { own_overlay(v, gl, g, mvp, ww, wh); }
     // In its own window, the frame shown; a page's is shown by `screen::poll`.
     if v.shot != "" {
       v.shot_in -= 1;
@@ -1892,6 +1910,61 @@ pub fn draw(v: View3D, gpu: const Gpu, g: game::Game, changed: boolean, now: int
     if !tiles::on_display(g.surface) { gl.win.swap(); }
   }
   overlay(g);
+}
+
+/// The overlay's height in the game's pixels: fifteen tiles, as the 2D frame's.
+const OVER_H = 240;
+
+// Where the point (x, y, z) of the view lies on the screen through `mvp`: across and down as
+// parts of the screen (0 .. 1), and whether it is in front of the eye.
+fn on_screen(mvp: const vector<float>, x: float, y: float, z: float) -> (float, float, boolean) {
+  cx = mvp[0] * x + mvp[4] * y + mvp[8] * z + mvp[12];
+  cy = mvp[1] * x + mvp[5] * y + mvp[9] * z + mvp[13];
+  cw = mvp[3] * x + mvp[7] * y + mvp[11] * z + mvp[15];
+  if cw < 0.05 { return (0.0, 0.0, false); }
+  ((cx / cw + 1.0) / 2.0, (1.0 - cy / cw) / 2.0, true)
+}
+
+// The status line and what is said, over the view in a window of its own: the 2D's own drawing
+// (`game::draw_status_on`, `draw_bubble`) on a surface of the game's pixels, a bubble over its
+// speaker's head where the view shows it and the hero's own at the bottom, painted over the frame.
+fn own_overlay(v: View3D, gl: const Gl, g: const game::Game, mvp: const vector<float>, ww: integer, wh: integer) {
+  ow = gl.over_w;
+  oh = gl.over_h;
+  ts = g.look.tile_size;
+  if v.over == 0 { v.over = tiles::surface(ow, oh) ?? 0; }
+  if v.over == 0 { return; }
+  tiles::rect(v.over, 0, 0, ow, oh, CLEAR);
+  game::draw_status_on(g, v.over, oh - ts, (ow * 2 / ts) ?? 0);
+  w = g.world;
+  for t in game::talking(g) {
+    if t.hero {
+      game::draw_bubble(g, v.over, t, ow / 2, oh - 2 * ts, ow);
+      continue;
+    }
+    head = hex_y(v, w, t.x, t.y, t.z, t.z as float) + faces3d::FIGURE;
+    at = on_screen(mvp, (t.x as float) + 0.5, head, (t.y as float) + 0.5);
+    if !at.2 || at.0 < -0.2 || at.0 > 1.2 { continue; }
+    game::draw_bubble(g, v.over, t, (at.0 * (ow as float)) as integer, (at.1 * (oh as float)) as integer - 1, ow);
+  }
+  data: vector<u32> = [];
+  for c in tiles::pixels(v.over, ow, oh) {
+    p = (c as integer) & 65535;
+    if p == CLEAR {
+      data += [0 as u32];
+    } else {
+      red = (p >> 11) & 31;
+      green = (p >> 5) & 63;
+      blue = p & 31;
+      data += [((0xFF000000 | (((red << 3) | (red >> 2)) << 16) | (((green << 2) | (green >> 4)) << 8) | ((blue << 3) | (blue >> 2))) & 4294967295) as u32];
+    }
+  }
+  gl.over.put(0, 0, graphics::Canvas { width: ow, height: oh, data: data });
+  gl.win.disable(graphics::GL_DEPTH_TEST);
+  gl.win.enable(graphics::GL_BLEND);
+  gl.win.blend(graphics::BLEND_SRC_ALPHA, graphics::BLEND_ONE_MINUS_SRC_ALPHA);
+  gl.paint.image(gl.over, 0.0, 0.0, ww as float, wh as float);
+  gl.win.disable(graphics::GL_BLEND);
 }
 
 // The hearts and the note over the view, on the game's surface and in its units: the note at the
