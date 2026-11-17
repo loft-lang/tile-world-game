@@ -17,6 +17,8 @@ use rules;
 use theme;
 use game;
 use materials;
+use hex_edge;
+use hex_roof;
 
 /// A layer's height in the rise's steps: a step is a quarter of a layer.
 pub const STEP = 0.25;
@@ -827,7 +829,15 @@ struct Blocks {
   wood: integer,
   stone: integer,
   door: integer,
-  stone_door: integer
+  stone_door: integer,
+  /// The kinds a door's cell is of, shut and open.
+  k_door: integer,
+  k_open: integer,
+  /// Which block houses are built from the libraries' primitives (`lib_house`): 0 none (TW_HOUSES=
+  /// hand: this file's own geometry), 1 the house of the place's first door, 2 all (TW_HOUSES=lib).
+  lib: integer,
+  /// How far such a house's roof reaches out past its walls, in cells (TW_OVERHANG; 0: flush).
+  over: float
 }
 
 fn blocks(g: const game::Game) -> Blocks {
@@ -838,6 +848,10 @@ fn blocks(g: const game::Game) -> Blocks {
     stone: materials::named(g.mats, "stone_wall"),
     door: materials::named(g.mats, "house_door"),
     stone_door: materials::named(g.mats, "stone_door"),
+    k_door: rules::tr(g.world, "door"),
+    k_open: rules::tr(g.world, "open_door"),
+    lib: if (env_variable("TW_HOUSES") ?? "") == "hand" { 0 } else if (env_variable("TW_HOUSES") ?? "") == "lib" { 2 } else { 1 },
+    over: (env_variable("TW_OVERHANG") ?? "") as float ?? OVERHANG,
   }
 }
 
@@ -845,8 +859,21 @@ fn blocks(g: const game::Game) -> Blocks {
 // or door.
 fn block_part(g: const game::Game, w: const rules::Level, b: const Blocks, x: integer, y: integer, z: integer) -> integer {
   mi = materials::at(g.mats, w.w, x, y, z);
-  if mi < 0 { 0 } else if mi == b.roof { 1 } else if mi == b.slate { 2 }
-  else if mi == b.wood || mi == b.stone || mi == b.door || mi == b.stone_door { 3 } else { 0 }
+  if mi >= 0 && mi == b.roof { 1 } else if mi >= 0 && mi == b.slate { 2 }
+  else if mi >= 0 && (mi == b.wood || mi == b.stone || mi == b.door || mi == b.stone_door) { 3 }
+  else if block_door(g, w, b, x, y, z) { 3 } else { 0 }
+}
+
+// Is (x, y, z) a block house's door: a door's cell, shut or open, with the house's wall beside
+// it east or west?  (A door's cell answers no material of its own: its kind changes as it opens.)
+fn block_door(g: const game::Game, w: const rules::Level, b: const Blocks, x: integer, y: integer, z: integer) -> boolean {
+  k = tile_world::terrain(w.w, x, y, z);
+  if k != b.k_door && k != b.k_open { return false; }
+  for dx in [-1, 1] {
+    mi = materials::at(g.mats, w.w, x + dx, y, z);
+    if mi >= 0 && (mi == b.wood || mi == b.stone) { return true; }
+  }
+  false
 }
 
 // The rows the house through (x, y, z) spans in column x, and its roof (1 tiles, 2 slate; 0: the
@@ -872,6 +899,17 @@ fn block_house(g: const game::Game, w: const rules::Level, b: const Blocks, out:
   if part == 0 { return false; }
   rows = block_rows(g, w, b, x, y, z);
   if rows.2 == 0 { return false; }
+  if b.lib > 0 {
+    x0 = x;
+    x1 = x;
+    while block_part(g, w, b, x0 - 1, rows.1, z) != 0 { x0 -= 1; }
+    while block_part(g, w, b, x1 + 1, rows.1, z) != 0 { x1 += 1; }
+    first = g.file.doors[0];
+    if b.lib == 2 || (first && first.x >= x0 && first.x <= x1 && first.y >= rows.0 && first.y <= rows.1 && first.z == z) {
+      lib_house(g, w, b, out, x, y, z, sh, (x0, rows.0, x1, rows.1), rows.2 == 2);
+      return true;
+    }
+  }
   slate = rows.2 == 2;
   wall = mat_sprite(g, if slate { "stone_wall" } else { "wood_wall" });
   // a wall or a door shows its own picture, a roof cell's side is the house's wall
@@ -887,13 +925,12 @@ fn block_house(g: const game::Game, w: const rules::Level, b: const Blocks, out:
     ca = corner_xz(x, y, i);
     cb = corner_xz(x, y, j);
     // a door is a door on the side one comes to it from, the south; its other sides are wall
-    s = if part == 3 && i != 2 && side != wall && materials::at(g.mats, w.w, x, y, z) != b.wood
-           && materials::at(g.mats, w.w, x, y, z) != b.stone { wall } else { side };
+    s = if i != 2 && block_door(g, w, b, x, y, z) { wall } else { side };
     face_at(out, s, [(ca.0, fz + 1.0, ca.1, 0.0, 0.0), (cb.0, fz + 1.0, cb.1, 1.0, 0.0), (cb.0, fz, cb.1, 1.0, 1.0),
                      (ca.0, fz, ca.1, 0.0, 1.0)], lit(sh, nx, ny));
   }
   // A door stands open: behind it the house is dark, not the sky.
-  if part == 3 && side != wall {
+  if block_door(g, w, b, x, y, z) {
     dark = dim(lit(sh, x, y + 1), 0.25);
     face_at(out, wall, [(fx, fz + 1.0, fy, 0.0, 0.0), (fx + 1.0, fz + 1.0, fy, 1.0, 0.0), (fx + 1.0, fz, fy, 1.0, 1.0),
                         (fx, fz, fy, 0.0, 1.0)], dark);
@@ -936,6 +973,136 @@ fn block_house(g: const game::Game, w: const rules::Level, b: const Blocks, out:
     }
   }
   true
+}
+
+/// How far a block house's roof reaches out past its walls, in cells.
+const OVERHANG = 0.25;
+
+// The roof's height over (x, y), as `hex_roof` evaluates its record, in a face's precision.
+fn roof_at(fit: hex_roof::RoofFit, x: single, y: single) -> single {
+  hex_roof::roof_eval(fit, x, y) as single
+}
+
+// A block house's cell (x, y, z), from the libraries' primitives (LIBRARY_MOVE.md § Move 1, the
+// probe): the house is the box of cells `bx` (west, north, east, south, each a cell).
+//
+//   its walls   four straight `hex_edge` surfaces, one a side of the box; a wall's height is its
+//               material's; a door is a feature on the south surface, from one side of its
+//               cell to the other.  The cell draws the stretch of each surface along its own
+//               edge, at the points the surface answers for the edge's two parameters;
+//   its roof    one `hex_roof::RoofFit`, a ridge along the box from west to east that runs on
+//               past both ends (so it is a gable), its eaves on the walls' tops.  Every height
+//               is `roof_eval`'s.  The roof reaches `b.over` out past the walls on all four
+//               sides, lower there as the slope goes on.
+//
+// What is drawn is what `block_house` draws by hand, but for the roof's reach: with `b.over` 0
+// the two give the same faces (TW_OVERHANG=0 against TW_HOUSES=hand).
+fn lib_house(g: const game::Game, w: const rules::Level, b: const Blocks, out: vector<Face>, x: integer, y: integer, z: integer,
+             sh: const Shades, bx: (integer, integer, integer, integer), slate: boolean) {
+  fx = x as float;
+  fy = y as float;
+  fz = z as float;
+  west_x = bx.0 as float;
+  north_y = bx.1 as float;
+  east_x = (bx.2 + 1) as float;
+  south_y = (bx.3 + 1) as float;
+  // the walls: a surface a side, in the order of a cell's sides (north, east, south, west)
+  sf = hex_edge::surfaces_new();
+  sides = [hex_edge::surf_straight(sf, 0.0, -1.0, 0.0 - north_y), hex_edge::surf_straight(sf, 1.0, 0.0, east_x),
+           hex_edge::surf_straight(sf, 0.0, 1.0, south_y), hex_edge::surf_straight(sf, -1.0, 0.0, 0.0 - west_x)];
+  mt = hex_edge::materials_new();
+  wall_m = hex_edge::material_add(mt, true, 1.0, 1.0, 0.0, 0.0, 0.0);
+  door_m = hex_edge::material_add(mt, false, 1.0, 0.0, 0.0, 1.0, 0.0);
+  ft = hex_edge::features_new();
+  for dx in bx.0..=bx.2 {
+    if block_door(g, w, b, dx, bx.3, z) {
+      ta = hex_edge::surf_param(sf, sides[2], dx as float, south_y);
+      tb = hex_edge::surf_param(sf, sides[2], (dx + 1) as float, south_y);
+      _ = hex_edge::feature_add(ft, sides[2], if ta < tb { ta } else { tb }, if ta < tb { tb } else { ta }, 0.0,
+                                hex_edge::mat_height(mt, door_m), hex_edge::FEAT_DOOR, door_m);
+    }
+  }
+  wall = mat_sprite(g, if slate { "stone_wall" } else { "wood_wall" });
+  part = block_part(g, w, b, x, y, z);
+  own = if part == 3 { game::kind_sprite(g, w, x, y, z, false) } else { wall };
+  on_side = [y == bx.1, x == bx.2, y == bx.3, x == bx.0];
+  for i in 0..4 {
+    if !on_side[i] { continue; }
+    j = (i + 1) % 4 ?? 0;
+    ca = corner_xz(x, y, i);
+    cb = corner_xz(x, y, j);
+    ta = hex_edge::surf_param(sf, sides[i], ca.0, ca.1);
+    tb = hex_edge::surf_param(sf, sides[i], cb.0, cb.1);
+    qa = hex_edge::surf_point(sf, sides[i], ta);
+    qb = hex_edge::surf_point(sf, sides[i], tb);
+    // (the libraries count in double precision; a face's numbers are single, as the device's)
+    pa = (qa.0 as single, qa.1 as single);
+    pb = (qb.0 as single, qb.1 as single);
+    // a door is the feature this stretch lies in; it shows on the side one comes to it from
+    mid = (ta + tb) * 0.5;
+    door = false;
+    for fi in 0..ft.fe_n {
+      if ft.fe_surf[fi] == sides[i] && mid > (ft.fe_s0[fi] ?? 0.0) && mid < (ft.fe_s1[fi] ?? 0.0) { door = true; }
+    }
+    s = if door || (part == 3 && !block_door(g, w, b, x, y, z)) { own } else { wall };
+    h = hex_edge::mat_height(mt, wall_m) as single;
+    nx = x + (if i == 1 { 1 } else if i == 3 { -1 } else { 0 });
+    ny = y + (if i == 0 { -1 } else if i == 2 { 1 } else { 0 });
+    face_at(out, s, [(pa.0, fz + h, pa.1, 0.0, 0.0), (pb.0, fz + h, pb.1, 1.0, 0.0), (pb.0, fz, pb.1, 1.0, 1.0),
+                     (pa.0, fz, pa.1, 0.0, 1.0)], lit(sh, nx, ny));
+    if door {
+      // the door stands open: behind it the house is dark, not the sky
+      dark = dim(lit(sh, x, y + 1), 0.25);
+      face_at(out, wall, [(fx, fz + h, fy, 0.0, 0.0), (fx + 1.0, fz + h, fy, 1.0, 0.0), (fx + 1.0, fz, fy, 1.0, 1.0),
+                          (fx, fz, fy, 0.0, 1.0)], dark);
+      face_at(out, wall, [(fx, fz, fy, 0.0, 0.0), (fx + 1.0, fz, fy, 1.0, 0.0), (fx + 1.0, fz, fy + 1.0, 1.0, 1.0),
+                          (fx, fz, fy + 1.0, 0.0, 1.0)], dark);
+      for ex in [fx + 0.001, fx + 0.999] {
+        face_at(out, wall, [(ex, fz + h, fy, 0.0, 0.0), (ex, fz + h, fy + 1.0, 1.0, 0.0), (ex, fz, fy + 1.0, 1.0, 1.0),
+                            (ex, fz, fy, 0.0, 1.0)], dark);
+      }
+    }
+  }
+  // the roof: a ridge from west to east over the box's middle, running on past both ends
+  eaves = fz + hex_edge::mat_height(mt, wall_m) as single;
+  half = (south_y - north_y) / 2.0;
+  mid_y = north_y + half;
+  fit = hex_roof::RoofFit { rf_kind: hex_roof::ROOF_RIDGE, rf_x: west_x - 100.0, rf_y: mid_y, rf_z: eaves + RIDGE,
+                            rf_slope: (RIDGE / half)!, rf_res: 0.0, rf_x2: east_x + 100.0, rf_y2: mid_y };
+  mat = g.mats.list[materials::named(g.mats, if slate { "house_slate" } else { "house_roof" })] ?? materials::none_material();
+  col = if on_side[3] { 0 } else if on_side[1] { 2 } else { 1 };
+  cap = theme::tile_sprite(g.look, mat.pieces[col] ?? mat.tile);
+  shingles = theme::tile_sprite(g.look, mat.pieces[3 + col] ?? mat.tile);
+  light = lit(sh, x, bx.3 + 1);
+  // the cell's stretches from north to south (a, b, the picture's v at each), and from west to
+  // east (a, b, the picture's u at each): its own square, split at the ridge, and its reach out
+  // past a wall it lies on
+  ys: vector<(float, float, float, float)> = [];
+  if on_side[0] && b.over > 0.0 { ys += [(fy - b.over, fy, 1.0, 1.0 - b.over)]; }
+  if fy < mid_y { ys += [(fy, if fy + 1.0 < mid_y { fy + 1.0 } else { mid_y }, 1.0, 0.0)]; }
+  if fy + 1.0 > mid_y { ys += [(if fy > mid_y { fy } else { mid_y }, fy + 1.0, 0.0, 1.0)]; }
+  if on_side[2] && b.over > 0.0 { ys += [(fy + 1.0, fy + 1.0 + b.over, 1.0 - b.over, 1.0)]; }
+  xs: vector<(float, float, float, float)> = [];
+  if on_side[3] && b.over > 0.0 { xs += [(fx - b.over, fx, 0.0, b.over)]; }
+  xs += [(fx, fx + 1.0, 0.0, 1.0)];
+  if on_side[1] && b.over > 0.0 { xs += [(fx + 1.0, fx + 1.0 + b.over, 1.0 - b.over, 1.0)]; }
+  for p in ys {
+    at_ridge = (p.0 >= mid_y - 0.001 && p.0 <= mid_y + 0.001) || (p.1 >= mid_y - 0.001 && p.1 <= mid_y + 0.001);
+    s = if at_ridge { cap } else { shingles };
+    for q in xs {
+      face_at(out, s, [(q.0, roof_at(fit, q.0, p.0), p.0, q.2, p.2), (q.1, roof_at(fit, q.1, p.0), p.0, q.3, p.2),
+                       (q.1, roof_at(fit, q.1, p.1), p.1, q.3, p.3), (q.0, roof_at(fit, q.0, p.1), p.1, q.2, p.3)], light);
+    }
+    // a gable in the house's wall picture at each end, from the walls' tops up to the roof
+    if p.0 < north_y - 0.001 || p.1 > south_y + 0.001 { continue; }
+    for e in [(on_side[3], west_x), (on_side[1], east_x)] {
+      if !e.0 { continue; }
+      ha = roof_at(fit, e.1, p.0);
+      hb = roof_at(fit, e.1, p.1);
+      face_at(out, wall, [(e.1, eaves, p.0, p.0 - fy, 1.0), (e.1, ha, p.0, p.0 - fy, 1.0 - (ha - eaves)),
+                          (e.1, hb, p.1, p.1 - fy, 1.0 - (hb - eaves)), (e.1, eaves, p.1, p.1 - fy, 1.0)], dim(light, 0.8));
+    }
+  }
 }
 
 // Where (s, t) of cell (x, y) lies for stairs rising (dx, dy): s across them, t along them from the
@@ -1210,6 +1377,7 @@ pub fn cards_box(g: const game::Game, cl: const Cells, lt: const Light, x0: inte
   w = g.world;
   out: vector<Face> = [];
   fence = rules::tr(w, "fence");
+  bl = blocks(g);
   wd = x1 - x0 + 1;
   ht = y1 - y0 + 1;
   for z in z0..=z1 {
@@ -1225,7 +1393,7 @@ pub fn cards_box(g: const game::Game, cl: const Cells, lt: const Light, x0: inte
         // (a fence is no card where `faces_box` draws the place: there it stands in the world as a
         // wall does, `fence_panels`.  On given heights — the hex town, whose ground `faces_box`
         // does not draw — it is a card still.)
-        if (ci & C_UP) != 0 && (ci & C_SOLID) == 0 && (k != fence || len(heights) > 0) {
+        if (ci & C_UP) != 0 && (ci & C_SOLID) == 0 && (k != fence || len(heights) > 0) && !block_door(g, w, bl, x, y, z) {
           // two tiles tall (a tall tree): its own picture is the lower one with another on top
           // of it (`top`), or the upper one with another under it (`foot`)
           mi = materials::at(g.mats, w.w, x, y, z);

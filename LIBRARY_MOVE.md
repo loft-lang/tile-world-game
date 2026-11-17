@@ -209,20 +209,44 @@ with parts that move (later, and not waited for); the ground itself.
 
 #### What the primitives needed
 
-Filled as the steps run: the primitive, what the game's case showed, what was changed.  From
-the reading alone, before any step:
+Filled as the steps run: the primitive, what the game's case showed, what was changed.
 
 | Primitive | What the game's case shows | State |
 |---|---|---|
-| `hex_roof::RoofFit` | No hipped roof with flat ends: its ridge rounds them | To add (1b) |
-| `hex_edge::Features` | Whether it can say a window (open between two heights) is not known | To find out (1a) |
+| `hex_roof::RoofFit` | No hipped roof with flat ends: its ridge rounds them (read, not run) | To add (1b) |
+| `hex_roof::roof_eval` | Takes its record as a plain parameter, so a routine that holds a roof read-only cannot ask its height | To change: `const` |
+| `hex_edge`, `hex_roof` | They count in double precision; the game's faces are single (`#width 32`), the only kind the Tanmatsu's FPU has.  Every answer is narrowed where it is taken | **Open, the owner's:** a house's geometry in doubles on the device |
+| `hex_edge::Features` | A feature has a sill and a head (`fe_z0`, `fe_z1`), so a window can be said.  Nothing answers "which feature holds this point of the surface": the game walks the arrays | To add: the query |
+| `hex_edge::Surfaces` | A surface is a whole line; where a wall begins and ends is the caller's.  Nothing answers where two surfaces meet (`hex_draw::surface_meet` does, for its own kind of surface) | To add with 1c |
 | `hex_edge::Surfaces`, `Materials` | Nothing answers a surface as something drawn | To add (1c) |
+| `hex_edge::Materials` | A height, and nothing about how it looks: the picture is the game's, by the material's number | As meant |
+
+#### The first house (2026-11-17)
+
+The demo village's first house — the one its first door is in — is built from the primitives
+(`faces3d.loft`, `lib_house`): four `hex_edge` surfaces, a wall material whose height is the
+walls', the door a feature on the south surface, and one `hex_roof::RoofFit`, a ridge that runs
+on past both ends, every height `roof_eval`'s.  The other block houses are still built by hand
+(`block_house`); `TW_HOUSES=lib` builds them all from the primitives, `TW_HOUSES=hand` none.
+
+- **The same faces.**  With the roof flush (`TW_OVERHANG=0`) the faces `tools/scene3d.loft`
+  writes are the same as the hand-built ones, face for face: the demo village (831 faces), the
+  garden (450), the night street (467), every block house from the primitives.
+- **Three defects it found in the hand-built house**, fixed in both: a door's cell was no part
+  of its house (it answers no material of its own), so the roof had a gap over it and the door
+  was a card turning to the eye; a dark box meant for the doorway was built inside every wall
+  cell whose picture is an end piece (12 hidden faces a house); the walls' pictures were chosen
+  by a test that only held by accident.
+- **The roof reaches out past the walls** (owner: allowed), a quarter of a cell on all four
+  sides, lower there as its slope goes on (`TW_OVERHANG`).  Looked at from the front, a corner
+  and on the CPU's fixed view (the Tanmatsu's).
+- **Still to come for this house** (owner): the window over its door, as the 2D's house has
+  it; a chimney on its roof.
 
 **Measured, by reading the libraries and the game at their `main`:** the table above; that the
 game's ordinary roof is the distance to the outline (`part_faces`: the ridge shortened by half
 the house's width, flat hips) and its attic's a full ridge with gables; that `roof_eval`'s ridge
-is the distance to a segment.  **Not run:** any of it.  **Open:** whether `hex_edge`'s `Features`
-can say a window (open between two heights, wall under and over it) or only a door.
+is the distance to a segment.  **Not run:** any of it.  (A window can be said: § What the primitives needed.)
 
 ### Move 2 — what is not this game's leaves the game (S each)
 
