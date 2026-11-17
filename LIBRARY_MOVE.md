@@ -72,7 +72,8 @@ No library turns a house, a roof or a fence into faces.
 
 ## The moves
 
-Each is one step that can go red on its own, checked by pictures that must not change: a
+Each is one step that can go red on its own, locked in and reviewed as § How a move is locked
+in, and reviewed says, and checked by pictures that must not change: a
 capture from fixed spots before and after (`TW_FIRSTSHOT`, `TW_FIXEDSHOT`), on Metal and on
 OpenGL, and the face lists `tools/scene3d.loft` writes, compared whole.
 
@@ -130,6 +131,35 @@ Goes red when: the first-person capture differs beyond the tolerance of two back
 Which tiles to keep round the hero, when to build one again, groups and chunks: `fixedview`'s
 and the hex town's.  `gridmesh` holds the chunk half already.  Last, because it is the part
 most shaped by this game.
+
+## How a move is locked in, and reviewed
+
+A move is not done when the routine exists in a library.  It is done when it cannot quietly
+change or come back into the game, and the owner has seen the result (owner).
+
+**Locked in — four things, each move:**
+
+1. **The library's own tests hold the routine's promise**, on its testbed with no game in the
+   loop: each call's faces against corners worked out by hand (a gable's ridge, a hip's ends, a
+   fence's post), on the interpreter and the C backend.  Each test is shown to fail when the
+   routine is broken on purpose, and says so.
+2. **A picture pins the look.**  For each shape, one picture drawn through `gpu_record` (every
+   machine) and one on a GPU (Metal and OpenGL), kept beside the test: a later change that
+   moves a pixel fails.
+3. **The game's copy is gone in the same step.**  The game calls the library; its own routine
+   is deleted, not left beside it.  A guard in the game's checks fails when a face builder for
+   a house, a roof or a fence appears in the game again.
+4. **The API is written down once**: the library's README says each call, its units and what
+   it does not do; `ENGINE_USE.md` moves the row from "the game builds itself" to "used".
+
+**Reviewed — before a move counts:**
+
+- The owner gets, per move: the library's API as one table, before-and-after pictures of the
+  same spots from the game (the demo village, the garden, the night street, Orbury; both
+  backends), the list of what was deleted from the game, and what was not checked.
+- The library change is a pull request that waits for the owner's word; it does not merge
+  itself.  The game's commit that switches to it follows only after.
+- A move the owner sends back is changed in the library, not patched in the game.
 
 ## Order, and what stays
 
