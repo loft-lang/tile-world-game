@@ -178,8 +178,31 @@ pub struct View3D {
   /// place's hex version does not change while it is the place.
   hex_stand: hash<HexStand[key]> = [],
   /// Roaming free (game.loft `free`): when the keys were last read, to turn at one rate.
-  steer_at: integer = 0
+  steer_at: integer = 0,
+  /// A picture of the view asked for (`shoot`): the file, and the frames still to draw before it.
+  shot: text = "",
+  shot_in: integer = 0,
+  shot_done: boolean = false
 }
+
+/// Write the view's own frame to `path` (a PNG) once `frames` more are drawn, looking `yaw`
+/// degrees from north towards the east when the hero roams free: to look at what the view draws
+/// where no screen can be looked at (main.loft, TW_FIRSTSHOT).
+pub fn shoot(v: View3D, path: text, frames: integer, yaw: float) {
+  v.shot = path;
+  v.shot_in = frames;
+  v.yaw = yaw;
+}
+
+/// Look `yaw` degrees from north towards the east (kept while the hero roams free; on the tiles
+/// the view turns back to the way the hero faces).
+pub fn look_at(v: View3D, yaw: float) { v.yaw = yaw; }
+
+/// The way the view looks, in degrees from north towards the east.
+pub fn looking(v: const View3D) -> float { v.yaw }
+
+/// Whether the picture `shoot` asked for was written.
+pub fn shot(v: const View3D) -> boolean { v.shot_done }
 
 /// Where the cell with this key stands in the hex version: the house whose outline holds its
 /// middle (-1 for none), that house's floor and roof, whether the middle lies in its court, and
@@ -1858,6 +1881,14 @@ pub fn draw(v: View3D, gpu: const Gpu, g: game::Game, changed: boolean, now: int
     gl.win.disable(graphics::GL_BLEND);
     gl.win.viewport(0, 0, ww, wh);
     // In its own window, the frame shown; a page's is shown by `screen::poll`.
+    if v.shot != "" {
+      v.shot_in -= 1;
+      if v.shot_in <= 0 {
+        println("@firstshot {v.shot}: written {gl.win.capture().save_png(v.shot)}");
+        v.shot = "";
+        v.shot_done = true;
+      }
+    }
     if !tiles::on_display(g.surface) { gl.win.swap(); }
   }
   overlay(g);

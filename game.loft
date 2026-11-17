@@ -288,6 +288,11 @@ pub struct Game {
   /// Roaming free in the first-person view (render3d::steer): the body walks the way the eye
   /// looks, not along the keys' north, south, east and west.  `free_dx`, `free_dy` is that way
   /// this frame, a unit long (or nothing: standing); asked again every frame.
+  /// No sound is played (main.loft, TW_SOUND=0).
+  pub quiet: boolean = false,
+  /// When a footstep was last heard (ms): roaming free the body crosses a cell in less time than
+  /// a pace takes, and a footstep is heard a pace apart.
+  step_heard: integer = 0,
   pub free_first: boolean = false,
   pub free_dx: float = 0.0,
   pub free_dy: float = 0.0,
@@ -457,8 +462,17 @@ pub fn new_game(dir: text) -> Game? {
   g
 }
 
+/// A walking pace, heel to heel (ms): how far apart footsteps are heard while roaming free.
+const PACE_MS = 330;
+
 /// Play one variant of a sound event, taking the variants in turn.
 pub fn sound(g: Game, name: text, volume: float = 0.8) {
+  if g.quiet { return; }
+  if g.free && name.starts_with("step") {
+    at = ticks() / 1000;
+    if at - g.step_heard < PACE_MS { return; }
+    g.step_heard = at;
+  }
   sd = g.sounds[name];
   if !sd { return; }
   n = len(sd.sd_clips);

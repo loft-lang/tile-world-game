@@ -564,6 +564,7 @@ pub fn faces_box(g: const game::Game, cl: const Cells, lt: const Light, x0: inte
   // The stairs' kinds, looked up by name once (a name costs 0.6 us natively, a cell asked twice).
   stairs_up = rules::tr(w, "stairs_up");
   stairs_down = rules::tr(w, "stairs_down");
+  bl = blocks(g);
   for z in z0..=z1 {
     sh = layer_light(lt, z);
     below = layer_light(lt, z - 1);
@@ -589,6 +590,9 @@ pub fn faces_box(g: const game::Game, cl: const Cells, lt: const Light, x0: inte
           roof(g, w, cl, out, x, y, z, here, from_below);
           continue;
         }
+        // A house drawn as a block (the village's: roof cells behind a row of wall and door): its
+        // walls round it and a pitched roof over all of it.
+        if block_house(g, w, bl, out, x, y, z, sh) { continue; }
         if solid(g, w, cl, x, y, z) {
           walls(g, w, cl, out, x, y, z, sh, below, above, from_below);
           continue;
@@ -743,6 +747,132 @@ fn roof(g: const game::Game, w: const rules::Level, cl: const Cells, out: vector
     face_at(out, theme::tile_sprite(g.look, mat.tile), [(fx, u, fy + 1.0, 0.0, 1.0), (fx + 1.0, u, fy + 1.0, 1.0, 1.0),
                                                      (fx + 1.0, u, fy, 1.0, 0.0), (fx, u, fy, 0.0, 0.0)], dim(light, 0.7));
   }
+}
+
+// --- Block houses ---
+//
+// A village house is drawn on the map as the 2D picture shows one: rows of roof (`roof`,
+// `slate_roof`) and south of them a row of wall and door (`wood_wall`, `stone_wall`, `house_door`,
+// `stone_door`), every cell a solid block.  Seen in 3D that is a house: the wall's picture round
+// the whole block, the door in its place, and over all its rows a pitched roof in the shingles of
+// the houses one walks into (`house_roof`, `house_slate`), a gable at each end.
+
+// The materials a block house is made of, by their place in the game's list (-1: not there).
+struct Blocks {
+  roof: integer,
+  slate: integer,
+  wood: integer,
+  stone: integer,
+  door: integer,
+  stone_door: integer
+}
+
+fn blocks(g: const game::Game) -> Blocks {
+  Blocks {
+    roof: materials::named(g.mats, "roof"),
+    slate: materials::named(g.mats, "slate_roof"),
+    wood: materials::named(g.mats, "wood_wall"),
+    stone: materials::named(g.mats, "stone_wall"),
+    door: materials::named(g.mats, "house_door"),
+    stone_door: materials::named(g.mats, "stone_door"),
+  }
+}
+
+// What of a block house cell (x, y, z) is: 0 nothing, 1 its roof in tiles, 2 in slate, 3 its wall
+// or door.
+fn block_part(g: const game::Game, w: const rules::Level, b: const Blocks, x: integer, y: integer, z: integer) -> integer {
+  mi = materials::at(g.mats, w.w, x, y, z);
+  if mi < 0 { 0 } else if mi == b.roof { 1 } else if mi == b.slate { 2 }
+  else if mi == b.wood || mi == b.stone || mi == b.door || mi == b.stone_door { 3 } else { 0 }
+}
+
+// The rows the house through (x, y, z) spans in column x, and its roof (1 tiles, 2 slate; 0: the
+// column has no roof cell, so it is a wall on its own and no house).
+fn block_rows(g: const game::Game, w: const rules::Level, b: const Blocks, x: integer, y: integer, z: integer) -> (integer, integer, integer) {
+  y0 = y;
+  y1 = y;
+  kind = 0;
+  while block_part(g, w, b, x, y0 - 1, z) != 0 { y0 -= 1; }
+  while block_part(g, w, b, x, y1 + 1, z) != 0 { y1 += 1; }
+  for yy in y0..=y1 {
+    p = block_part(g, w, b, x, yy, z);
+    if p == 1 || p == 2 { kind = p; }
+  }
+  (y0, y1, kind)
+}
+
+// The faces of a block house's cell (x, y, z): false when the cell is no part of one, and the
+// caller draws it as it is.
+fn block_house(g: const game::Game, w: const rules::Level, b: const Blocks, out: vector<Face>, x: integer, y: integer, z: integer,
+               sh: const Shades) -> boolean {
+  part = block_part(g, w, b, x, y, z);
+  if part == 0 { return false; }
+  rows = block_rows(g, w, b, x, y, z);
+  if rows.2 == 0 { return false; }
+  slate = rows.2 == 2;
+  wall = mat_sprite(g, if slate { "stone_wall" } else { "wood_wall" });
+  // a wall or a door shows its own picture, a roof cell's side is the house's wall
+  side = if part == 3 { game::kind_sprite(g, w, x, y, z, false) } else { wall };
+  fx = x as float;
+  fy = y as float;
+  fz = z as float;
+  for i in 0..4 {
+    j = (i + 1) % 4 ?? 0;
+    nx = x + (if i == 1 { 1 } else if i == 3 { -1 } else { 0 });
+    ny = y + (if i == 0 { -1 } else if i == 2 { 1 } else { 0 });
+    if block_part(g, w, b, nx, ny, z) != 0 { continue; }
+    ca = corner_xz(x, y, i);
+    cb = corner_xz(x, y, j);
+    // a door is a door on the side one comes to it from, the south; its other sides are wall
+    s = if part == 3 && i != 2 && side != wall && materials::at(g.mats, w.w, x, y, z) != b.wood
+           && materials::at(g.mats, w.w, x, y, z) != b.stone { wall } else { side };
+    face_at(out, s, [(ca.0, fz + 1.0, ca.1, 0.0, 0.0), (cb.0, fz + 1.0, cb.1, 1.0, 0.0), (cb.0, fz, cb.1, 1.0, 1.0),
+                     (ca.0, fz, ca.1, 0.0, 1.0)], lit(sh, nx, ny));
+  }
+  // A door stands open: behind it the house is dark, not the sky.
+  if part == 3 && side != wall {
+    dark = dim(lit(sh, x, y + 1), 0.25);
+    face_at(out, wall, [(fx, fz + 1.0, fy, 0.0, 0.0), (fx + 1.0, fz + 1.0, fy, 1.0, 0.0), (fx + 1.0, fz, fy, 1.0, 1.0),
+                        (fx, fz, fy, 0.0, 1.0)], dark);
+    face_at(out, wall, [(fx, fz, fy, 0.0, 0.0), (fx + 1.0, fz, fy, 1.0, 0.0), (fx + 1.0, fz, fy + 1.0, 1.0, 1.0),
+                        (fx, fz, fy + 1.0, 0.0, 1.0)], dark);
+    for ex in [fx + 0.001, fx + 0.999] {
+      face_at(out, wall, [(ex, fz + 1.0, fy, 0.0, 0.0), (ex, fz + 1.0, fy + 1.0, 1.0, 0.0), (ex, fz, fy + 1.0, 1.0, 1.0),
+                          (ex, fz, fy, 0.0, 1.0)], dark);
+    }
+  }
+  // The roof over this cell: the part of it south of the ridge rising north, the part north of it
+  // falling away, as a house's own pitched roof (`roof`), its eaves on the block's top.
+  west_end = block_part(g, w, b, x - 1, y, z) == 0;
+  east_end = block_part(g, w, b, x + 1, y, z) == 0;
+  mat = g.mats.list[materials::named(g.mats, if slate { "house_slate" } else { "house_roof" })] ?? materials::none_material();
+  col = if west_end { 0 } else if east_end { 2 } else { 1 };
+  cap = theme::tile_sprite(g.look, mat.pieces[col] ?? mat.tile);
+  shingles = theme::tile_sprite(g.look, mat.pieces[3 + col] ?? mat.tile);
+  mid = (rows.0 as float) + ((rows.1 + 1 - rows.0) as float) / 2.0;
+  // lit as the ground before its door is: the block's own cells are solid, and hold no light
+  light = lit(sh, x, rows.1 + 1);
+  parts: vector<(float, float)> = [];
+  if fy + 1.0 > mid { parts += [(if fy > mid { fy } else { mid }, fy + 1.0)]; }
+  if fy < mid { parts += [(fy, if fy + 1.0 < mid { fy + 1.0 } else { mid })]; }
+  for p in parts {
+    ha = roof_h(rows.0, rows.1, z + 1, p.0);
+    hb = roof_h(rows.0, rows.1, z + 1, p.1);
+    south = p.0 >= mid - 0.001;
+    at_ridge = if south { p.0 <= mid + 0.001 } else { p.1 >= mid - 0.001 };
+    s = if at_ridge { cap } else { shingles };
+    va = if south { 0.0 } else { 1.0 };
+    vb = if south { 1.0 } else { 0.0 };
+    face_at(out, s, [(fx, ha, p.0, 0.0, va), (fx + 1.0, ha, p.0, 1.0, va), (fx + 1.0, hb, p.1, 1.0, vb),
+                     (fx, hb, p.1, 0.0, vb)], light);
+    for e in [(west_end, fx), (east_end, fx + 1.0)] {
+      if !e.0 { continue; }
+      top = fz + 1.0;
+      face_at(out, wall, [(e.1, top, p.0, p.0 - fy, 1.0), (e.1, ha, p.0, p.0 - fy, 1.0 - (ha - top)),
+                          (e.1, hb, p.1, p.1 - fy, 1.0 - (hb - top)), (e.1, top, p.1, p.1 - fy, 1.0)], dim(light, 0.8));
+    }
+  }
+  true
 }
 
 // Where (s, t) of cell (x, y) lies for stairs rising (dx, dy): s across them, t along them from the
@@ -1030,6 +1160,12 @@ pub fn cards_box(g: const game::Game, cl: const Cells, lt: const Light, x0: inte
         if len(heights) > 0 { base = heights[((z - z0) * ht + (y - y0)) * wd + (x - x0)] ?? base; }
         if (ci & C_UP) != 0 && (ci & C_SOLID) == 0 {
           card(out, game::kind_sprite(g, w, x, y, z, false), (x as float) + 0.5, base, (y as float) + 0.5, yaw, light);
+          // two tiles tall (a tall tree): its upper tile on top of it
+          mi = materials::at(g.mats, w.w, x, y, z);
+          top = if mi >= 0 { (g.mats.list[mi] ?? materials::none_material()).top } else { 0 };
+          if top != 0 {
+            card(out, theme::tile_sprite(g.look, top), (x as float) + 0.5, base + TALL, (y as float) + 0.5, yaw, light);
+          }
         }
         if (ci & C_THINGS) == 0 { continue; }
         h = base;

@@ -80,6 +80,8 @@ fn start_of(game: const game::Game) -> text {
 }
 
 // TW_SHOT=<file.png> [TW_LEVEL=1 (one level alone; else the world)] [TW_MOVES="s d d"] [TW_EDIT="d d tab paint"]
+// TW_FIRSTSHOT=<file.png> [TW_WORLD=<place>] [TW_HERO="x y z"] [TW_YAW=<degrees>]: the first-person
+// view's own frame from that spot, written out, and the game left (render3d::shoot).
 // [TW_KEYS="101 9 32 133+122"]: play those moves, then open the editor and make those edits
 // (game::edit's words), then press those keys (codes, `+` for keys held together) a tick
 // each as the game would read them, and write the frame as a picture — with no screen.
@@ -218,6 +220,8 @@ fn main() {
     return;
   }
   game = g ?? game::new_game(".") ?? return;
+  // TW_SOUND=0: the game plays without sound
+  game.quiet = (env_variable("TW_SOUND") ?? "") == "0";
   // a town with a hex version plays on the new rules: its outdoors hex ground, its houses rooms on
   // it (TW_SQUARE=1: on its square map, as before)
   game.town_rules = (env_variable("TW_SQUARE") ?? "") == "";
@@ -261,7 +265,7 @@ fn main() {
     return;
   }
   audio::init(44100);
-  _ = audio::start();
+  if !game.quiet { _ = audio::start(); }
   window_keys = solo || screen::has_keys();
   if !window_keys { _ = input::device_open(); }
   // No title screen (owner, 2026-11-16: Kenney is thanked in the game itself, a way to be found).
@@ -283,6 +287,14 @@ fn main() {
   // starts afresh.
   game.save_dir = game::save_dir_of(start);
   if (env_variable("TW_NEW") ?? "") == "" { _ = game::read_save(game, game.save_dir); }
+  // TW_HERO="x y z": the hero set on that cell of the place it starts in (TW_WORLD names any
+  // place), to look at a spot without walking there.
+  hero_at = (env_variable("TW_HERO") ?? "").split(' ');
+  if len(hero_at) == 3 {
+    game.world.hero_x = hero_at[0] as integer ?? game.world.hero_x;
+    game.world.hero_y = hero_at[1] as integer ?? game.world.hero_y;
+    game.world.hero_z = hero_at[2] as integer ?? game.world.hero_z;
+  }
   view = View { zoom: 1.0, target: 1.0, fit: fit_of(size) };
   plog = playlog::open(env_variable("TW_LOG") ?? "", playlog::LOG_URL);
   game.logging = plog.on;
@@ -304,6 +316,13 @@ fn main() {
     first = render3d::start(v3, gpu, game, wanted_view == "first" && screen::program_keys());
     // TW_FREE=0: on the tiles, as F3 switches it in the game
     if first && wanted_view == "first" && (env_variable("TW_FREE") ?? "") != "0" { game.free = true; }
+    // TW_FIRSTSHOT=<file.png> [TW_YAW=<degrees>]: the view's frame written out after 60 frames,
+    // and the game left
+    // TW_YAW=<degrees>: looking that way from north towards the east
+    yaw_asked = env_variable("TW_YAW") ?? "";
+    if first && yaw_asked != "" { render3d::look_at(v3, yaw_asked as float ?? 0.0); }
+    first_shot = env_variable("TW_FIRSTSHOT") ?? "";
+    if first && first_shot != "" { render3d::shoot(v3, first_shot, 60, render3d::looking(v3)); }
   }
   pointing = !solo && screen::has_pointer();
   aim(game, view, size);
@@ -422,6 +441,7 @@ fn main() {
     } else if v3.on && !game.editing && (!game.on_field || game::on_town(game)) {
       aim(game, view, size);
       render3d::draw(v3, gpu, game, changed || resized, now);
+      if render3d::shot(v3) { return; }
       present(game, size, timing);
     } else if changed || resized || zooming || touched || panel_changed || render3d::went_off(v3) {
       panel_changed = false;
@@ -449,6 +469,9 @@ fn main() {
     }
     last = now;
   }
+  // Where the game was left, for looking at the same spot again: the place, the hero's cell and
+  // the way the first-person view looked, as TW_WORLD, TW_HERO and TW_YAW take them.
+  _ = file("last-view.txt").write("TW_WORLD={game.place} TW_HERO=\"{game.world.hero_x} {game.world.hero_y} {game.world.hero_z}\" TW_YAW={render3d::looking(v3) as integer}\n");
   if !solo { screen::close(); }
   audio::stop_output();
   if !window_keys { input::device_close(); }

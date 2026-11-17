@@ -223,11 +223,11 @@
       "glyph": "*"
     },
     "shallows": { "kind": "shallow", "autotile": "shore", "group": "water", "glyph": "$" },
-    "oak": { "kind": "tree", "tile": "town:16", "under": "grass", "glyph": "Q" },
+    "oak": { "kind": "tree", "tile": "town:16", "top": "town:4", "under": "grass", "glyph": "Q" },
     "pine": { "kind": "tree", "tile": "town:28", "under": "grass", "glyph": "P" },
     "bush": { "kind": "tree", "tile": "town:5", "under": "grass", "glyph": "[" },
     "poplar": { "kind": "tree", "tile": "town:4", "under": "grass", "glyph": "]" },
-    "autumn_oak": { "kind": "tree", "tile": "town:15", "under": "grass", "glyph": "{" },
+    "autumn_oak": { "kind": "tree", "tile": "town:15", "top": "town:3", "under": "grass", "glyph": "{" },
     "autumn_poplar": { "kind": "tree", "tile": "town:3", "under": "grass", "glyph": "}" },
     "village_well": { "kind": "well", "tile": "farm:73", "under": "grass", "glyph": "W" },
     "fountain": { "kind": "well", "tile": "dungeon:32", "under": "floor", "glyph": "V" },
