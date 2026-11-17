@@ -833,8 +833,9 @@ struct Blocks {
   /// The kinds a door's cell is of, shut and open.
   k_door: integer,
   k_open: integer,
-  /// Which block houses are built from the libraries' primitives (`lib_house`): 0 none (TW_HOUSES=
-  /// hand: this file's own geometry), 1 the house of the place's first door, 2 all (TW_HOUSES=lib).
+  /// Which block houses are built from the libraries' primitives (`lib_house`): 2 all; 0 none
+  /// (TW_HOUSES=hand: this file's own geometry, plain); 1 the house of the place's first door
+  /// alone (TW_HOUSES=first).
   lib: integer,
   /// How far such a house's roof reaches out past its walls, in cells (TW_OVERHANG; 0: flush).
   over: float
@@ -850,7 +851,7 @@ fn blocks(g: const game::Game) -> Blocks {
     stone_door: materials::named(g.mats, "stone_door"),
     k_door: rules::tr(g.world, "door"),
     k_open: rules::tr(g.world, "open_door"),
-    lib: if (env_variable("TW_HOUSES") ?? "") == "hand" { 0 } else if (env_variable("TW_HOUSES") ?? "") == "lib" { 2 } else { 1 },
+    lib: if (env_variable("TW_HOUSES") ?? "") == "hand" { 0 } else if (env_variable("TW_HOUSES") ?? "") == "first" { 1 } else { 2 },
     over: (env_variable("TW_OVERHANG") ?? "") as float ?? OVERHANG,
   }
 }
@@ -1022,6 +1023,19 @@ fn lib_house(g: const game::Game, w: const rules::Level, b: const Blocks, out: v
                                 hex_edge::mat_height(mt, door_m), hex_edge::FEAT_DOOR, door_m);
     }
   }
+  // a window in each cell of the front wall that is neither a door nor the wall's end: a feature
+  // from a sill to a head, where the tile set has a wall's picture with a window in it
+  wall_mat = g.mats.list[if slate { b.stone } else { b.wood }] ?? materials::none_material();
+  window_m = hex_edge::material_add(mt, false, 1.0, 0.0, 0.0, 0.0, 0.0);
+  if wall_mat.window != 0 {
+    for wx in bx.0 + 1..bx.2 {
+      if block_door(g, w, b, wx, bx.3, z) || block_part(g, w, b, wx, bx.3, z) != 3 { continue; }
+      ta = hex_edge::surf_param(sf, sides[2], wx as float, south_y);
+      tb = hex_edge::surf_param(sf, sides[2], (wx + 1) as float, south_y);
+      _ = hex_edge::feature_add(ft, sides[2], if ta < tb { ta } else { tb }, if ta < tb { tb } else { ta }, WINDOW_SILL, WINDOW_HEAD,
+                                hex_edge::FEAT_WINDOW, window_m);
+    }
+  }
   wall = mat_sprite(g, if slate { "stone_wall" } else { "wood_wall" });
   part = block_part(g, w, b, x, y, z);
   own = if part == 3 { game::kind_sprite(g, w, x, y, z, false) } else { wall };
@@ -1041,17 +1055,27 @@ fn lib_house(g: const game::Game, w: const rules::Level, b: const Blocks, out: v
     // a door is the feature this stretch lies in; it shows on the side one comes to it from
     mid = (ta + tb) * 0.5;
     door = false;
+    window = false;
     for fi in 0..ft.fe_n {
-      if ft.fe_surf[fi] == sides[i] && mid > (ft.fe_s0[fi] ?? 0.0) && mid < (ft.fe_s1[fi] ?? 0.0) { door = true; }
+      if ft.fe_surf[fi] == sides[i] && mid > (ft.fe_s0[fi] ?? 0.0) && mid < (ft.fe_s1[fi] ?? 0.0) {
+        if ft.fe_kind[fi] == hex_edge::FEAT_DOOR { door = true; } else { window = true; }
+      }
     }
-    s = if door || (part == 3 && !block_door(g, w, b, x, y, z)) { own } else { wall };
+    s = if window { theme::tile_sprite(g.look, wall_mat.window) } else if door || (part == 3 && !block_door(g, w, b, x, y, z)) { own }
+        else { wall };
     h = hex_edge::mat_height(mt, wall_m) as single;
     nx = x + (if i == 1 { 1 } else if i == 3 { -1 } else { 0 });
     ny = y + (if i == 0 { -1 } else if i == 2 { 1 } else { 0 });
     face_at(out, s, [(pa.0, fz + h, pa.1, 0.0, 0.0), (pb.0, fz + h, pb.1, 1.0, 0.0), (pb.0, fz, pb.1, 1.0, 1.0),
                      (pa.0, fz, pa.1, 0.0, 1.0)], lit(sh, nx, ny));
-    if door {
-      // the door stands open: behind it the house is dark, not the sky
+    if door && wall_mat.leaf != 0 {
+      // the door's leaf stands in the doorway, a little behind the wall's face (the tile set's
+      // wall with a door in it, seen through the doorway's own picture)
+      back = fy + 1.0 - DOOR_DEPTH;
+      face_at(out, theme::tile_sprite(g.look, wall_mat.leaf), [(fx, fz + h, back, 0.0, 0.0), (fx + 1.0, fz + h, back, 1.0, 0.0),
+                                                              (fx + 1.0, fz, back, 1.0, 1.0), (fx, fz, back, 0.0, 1.0)], dim(lit(sh, nx, ny), 0.85));
+    } else if door {
+      // no leaf in the tile set: the door stands open, and behind it the house is dark, not the sky
       dark = dim(lit(sh, x, y + 1), 0.25);
       face_at(out, wall, [(fx, fz + h, fy, 0.0, 0.0), (fx + 1.0, fz + h, fy, 1.0, 0.0), (fx + 1.0, fz, fy, 1.0, 1.0),
                           (fx, fz, fy, 0.0, 1.0)], dark);
@@ -1103,6 +1127,59 @@ fn lib_house(g: const game::Game, w: const rules::Level, b: const Blocks, out: v
                           (e.1, hb, p.1, p.1 - fy, 1.0 - (hb - eaves)), (e.1, eaves, p.1, p.1 - fy, 1.0)], dim(light, 0.8));
     }
   }
+  roof_mat = g.mats.list[if slate { b.slate } else { b.roof }] ?? materials::none_material();
+  // Over a door a small gable stands out of the roof's front slope, as the tile set draws one:
+  // its front over the roof's edge, a cell wide, its two slopes running back level at its peak's
+  // height to where the roof has risen as high.  Its foot corners lie on the roof's own edge,
+  // so its valleys are on the roof.
+  if y == bx.3 && block_door(g, w, b, x, y, z) {
+    front = south_y + b.over;
+    foot = roof_at(fit, fx, front);
+    peak = foot + GABLE;
+    back = south_y - ((GABLE / (RIDGE / half))! - b.over);
+    cx = fx + 0.5;
+    gs = if roof_mat.gable != 0 { theme::tile_sprite(g.look, roof_mat.gable) } else { wall };
+    // the front: the tile's own gable, its peak in the middle of the picture's width
+    face_at(out, gs, [(fx, foot, front, 0.0, 0.78), (cx, peak, front, 0.5, 0.45), (fx + 1.0, foot, front, 1.0, 0.78)], dim(light, 0.9));
+    face_at(out, shingles, [(fx, foot, front, 0.0, 1.0), (cx, peak, front, 0.5, 0.0), (cx, peak, back, 1.0, 0.0)], light);
+    face_at(out, shingles, [(fx + 1.0, foot, front, 1.0, 1.0), (cx, peak, back, 0.0, 0.0), (cx, peak, front, 0.5, 0.0)], dim(light, 0.85));
+  }
+  // A chimney: something that stands ON a roof (`roof_box`), here one cell in from the roof's west
+  // end, on its front slope just under the ridge, as the tile set's own houses have it.  It is
+  // drawn by the cell it stands over.
+  chim_x = west_x + 1.5;
+  chim_y = mid_y + CHIMNEY_DOWN;
+  if roof_mat.chimney != 0 && bx.2 - bx.0 >= 2 && chim_x >= fx && chim_x < fx + 1.0 && chim_y >= fy && chim_y < fy + 1.0 {
+    roof_box(out, fit, theme::tile_sprite(g.look, roof_mat.chimney), chim_x, chim_y, CHIMNEY_HALF, eaves + RIDGE + CHIMNEY_OVER, light);
+  }
+}
+
+/// A window's sill and head, in cells up its wall; how high a door's gable stands over the roof's
+/// edge; half a chimney's width, and how far its top stands over the ridge.
+const DOOR_DEPTH = 0.08;
+const WINDOW_SILL = 0.3;
+const WINDOW_HEAD = 0.8;
+const GABLE = 0.5;
+const CHIMNEY_HALF = 0.2;
+const CHIMNEY_DOWN = 0.35;
+const CHIMNEY_OVER = 0.3;
+
+// Something square that stands on a roof — a chimney — fitted to it: its four sides go down to
+// the roof under each of its corners (`roof_eval`), so its foot follows the slope with no gap
+// and nothing of it under the roof, and up to the level `top`.  Its picture is the tile's own
+// chimney (the part of the tile that is the chimney, not the roof round it), its top the
+// chimney's dark mouth.
+fn roof_box(out: vector<Face>, fit: hex_roof::RoofFit, s: integer, cx: single, cy: single, half: single, top: single, light: Lit) {
+  // corners round it: north-west, north-east, south-east, south-west
+  cs = [(cx - half, cy - half), (cx + half, cy - half), (cx + half, cy + half), (cx - half, cy + half)];
+  for i in 0..4 {
+    p = cs[i]!;
+    q = cs[(i + 1) % 4 ?? 0]!;
+    face_at(out, s, [(p.0, top, p.1, 0.19, 0.06), (q.0, top, q.1, 0.81, 0.06), (q.0, roof_at(fit, q.0, q.1), q.1, 0.81, 0.69),
+                     (p.0, roof_at(fit, p.0, p.1), p.1, 0.19, 0.69)], if i == 2 { light } else { dim(light, 0.8) });
+  }
+  face_at(out, s, [(cs[0]!.0, top, cs[0]!.1, 0.38, 0.19), (cs[1]!.0, top, cs[1]!.1, 0.62, 0.19), (cs[2]!.0, top, cs[2]!.1, 0.62, 0.31),
+                   (cs[3]!.0, top, cs[3]!.1, 0.38, 0.31)], light);
 }
 
 // Where (s, t) of cell (x, y) lies for stairs rising (dx, dy): s across them, t along them from the

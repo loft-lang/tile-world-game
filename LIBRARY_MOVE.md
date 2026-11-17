@@ -240,8 +240,22 @@ on past both ends, every height `roof_eval`'s.  The other block houses are still
 - **The roof reaches out past the walls** (owner: allowed), a quarter of a cell on all four
   sides, lower there as its slope goes on (`TW_OVERHANG`).  Looked at from the front, a corner
   and on the CPU's fixed view (the Tanmatsu's).
-- **Still to come for this house** (owner): the window over its door, as the 2D's house has
-  it; a chimney on its roof.
+- **Every block house, as the tile set draws its own** (owner; Kenney's Tiny Town sample
+  picture): all of them are built from the primitives now (`TW_HOUSES=hand` for the plain
+  hand-built ones, `TW_HOUSES=first` for the first alone), and each has
+  - **a door's leaf** in its doorway, a little behind the wall's face;
+  - **a window** in each cell of its front wall that is neither a door nor the wall's end: a
+    `hex_edge` feature with a sill and a head, drawn with the tile set's wall-with-a-window;
+  - **a small gable over each door**, standing out of the roof's front slope: its foot corners on
+    the roof's own edge, its two slopes running back level to where the roof has risen as high,
+    so its valleys lie on the roof;
+  - **a chimney**, as something that stands ON a roof (`roof_box`): its four sides go down to the
+    roof under each of its corners (`roof_eval`), so its foot follows the slope with no gap.
+  The pictures are the tile set's own, named per material in `theme.json` (`window`, `leaf`,
+  `chimney`, `gable`).  Looked at in first person on Metal and OpenGL and on the CPU's fixed view.
+- **Not yet:** where a house's windows and chimney are is a rule of the builder (every plain
+  front cell; one cell in from the roof's west end), not the place's data; a chimney is not yet
+  a thing a place can put on any roof.
 
 **Measured, by reading the libraries and the game at their `main`:** the table above; that the
 game's ordinary roof is the distance to the outline (`part_faces`: the ridge shortened by half

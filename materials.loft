@@ -52,7 +52,15 @@ pub struct Material {
   pub top: integer = 0,
   /// The tile it stands on, where its picture is the upper half of something two tiles tall (a
   /// tall tree's crown: the trunk under it); 0 for none.
-  pub foot: integer = 0
+  pub foot: integer = 0,
+  /// What a house's parts look like, where the tile set draws them (0: it draws none): a wall's
+  /// picture with a window in it; a roof's with a chimney on it; a roof's lowest row where a small
+  /// gable stands over the door.
+  pub window: integer = 0,
+  /// A wall's picture with a door's leaf in it: what stands in a house's doorway.
+  pub leaf: integer = 0,
+  pub chimney: integer = 0,
+  pub gable: integer = 0
 }
 
 struct Owner {
@@ -155,7 +163,9 @@ pub fn load(raw: text, k: const rules::Kinds) -> Materials {
     m.list += [Material { name: name, kind: kind, tile: tile, variants: vs, pieces: pieces, glyph: word(e, "glyph"),
                           under: word(e, "under"), group: word(e, "group"),
                           pitched: e.field("pitched").as_bool() ?? false,
-                          top: number(sheets, word(e, "top")), foot: number(sheets, word(e, "foot")) }];
+                          top: number(sheets, word(e, "top")), foot: number(sheets, word(e, "foot")),
+                          window: number(sheets, word(e, "window")), leaf: number(sheets, word(e, "leaf")), chimney: number(sheets, word(e, "chimney")),
+                          gable: number(sheets, word(e, "gable")) }];
     for t in owned {
       if t != 0 && !m.owners[t] { m.owners += [Owner { tile: t, material: index }]; }
     }
