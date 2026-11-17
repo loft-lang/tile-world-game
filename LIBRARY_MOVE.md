@@ -26,6 +26,33 @@ the game.**
 A builder that needs `game::Game`, `theme` or a material's name to do its work is not yet a
 library routine; the caller resolves those to numbers first.
 
+## Where the Tanmatsu lives
+
+**One geometry for every machine.  A small machine may restrict the camera and the movement;
+it does not get a simpler world** (owner).
+
+| | A machine with a GPU | The Tanmatsu |
+|---|---|---|
+| The world's geometry: the faces of every house, roof, fence, tree, wall, floor | From the same builders | **The same faces**, from the same builders |
+| What draws them | `scene3d` on `gpu` (Metal, OpenGL, later Vulkan) | `raster3d`, on the CPU |
+| The camera | Free: the first-person view | Fixed, from the south |
+| Movement | Free, between the tiles | Steps from tile to tile |
+| The window and the keys | The device's own | `screen` |
+
+So the Tanmatsu lives in two places only: its renderer (`raster3d`) and what it restricts (the
+camera, the movement).  Everything in § The moves is above that line and is its code too:
+
+- A face builder moved into a library is the Tanmatsu's builder.  It may not ask what machine
+  it runs on, and it may not depend on `gpu`.
+- A shape must read from the fixed camera as well as from a free one.  A fence one face thick
+  is seen from the side and is nothing seen along its own line: a shape has a thickness and a top.
+- `raster3d` becomes a library beside `scene3d`, under one scene contract
+  (SCENE_CONTRACT.md); what it does not offer (the free camera, smooth torchlight) it says, and
+  the view asks.
+- Every move's check includes the CPU's picture: the same spot drawn by `raster3d`
+  (`TW_GPU=0 TW_VIEW=fixed TW_FIXEDSHOT`) and by `scene3d` with the fixed camera, compared as
+  `tools/fixedshot.loft` compares them, and `bench/run.sh` under the 32-bit emulator.
+
 ## Measured, and assumed
 
 | Claim | State |
@@ -110,7 +137,8 @@ already hold the descriptions it would have invented a second time.
   its guard; then `faces3d`'s roof, block houses and fence panels call it, and their own code
   goes.
 - **Goes red when:** a capture of the demo village, the garden, the night street or Orbury
-  differs by a pixel; a face list differs.
+  differs by a pixel; a face list differs; the CPU's picture of a spot (the Tanmatsu's) no
+  longer shows what the GPU's does.
 - **`build3d` is gone from the plan when:** no file, test or doc names it; the three roofs and
   the two fences of § In the game are one of each, in `hex_roof` and `hex_draw`.
 

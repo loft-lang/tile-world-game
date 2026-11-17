@@ -762,9 +762,9 @@ fn fence_panels(g: const game::Game, w: const rules::Level, cl: const Cells, out
                 fence: integer, light: Lit) {
   mi = materials::at(g.mats, w.w, x, y, z);
   tile = if mi >= 0 { (g.mats.list[mi] ?? materials::none_material()).tile } else { 0 };
-  rail = if tile > 0 { theme::tile_sprite(g.look, tile) } else { game::kind_sprite(g, w, x, y, z, false) };
-  first = if tile > 0 { theme::tile_sprite(g.look, tile - 1) } else { rail };
-  last = if tile > 0 { theme::tile_sprite(g.look, tile + 1) } else { rail };
+  rail_s = if tile > 0 { theme::tile_sprite(g.look, tile) } else { game::kind_sprite(g, w, x, y, z, false) };
+  first = if tile > 0 { theme::tile_sprite(g.look, tile - 1) } else { rail_s };
+  last = if tile > 0 { theme::tile_sprite(g.look, tile + 1) } else { rail_s };
   fx = x as float;
   fy = y as float;
   west = kind_at(g, w, cl, x - 1, y, z) == fence;
@@ -775,19 +775,41 @@ fn fence_panels(g: const game::Game, w: const rules::Level, cl: const Cells, out
   along = ((fx + 0.5, fy), (fx + 0.5, fy + 1.0));
   if !north && !south {
     // a run from west to east, or a fence on its own: a post where the run ends
-    panel(out, if west { rail } else { first }, across.0, across.1, z, 0.0, 0.5, 0.0, 1.0, light);
-    panel(out, if east { rail } else { last }, across.0, across.1, z, 0.5, 1.0, 0.0, 1.0, light);
+    rail(out, if west { rail_s } else { first }, across.0, across.1, z, 0.0, 0.5, light);
+    rail(out, if east { rail_s } else { last }, across.0, across.1, z, 0.5, 1.0, light);
     return;
   }
   if !west && !east {
-    panel(out, if north { rail } else { first }, along.0, along.1, z, 0.0, 0.5, 0.0, 1.0, light);
-    panel(out, if south { rail } else { last }, along.0, along.1, z, 0.5, 1.0, 0.0, 1.0, light);
+    rail(out, if north { rail_s } else { first }, along.0, along.1, z, 0.0, 0.5, light);
+    rail(out, if south { rail_s } else { last }, along.0, along.1, z, 0.5, 1.0, light);
     return;
   }
-  if west { panel(out, rail, across.0, across.1, z, 0.0, 0.5, 0.0, 1.0, light); }
-  if east { panel(out, rail, across.0, across.1, z, 0.5, 1.0, 0.0, 1.0, light); }
-  if north { panel(out, rail, along.0, along.1, z, 0.0, 0.5, 0.0, 1.0, light); }
-  if south { panel(out, rail, along.0, along.1, z, 0.5, 1.0, 0.0, 1.0, light); }
+  if west { rail(out, rail_s, across.0, across.1, z, 0.0, 0.5, light); }
+  if east { rail(out, rail_s, across.0, across.1, z, 0.5, 1.0, light); }
+  if north { rail(out, rail_s, along.0, along.1, z, 0.0, 0.5, light); }
+  if south { rail(out, rail_s, along.0, along.1, z, 0.5, 1.0, light); }
+}
+
+/// Half how thick a fence is, in cells, and how high the top of its rail stands: the rail's
+/// picture begins five of its sixteen rows down.
+const FENCE_HALF = 0.07;
+const FENCE_TOP = 0.6875;
+
+// A stretch of fence from `u0` to `u1` of the way from a to b (a cell apart): its picture on both
+// its sides, FENCE_HALF out from the line, and the rail's top between them — so a fence seen from
+// above along its own line (the fixed camera looking north at a fence that runs north) is a
+// strip, not nothing.
+fn rail(out: vector<Face>, s: integer, a: (float, float), b: (float, float), z: integer, u0: float, u1: float, light: Lit) {
+  nx = (a.1 - b.1) * FENCE_HALF;
+  ny = (b.0 - a.0) * FENCE_HALF;
+  panel(out, s, (a.0 + nx, a.1 + ny), (b.0 + nx, b.1 + ny), z, u0, u1, 0.0, 1.0, light);
+  panel(out, s, (a.0 - nx, a.1 - ny), (b.0 - nx, b.1 - ny), z, u0, u1, 0.0, 1.0, light);
+  p = (a.0 + (b.0 - a.0) * u0, a.1 + (b.1 - a.1) * u0);
+  q = (a.0 + (b.0 - a.0) * u1, a.1 + (b.1 - a.1) * u1);
+  top = (z as float) + FENCE_TOP;
+  // the rail's own wood: the rows of the picture under its dark upper edge
+  face_at(out, s, [(p.0 + nx, top, p.1 + ny, u0, 0.45), (q.0 + nx, top, q.1 + ny, u1, 0.45), (q.0 - nx, top, q.1 - ny, u1, 0.55),
+                   (p.0 - nx, top, p.1 - ny, u0, 0.55)], light);
 }
 
 // --- Block houses ---
