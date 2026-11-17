@@ -60,8 +60,9 @@ camera, the movement).  Everything in § The moves is above that line and is its
 | The hex houses' face builder needs almost nothing of the game | Measured: `render3d.loft` lines 1459–1810 read the house records (corners, storey, wall thickness) and ask for a picture by a material's name 10 times; nothing else of the game |
 | The square cells' face builder is tied to the game | Measured: `faces3d.loft` reaches into `game` 40 times, `rules` 31, the materials 23, the theme 21, `tile_world` about 40 |
 | Every block house in the levels has one shape (roof rows, then at most one wall row) | Measured: 141 of 141 columns in `levels/` |
-| One face builder for a house serves the hex houses, the walk-in square houses and the village's block houses | **Assumed.**  The three are built from different records today; § Move 1's first step is the probe |
-| A roof and a wall can be handed to a library as plain numbers, with no hex cells behind them | Measured for the roof (`hex_roof::RoofFit`, `roof_eval`).  For a wall only as its two ends: `hex_draw::WallSurface` is exact on the hex lattice |
+| The hex houses, the walk-in square houses and the village's block houses are one family: wall surfaces and a roof record | **Assumed.**  The three are built from different records today; § Move 1's steps 1a and 1e are the probes |
+| A roof and a wall can be handed to a library as plain numbers, with no hex cells behind them | Measured, by reading: a roof is `hex_roof::RoofFit`; a wall is a `hex_edge` surface (a normal and an offset) with a material.  `hex_draw::WallSurface` is exact on the hex lattice and is not the form to hand over |
+| Every roof the game draws is one `RoofFit` | **No.**  Measured, by reading: its ordinary hipped roof is not (§ Move 1, the two things missing) |
 | `scene3d`'s free camera can draw the first-person view | **Assumed.**  It has no fog and no "what the hero holds"; § Move 4 |
 | A library beside `tile_world` can hold the cells' face builder without the game's rules | **Assumed.**  The builder asks the rules about stairs, doors and things; § Move 3 says what would have to come with it |
 
@@ -123,48 +124,79 @@ in, and reviewed says, and checked by pictures that must not change: a
 capture from fixed spots before and after (`TW_FIRSTSHOT`, `TW_FIXEDSHOT`), on Metal and on
 OpenGL, and the face lists `tools/scene3d.loft` writes, compared whole.
 
-### Move 1 — houses and fences as faces, in the libraries that describe them (owner: first)
+### Move 1 — houses and fences from the primitives that exist (owner: first)
 
-**No new library.**  A first form of this move put the builders in a library of their own
-(`build3d`), so that they would need neither a hex grid nor a GPU.  It is removed: the libraries
-already hold the descriptions it would have invented a second time.
+**No new library, and almost no new routine.**  A house is geometry derived from a hex grid
+(owner).  The game works that geometry out by hand in `render3d.loft` (the hex town) and again
+in `faces3d.loft` (the square places); the libraries already hold each piece of it.  This move
+replaces the handwork with the primitives, and adds to the libraries only the two things the
+reading found missing.
 
-| What | The description that exists | The faces stage goes to |
+**What the game builds by hand, and the primitive that is it:**
+
+| The game, by hand | The primitive | State |
 |---|---|---|
-| A roof | `hex_roof::RoofFit`: a plane, a cone, a dome, or a ridge with two ends (a gable; a hip when the ridge is shorter than the house), and `roof_eval`, its height at any point | `hex_roof`: a `RoofFit` over an outline → faces |
-| A wall, a door, a window | `hex_draw`: a house solved into straight walls mitred into each other (`surface_quad`, a wall's two ends), openings as spans along a wall (`cells_openings`) | `hex_draw`: a wall's two ends, its heights and its openings → faces |
-| A fence | `hex_draw`'s outlines, which the game's hex scene reads its fences from | `hex_draw`: a line and a height → faces, a post where it ends |
+| A house's outline and its straight walls (`hexscene`'s corners) | `hex_draw`: walls from the cells, mitred (`cells_outlines`, `surface_meet`) | Used today |
+| A wall: from a corner to the next, run on past each by half its thickness so the corners close | `hex_edge::Surfaces`: a straight surface, a point any way along it (`surf_point`); `Junctions`: whether two surfaces close a corner | There, not used |
+| A wall's height (its part's eaves, the low wall carried past them) | `hex_edge::Materials`: a material's height | There, not used |
+| A door, a window (`hexscene::Gap`: a stretch of a wall left open) | `hex_edge::Features`: a stretch of a surface (from, to) with its own material; `hex_draw::cells_openings`: a kind, a centre, a width | Openings used; features not |
+| A fence, a low wall, a hedge along a yard: from a to b, a height, a thickness, in pieces that follow the ground | The same: a surface, a material with a height; the ground under it from `hex_ground` | There, not used |
+| A fence's posts and rails | Stretches of that surface, each between two heights | The same primitive |
+| A flat roof, a roof garden's grass, a terrace's paving | `hex_roof::RoofFit`, a plane | There, not used |
+| An attic's roof: a ridge the whole length, a gable at each end | `RoofFit`, a ridge whose ends reach past the walls: inside the house the distance is to the line | There, not used |
+| A dormer | A small ridge roof and three stretches of wall, on the slope | A composition; no primitive of its own |
+| A gazebo's roof on pillars | `hex_roof`: a pyramid | There, not used |
+| The village's block house, a walk-in square house's pitched roof (`faces3d`) | The same wall surfaces and roof record, written down from the house's cells | There, not used |
+| The lift from a wall to something drawn | `hex_shape`: a marked edge is the quad standing on the segment between its two corners | The rule is there, per hex edge |
 
-- **What moves:** the hex houses' builder (`house_faces`, `part_faces`) and the hex town's
-  fences out of `render3d.loft`; the pitched roof, the block houses and the fence panels out of
-  `faces3d.loft`.
-- **The faces stage takes plain numbers**, in metres: a wall's two ends, a roof's record.  The
-  hex houses get them from `hex_draw` as they do today; a square house writes them down from
-  its cells.  Measured by reading the libraries at their `main`: a `RoofFit` is eight numbers
-  and `roof_eval` needs no cells; a `WallSurface` is exact on the hex lattice and cannot be
-  written from an outline, so the stage takes a wall's ends, not the surface.
-- **A house is geometry derived from a hex grid, and nothing more** (owner).  This move does
-  not make it a model: no parts, no pivots, no animation.  What the libraries keep true, because
-  it costs nothing now: a house's faces come from its own description alone, so a house with no
-  floor under it is an item that can be placed anywhere and scaled.  More ways to draw one are
-  added later, and that is how it becomes dryopea's towers and vehicles; none of it is this
-  move's, or waits for it.
-- **What a `RoofFit` does not say:** an attic's dormers, a roof garden's low wall, a terrace.
-  They are a roof plus something standing on it; the game's `part_faces` has them, and they
-  move as additions over the same record.  **Open:** in `hex_roof` too, or `hex_draw`'s.
-- **Cards and cards two tiles tall** stay with the cells (Move 3): they are not a house's.
-- **First step, the probe (XS):** the village's block house and a walk-in square house each
-  written as wall ends and a ridge `RoofFit`, drawn by the hex houses' builder where it stands
-  in the game.  Goes red when: either picture differs from today's.  If it does, the three are
-  not one family, and this move is cut again before any library changes.
-- **Then:** the faces stage in `hex_roof` and `hex_draw`, with the hex houses' pictures as
-  its guard; then `faces3d`'s roof, block houses and fence panels call it, and their own code
-  goes.
-- **Goes red when:** a capture of the demo village, the garden, the night street or Orbury
-  differs by a pixel; a face list differs; the CPU's picture of a spot (the Tanmatsu's) no
-  longer shows what the GPU's does.
-- **`build3d` is gone from the plan when:** no file, test or doc names it; the three roofs and
-  the two fences of § In the game are one of each, in `hex_roof` and `hex_draw`.
+**The two things missing**, each small, each a library change of its own:
+
+1. **A hipped roof as a record.**  The game's ordinary roof is hipped with flat ends: its
+   height is a slope times the distance to the house's **outline**.  `hex_roof` has that as a
+   field routine (`roof_hip`: rings counted in from the boundary) but not as a `RoofFit`: its
+   ridge kind measures the distance to a segment, which rounds the ends as a cone does.  So
+   `RoofFit` gains a hip — an outline, an eaves' height, a slope — and `roof_eval` answers it.
+2. **A surface, and a roof, as quads.**  `hex_edge`: a stretch of a surface between two
+   heights, as thick as its material says, answered as its quads (two sides, a top, its ends).
+   `hex_roof`: a `RoofFit` over an outline answered as its flat pieces (every kind here is flat
+   between its ridge, its hips and its eaves).  A quad is four corners and the material's
+   number; what picture a material is, and its light, are the caller's.  Nothing here names a
+   renderer: `scene3d` and `raster3d` take the same quads from the game as they take faces now.
+
+**Not this move's:** cards and cards two tiles tall (Move 3, with the cells); a house as a model
+with parts that move (later, and not waited for); the ground itself.
+
+**Steps**, each locked in and reviewed as § How a move is locked in, and reviewed says:
+
+- **1a — the probe, in the game, no library touched (XS).**  The hex houses' walls built
+  through `hex_edge`'s surfaces, materials and features, their gabled and flat roofs through
+  `RoofFit` and `roof_eval` read at their corners, in place of the handwork, where they stand.
+  Goes red when: a house's face list (`checks/hexmesh.loft`) or its picture in Orbury differs.
+  The hipped roof is expected to be the one that cannot be said yet; anything else that cannot
+  is a finding that cuts this move again before a library changes.
+- **1b — `hex_roof`: the hip, and a roof as quads (S).**  Its tests, by hand: a hip's four
+  pieces on a rectangle, a gable's two and its end walls' tops, a pyramid's four, a plane's one;
+  on an L.  Goes red when: a corner is not where it was worked out to be; the eaves are not level.
+- **1c — `hex_edge`: a surface stretch as quads (S).**  By hand: a wall with a door (three
+  stretches, the lintel over the door), a corner of two walls closed with no gap and no
+  overlap, a fence's post and two rails.  Goes red when: a quad is missing, doubled or open at
+  a corner.
+- **1d — the hex town calls them (S).**  `house_faces`, `part_faces`, `fence_faces` and
+  `canopy_faces` in `render3d.loft` become descriptions handed to 1b and 1c; their geometry goes.
+  Goes red when: a capture of Orbury, or a house's face list, differs.
+- **1e — the square places call them (S).**  `faces3d.loft`'s pitched roof, the village's
+  block houses and the fence panels write the same descriptions from their cells; their
+  geometry goes.  Goes red when: a capture of the demo village, the garden or the night street
+  differs; the CPU's picture of a spot (the Tanmatsu's) no longer shows what the GPU's does.
+- **Done when:** the three roofs and the two fences of § In the game are one of each, in
+  `hex_roof` and `hex_edge`; a check in the game fails when wall or roof geometry is worked out
+  in it again.
+
+**Measured, by reading the libraries and the game at their `main`:** the table above; that the
+game's ordinary roof is the distance to the outline (`part_faces`: the ridge shortened by half
+the house's width, flat hips) and its attic's a full ridge with gables; that `roof_eval`'s ridge
+is the distance to a segment.  **Not run:** any of it.  **Open:** whether `hex_edge`'s `Features`
+can say a window (open between two heights, wall under and over it) or only a door.
 
 ### Move 2 — what is not this game's leaves the game (S each)
 
@@ -226,7 +258,7 @@ change or come back into the game, and the owner has seen the result (owner).
 
 ## Order, and what stays
 
-1. Move 1's probe, then Move 1.
+1. Move 1: 1a, then 1b and 1c beside each other, then 1d, then 1e.
 2. Move 2, a file at a time, beside it.
 3. Move 4 once `scene3d` has fog; Move 3 after Move 1 has shown the table's shape; Move 5 last.
 
@@ -234,8 +266,9 @@ The rules, the story, the talks, the deal, the levels and the editor stay the ga
 
 ## Open questions for the owner
 
-1. **Where the additions over a roof go** (dormers, a garden's low wall, a terrace): `hex_roof`
-   or `hex_draw`.  (Settled: no library of its own for the faces — § Move 1.)
+1. **Where a dormer's composition lives**: the game's, as a roof and three walls it asks for,
+   or `hex_draw`'s, beside the building it already draws.  (Settled: no library of its own for
+   the faces, and no new primitives but the two of § Move 1.)
 2. **Metres or cells**: the hex houses are in metres, the square cells in cells.  The proposal
    is metres in the library, the caller scaling.
 3. **The other agent**: the game's own agent and the Vulkan port both touch these files; who
