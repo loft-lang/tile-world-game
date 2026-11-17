@@ -34,6 +34,7 @@ library routine; the caller resolves those to numbers first.
 | The square cells' face builder is tied to the game | Measured: `faces3d.loft` reaches into `game` 40 times, `rules` 31, the materials 23, the theme 21, `tile_world` about 40 |
 | Every block house in the levels has one shape (roof rows, then at most one wall row) | Measured: 141 of 141 columns in `levels/` |
 | One face builder for a house serves the hex houses, the walk-in square houses and the village's block houses | **Assumed.**  The three are built from different records today; § Move 1's first step is the probe |
+| A roof and a wall can be handed to a library as plain numbers, with no hex cells behind them | Measured for the roof (`hex_roof::RoofFit`, `roof_eval`).  For a wall only as its two ends: `hex_draw::WallSurface` is exact on the hex lattice |
 | `scene3d`'s free camera can draw the first-person view | **Assumed.**  It has no fog and no "what the hero holds"; § Move 4 |
 | A library beside `tile_world` can hold the cells' face builder without the game's rules | **Assumed.**  The builder asks the rules about stairs, doors and things; § Move 3 says what would have to come with it |
 
@@ -77,31 +78,41 @@ in, and reviewed says, and checked by pictures that must not change: a
 capture from fixed spots before and after (`TW_FIRSTSHOT`, `TW_FIXEDSHOT`), on Metal and on
 OpenGL, and the face lists `tools/scene3d.loft` writes, compared whole.
 
-### Move 1 — houses and fences as faces, in a library (owner: first)
+### Move 1 — houses and fences as faces, in the libraries that describe them (owner: first)
 
-- **What moves:** the hex houses' builder (`house_faces`, `part_faces`), the fence builders,
-  the pitched roof — out of `render3d.loft` and `faces3d.loft`.
-- **Where:** a new library `build3d` in loft-libs-world, beside the hex libraries, depending on
-  none of them.  `hex_draw` stays the data side (what a house IS); `build3d` is what it looks
-  like.  Not `hex_draw` itself: the square houses use it too, and it must not need a hex grid.
-- **Its API, in the game's terms today:**
+**No new library.**  A first form of this move put the builders in a library of their own
+(`build3d`), so that they would need neither a hex grid nor a GPU.  It is removed: the libraries
+already hold the descriptions it would have invented a second time.
 
-  | Call | Takes | Answers |
-  |---|---|---|
-  | `walls(outline, floor, top, thickness, pictures)` | A closed outline in metres, heights, a picture per wall | Faces |
-  | `openings(wall, spans, pictures)` | Stretches of one wall that are a door or a window | Faces |
-  | `roof(part, kind, pictures)` | Four corners, the eaves' height, a kind: pitched, hipped, attic, flat, garden, terrace | Faces |
-  | `fence(line, height, pictures)` | A line, with a post where it ends | Faces |
-  | `card(place, size, picture, facing)`, `tall_card(...)` | Something that stands: one picture, or two on top of each other | Faces |
+| What | The description that exists | The faces stage goes to |
+|---|---|---|
+| A roof | `hex_roof::RoofFit`: a plane, a cone, a dome, or a ridge with two ends (a gable; a hip when the ridge is shorter than the house), and `roof_eval`, its height at any point | `hex_roof`: a `RoofFit` over an outline → faces |
+| A wall, a door, a window | `hex_draw`: a house solved into straight walls mitred into each other (`surface_quad`, a wall's two ends), openings as spans along a wall (`cells_openings`) | `hex_draw`: a wall's two ends, its heights and its openings → faces |
+| A fence | `hex_draw`'s outlines, which the game's hex scene reads its fences from | `hex_draw`: a line and a height → faces, a post where it ends |
 
+- **What moves:** the hex houses' builder (`house_faces`, `part_faces`) and the hex town's
+  fences out of `render3d.loft`; the pitched roof, the block houses and the fence panels out of
+  `faces3d.loft`.
+- **The faces stage takes plain numbers**, in metres: a wall's two ends, a roof's record.  The
+  hex houses get them from `hex_draw` as they do today; a square house writes them down from
+  its cells.  Measured by reading the libraries at their `main`: a `RoofFit` is eight numbers
+  and `roof_eval` needs no cells; a `WallSurface` is exact on the hex lattice and cannot be
+  written from an outline, so the stage takes a wall's ends, not the surface.
+- **What a `RoofFit` does not say:** an attic's dormers, a roof garden's low wall, a terrace.
+  They are a roof plus something standing on it; the game's `part_faces` has them, and they
+  move as additions over the same record.  **Open:** in `hex_roof` too, or `hex_draw`'s.
+- **Cards and cards two tiles tall** stay with the cells (Move 3): they are not a house's.
 - **First step, the probe (XS):** the village's block house and a walk-in square house each
-  described as an outline, an eaves' height and `pitched`, drawn by the hex houses' builder
-  where it stands in the game.  Goes red when: either picture differs from today's.  If it
-  does, the three are not one family and the API above is wrong before any library exists.
-- **Then:** the library, with the hex houses' pictures as its guard; then `faces3d`'s roof,
-  block houses and fence panels call it, and their own code goes.
+  written as wall ends and a ridge `RoofFit`, drawn by the hex houses' builder where it stands
+  in the game.  Goes red when: either picture differs from today's.  If it does, the three are
+  not one family, and this move is cut again before any library changes.
+- **Then:** the faces stage in `hex_roof` and `hex_draw`, with the hex houses' pictures as
+  its guard; then `faces3d`'s roof, block houses and fence panels call it, and their own code
+  goes.
 - **Goes red when:** a capture of the demo village, the garden, the night street or Orbury
   differs by a pixel; a face list differs.
+- **`build3d` is gone from the plan when:** no file, test or doc names it; the three roofs and
+  the two fences of § In the game are one of each, in `hex_roof` and `hex_draw`.
 
 ### Move 2 — what is not this game's leaves the game (S each)
 
@@ -171,8 +182,8 @@ The rules, the story, the talks, the deal, the levels and the editor stay the ga
 
 ## Open questions for the owner
 
-1. **The library's name and home**: `build3d` in loft-libs-world, as proposed, or in
-   loft-libs-graphics beside `scene3d`?
+1. **Where the additions over a roof go** (dormers, a garden's low wall, a terrace): `hex_roof`
+   or `hex_draw`.  (Settled: no library of its own for the faces — § Move 1.)
 2. **Metres or cells**: the hex houses are in metres, the square cells in cells.  The proposal
    is metres in the library, the caller scaling.
 3. **The other agent**: the game's own agent and the Vulkan port both touch these files; who
