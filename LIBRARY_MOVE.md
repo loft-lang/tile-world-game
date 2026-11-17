@@ -1,0 +1,149 @@
+<!--
+Copyright (c) 2026 Jurjen Stellingwerff
+SPDX-License-Identifier: LGPL-3.0-or-later
+-->
+
+# The game's logic into the libraries: what exists, and how it moves
+
+The game is there for the engine and the libraries behind it (owner).  This page lists what
+the game holds and what the libraries hold, and proposes how the game's own logic moves into
+libraries the game then uses.  A design for the owner to steer; nothing in § The moves is built.
+What the drawing libraries offer against what the game uses is kept in
+[ENGINE_USE.md](ENGINE_USE.md).
+
+## The rule the design rests on
+
+**A library takes a description and pictures by number, and answers faces.  It never reads
+the game.**
+
+- A *description* is plain data: a house's outline, its eaves' height and its kind of roof; a
+  fence's line; a cell's floor, walls and what stands on it.
+- A *picture by number* is whatever the caller's atlas calls it.  The library does not know a
+  theme, a material name or a tile sheet.
+- A *face* is three or four corners (place, and where each lies on its picture), a picture and
+  a light: the form `scene3d` already takes a tile's faces in.
+
+A builder that needs `game::Game`, `theme` or a material's name to do its work is not yet a
+library routine; the caller resolves those to numbers first.
+
+## Measured, and assumed
+
+| Claim | State |
+|---|---|
+| The hex houses' face builder needs almost nothing of the game | Measured: `render3d.loft` lines 1459–1810 read the house records (corners, storey, wall thickness) and ask for a picture by a material's name 10 times; nothing else of the game |
+| The square cells' face builder is tied to the game | Measured: `faces3d.loft` reaches into `game` 40 times, `rules` 31, the materials 23, the theme 21, `tile_world` about 40 |
+| Every block house in the levels has one shape (roof rows, then at most one wall row) | Measured: 141 of 141 columns in `levels/` |
+| One face builder for a house serves the hex houses, the walk-in square houses and the village's block houses | **Assumed.**  The three are built from different records today; § Move 1's first step is the probe |
+| `scene3d`'s free camera can draw the first-person view | **Assumed.**  It has no fog and no "what the hero holds"; § Move 4 |
+| A library beside `tile_world` can hold the cells' face builder without the game's rules | **Assumed.**  The builder asks the rules about stairs, doors and things; § Move 3 says what would have to come with it |
+
+## What exists
+
+### In the libraries the game fetches
+
+| Subject | Library | What it holds |
+|---|---|---|
+| A square world | `tile_world` | Layered cells, paths, sight, light, a count of changes |
+| Hex ground and fields | `hex_grid`, `hex_field`, `hex_ground`, `hex_way`, `hex_edge`, `hex_place`, `hex_form`, `hex_shape` | Coordinates, sets of cells, edges, heights, ground shaped into terraces and cuts, tracks, plans, boxes and walls on the lattice |
+| Houses as data | `hex_draw` | A building in 12 orientations (floor, thin walls, openings, a ridge roof); straight walls, rooms and inner walls from cells alone; doors and windows as a kind, a point and a width |
+| Roofs as data | `hex_roof` | Cone, ridge, hip, dome and vaults as a height per cell; fitting a roof back from heights |
+| Meshes | `mesh3d`, `gridmesh`, `glb` | Generic vertices and shapes; chunks, dirty tracking and render groups; glTF export |
+| Drawing on a GPU | `gpu`, `gpu_gl`, `gpu_metal`, `gpu_paint`, `gpu_record` | The neutral layer, two backends, a painter, a recorder for tests |
+| A 3D scene | `scene3d`, `raster3d` (the game's own, in `local/`) | Tiles of faces, light, torches, actors, cut-away, overlay; a fixed and a free camera on a GPU, the fixed one on a CPU |
+| 2D, sound, input, files | `tiles`, `screen`, `graphics`, `imaging`, `audio`, `input`, `web`, `server` | Tile sheets and surfaces, a small frame on any screen, PNG, clips and a mix, bindings, HTTP |
+
+No library turns a house, a roof or a fence into faces.
+
+### In the game
+
+| File | Lines | What it holds | Tied to the game by |
+|---|---|---|---|
+| `render3d.loft`, the hex town part | about 900 | Hex ground as fans of triangles, **houses** (walls with thickness, floors between storeys, five kinds of roof with dormers), **fences**, tree canopies, chunks and groups | The house records, pictures by material name |
+| `faces3d.loft` | 1262 | Square cells as faces: floors bent to their corners, walls, slanted cells, stairs, thin walls with doors and windows, banks, ceilings, **a pitched roof**, **the village's block houses**, **fence panels**, cards and cards two tiles tall, light per cell | `tile_world`, the rules, the materials, the theme |
+| `render3d.loft`, the view | about 700 | The first-person camera, its keys and free walking, the atlas, the frame, the overlay, a frame to a file | `gpu`, the game's state |
+| `fixedview.loft` | 1457 | The fixed camera: which tiles to keep, when to build them again, the cut-away, actors, overlay, CPU or GPU | `scene3d`, `raster3d`, the game's state |
+| `hexscene.loft`, `hextown.loft`, `hexwalls.loft`, `hexhouse.loft`, `hexturn.loft`, `hextemplate.loft`, `hexterrain.loft` | about 2600 | A place's hex version: read from its file, a square town ported to hex, walls from cells, a house's plan, turning, templates, the ground | The hex libraries; little of the game |
+| `gridroom.loft`, `fieldplay.loft`, `water.loft`, `marbles.loft` | about 1700 | A tile room at an angle on hex ground, free walking between rooms, where water goes, what is unstable | The hex libraries, the rules |
+| `materials.loft`, `theme.loft`, `ui.loft`, `motion.loft`, `camera.loft` | about 1600 | Materials from a file, tile sets and pictures, widgets drawn with tiles, how a figure moves as a cut-out, a 2D camera | `tiles`; nothing of this game's story |
+| `rules.loft`, `game.loft`, `talk.loft`, `deal.loft`, `intent.loft`, `levels.loft`, `editor.loft`, `stamp.loft`, `urn.loft` | about 18,000 | The rules, the game, talks, the deal, a place's intent, level files, the editor, templates | This game |
+
+**Three roofs and two fences.**  A pitched roof is built in three places (the hex houses',
+`faces3d`'s for walk-in houses, and the block houses' added on 2026-11-17), a fence in two.
+
+## The moves
+
+Each is one step that can go red on its own, checked by pictures that must not change: a
+capture from fixed spots before and after (`TW_FIRSTSHOT`, `TW_FIXEDSHOT`), on Metal and on
+OpenGL, and the face lists `tools/scene3d.loft` writes, compared whole.
+
+### Move 1 — houses and fences as faces, in a library (owner: first)
+
+- **What moves:** the hex houses' builder (`house_faces`, `part_faces`), the fence builders,
+  the pitched roof — out of `render3d.loft` and `faces3d.loft`.
+- **Where:** a new library `build3d` in loft-libs-world, beside the hex libraries, depending on
+  none of them.  `hex_draw` stays the data side (what a house IS); `build3d` is what it looks
+  like.  Not `hex_draw` itself: the square houses use it too, and it must not need a hex grid.
+- **Its API, in the game's terms today:**
+
+  | Call | Takes | Answers |
+  |---|---|---|
+  | `walls(outline, floor, top, thickness, pictures)` | A closed outline in metres, heights, a picture per wall | Faces |
+  | `openings(wall, spans, pictures)` | Stretches of one wall that are a door or a window | Faces |
+  | `roof(part, kind, pictures)` | Four corners, the eaves' height, a kind: pitched, hipped, attic, flat, garden, terrace | Faces |
+  | `fence(line, height, pictures)` | A line, with a post where it ends | Faces |
+  | `card(place, size, picture, facing)`, `tall_card(...)` | Something that stands: one picture, or two on top of each other | Faces |
+
+- **First step, the probe (XS):** the village's block house and a walk-in square house each
+  described as an outline, an eaves' height and `pitched`, drawn by the hex houses' builder
+  where it stands in the game.  Goes red when: either picture differs from today's.  If it
+  does, the three are not one family and the API above is wrong before any library exists.
+- **Then:** the library, with the hex houses' pictures as its guard; then `faces3d`'s roof,
+  block houses and fence panels call it, and their own code goes.
+- **Goes red when:** a capture of the demo village, the garden, the night street or Orbury
+  differs by a pixel; a face list differs.
+
+### Move 2 — what is not this game's leaves the game (S each)
+
+`materials.loft`, `theme.loft`, `ui.loft`, `motion.loft`: tile sets, materials from a file,
+widgets and cut-out movement.  Each to the library whose subject it is (`tiles` for the first
+three, a small one for motion), unchanged, the game importing it.
+Goes red when: a 2D picture (`TW_SHOT`) differs.
+
+### Move 3 — the square world as faces, beside `tile_world` (M)
+
+`faces3d.loft`'s cells: floors, walls, slants, stairs, banks, ceilings, light.  It asks the
+game's rules what a cell is; the move gives the library a table instead — per kind: upright,
+solid, pitched, its pictures, what it stands on — which the game fills from its materials.
+Goes red when: a square place's face list differs.  **Open:** whether stairs, doors and
+standing things can be said in that table, or stay the game's.
+
+### Move 4 — one scene for both cameras (M)
+
+The first-person view gives its faces to `scene3d` and asks for the free camera, as the fixed
+view does for the fixed one; `render3d.loft`'s own atlas, buffers and program go.  `scene3d`
+needs fog, the night's sky and "what the hero holds" first.  Then a view is written once and
+drawn by a GPU or, with the fixed camera, a CPU.
+Goes red when: the first-person capture differs beyond the tolerance of two backends.
+
+### Move 5 — the views' bookkeeping (M, last)
+
+Which tiles to keep round the hero, when to build one again, groups and chunks: `fixedview`'s
+and the hex town's.  `gridmesh` holds the chunk half already.  Last, because it is the part
+most shaped by this game.
+
+## Order, and what stays
+
+1. Move 1's probe, then Move 1.
+2. Move 2, a file at a time, beside it.
+3. Move 4 once `scene3d` has fog; Move 3 after Move 1 has shown the table's shape; Move 5 last.
+
+The rules, the story, the talks, the deal, the levels and the editor stay the game.
+
+## Open questions for the owner
+
+1. **The library's name and home**: `build3d` in loft-libs-world, as proposed, or in
+   loft-libs-graphics beside `scene3d`?
+2. **Metres or cells**: the hex houses are in metres, the square cells in cells.  The proposal
+   is metres in the library, the caller scaling.
+3. **The other agent**: the game's own agent and the Vulkan port both touch these files; who
+   moves what is the owner's to say before Move 1 starts.
