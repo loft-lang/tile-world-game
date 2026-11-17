@@ -27,6 +27,12 @@ is built yet.
    leaves the frames of the existing rooms byte-identical (TW_SHOT before and after).
 6. **The tags stay in step.**  `loft tools/tags.loft check` passes after every step; a room or a
    place cites what it serves.
+7. **A fix is for the whole game, not for the spot it was seen at** (owner).  Something reported
+   in one place — a house, a tree, a fence, a sound — is fixed in the general code that draws or
+   plays it (the material, the shared builder, the rule), and checked against every place that
+   uses it: count the uses in `levels/`, follow the callers of what changed, and look at another
+   place or view where one is cheap to get (TW_WORLD, TW_HERO, TW_YAW, TW_FIRSTSHOT).  Not every
+   view has to be opened; what could not be checked is said.
 
 ## Phase A — the tools to author with
 
