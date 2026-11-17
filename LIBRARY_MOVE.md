@@ -63,7 +63,6 @@ camera, the movement).  Everything in § The moves is above that line and is its
 | One face builder for a house serves the hex houses, the walk-in square houses and the village's block houses | **Assumed.**  The three are built from different records today; § Move 1's first step is the probe |
 | A roof and a wall can be handed to a library as plain numbers, with no hex cells behind them | Measured for the roof (`hex_roof::RoofFit`, `roof_eval`).  For a wall only as its two ends: `hex_draw::WallSurface` is exact on the hex lattice |
 | `scene3d`'s free camera can draw the first-person view | **Assumed.**  It has no fog and no "what the hero holds"; § Move 4 |
-| A house's faces can be cut into parts that stand on their own (a door leaf, a roof slope) | **Assumed.**  The game's builders emit one list for a whole house; walls run on past their corners to close them |
 | A library beside `tile_world` can hold the cells' face builder without the game's rules | **Assumed.**  The builder asks the rules about stairs, doors and things; § Move 3 says what would have to come with it |
 
 ## What exists
@@ -126,22 +125,12 @@ already hold the descriptions it would have invented a second time.
   its cells.  Measured by reading the libraries at their `main`: a `RoofFit` is eight numbers
   and `roof_eval` needs no cells; a `WallSurface` is exact on the hex lattice and cannot be
   written from an outline, so the stage takes a wall's ends, not the surface.
-- **A house is answered as a model, not as loose faces** (owner: the houses built here become
-  dryopea's models, with animations to them).  So the faces stage answers a house in its own
-  frame — its origin at its door's foot, metres, no place in the world — as named parts: each
-  wall, each door and window leaf, each roof slope, each addition.  A part has its faces and the
-  point and axis it turns or slides about (a door's hinge, a shutter's, a hatch's).  This game
-  places a house once, parts at rest, and bakes it into its tile; dryopea places many and moves
-  the parts.  What that asks of this move:
-  - nothing in a part's faces depends on where the house stands or on its neighbours (its light
-    is the caller's, per place);
-  - a part that can move is closed behind: an open door shows the doorway's sides and the room's
-    dark, not the sky;
-  - the same house built twice is the same parts in the same order, so an animation made for
-    one fits the other.
-  **Open:** what a model is to `scene3d` — it draws tiles of faces and actors as cards today,
-  and says itself that models are not drawn.  That is dryopea's first ask of the engine, and is
-  not this game's to wait for.
+- **A house is geometry derived from a hex grid, and nothing more** (owner).  This move does
+  not make it a model: no parts, no pivots, no animation.  What the libraries keep true, because
+  it costs nothing now: a house's faces come from its own description alone, so a house with no
+  floor under it is an item that can be placed anywhere and scaled.  More ways to draw one are
+  added later, and that is how it becomes dryopea's towers and vehicles; none of it is this
+  move's, or waits for it.
 - **What a `RoofFit` does not say:** an attic's dormers, a roof garden's low wall, a terrace.
   They are a roof plus something standing on it; the game's `part_faces` has them, and they
   move as additions over the same record.  **Open:** in `hex_roof` too, or `hex_draw`'s.
