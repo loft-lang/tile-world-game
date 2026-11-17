@@ -238,7 +238,10 @@ fn main() {
   if on_gpu != "0" { fixedview::use_gpu(fv, backend); }
   // The game in that view's own window, and no other (`solo`): the 2D window is opened only
   // where the view has none (no GPU, TW_GPU=0) or TW_VIEW=flat asks for the flat picture.
-  solo = (env_variable("TW_VIEW") ?? "") != "flat" && fixedview::open_window(fv);
+  // TW_VIEW=first starts in the first-person view (render3d.loft), which draws in a window of its
+  // own over the whole screen, beside the 2D one.
+  wanted_view = env_variable("TW_VIEW") ?? "";
+  solo = wanted_view != "flat" && wanted_view != "first" && fixedview::open_window(fv);
   if !solo && !screen::open(game::W, game::H, 4, "tile_world - the first climb", fill: true) {
     println("this machine has no screen loft can open (no display?)");
     return;
@@ -281,9 +284,9 @@ fn main() {
   // flat picture is left only where no 3D draws yet: the hero out on a field's ground.  TW_VIEW=flat starts without it, while those last.
   // (Not in a browser page: there this view came up black with the game served to a headless
   // Chrome, 2026-11-16; a page's 3D is the first-person view, F1.)
-  if solo || ((env_variable("TW_VIEW") ?? "") != "flat" && !tiles::on_display(game.surface)) { fv.on = true; }
+  if solo || (wanted_view != "flat" && wanted_view != "first" && !tiles::on_display(game.surface)) { fv.on = true; }
   // In a page the game starts in the first-person view, drawn by the page's GPU.
-  if !solo && (env_variable("TW_VIEW") ?? "") != "flat" { _ = render3d::start(v3, gpu, game); }
+  if !solo && wanted_view != "flat" { _ = render3d::start(v3, gpu, game, wanted_view == "first" && screen::program_keys()); }
   pointing = !solo && screen::has_pointer();
   aim(game, view, size);
   game::draw(game);

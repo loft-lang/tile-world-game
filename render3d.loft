@@ -218,9 +218,10 @@ fn down(keys: const vector<boolean>, k: integer) -> boolean {
 }
 
 /// The view on from the start, where the frame is a page's: the game is seen in 3D (owner,
-/// 2026-11-16).  Answers whether it came on.
-pub fn start(v: View3D, gpu: Gpu, g: game::Game) -> boolean {
-  if v.on || !tiles::on_display(g.surface) { return v.on; }
+/// 2026-11-16).  Also where `program_keys` (as `toggle` takes it: a Mac, where the view opens a
+/// window of its own).  Answers whether it came on.
+pub fn start(v: View3D, gpu: Gpu, g: game::Game, program_keys: boolean = false) -> boolean {
+  if v.on || (!tiles::on_display(g.surface) && !program_keys) { return v.on; }
   if len(gpu.gls) == 0 && !open(v, gpu) { return false; }
   v.on = true;
   v.built = false;
