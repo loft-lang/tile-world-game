@@ -1,0 +1,16 @@
+# The game's 64-bit work in a 32-bit device app (loft --native-esp; loft's WIDTH32.md § The image
+# gate).  One line an exception: the function, or a prefix ending in `*`, then why it needs 64 bits.
+n_next               the deal's draw generator multiplies past 32 bits: its state is an i64
+n_start_world        a game with no seed takes one from the clock, an i64
+n_sound              a sound's time is read off the clock, microseconds in an i64
+n_main__fr           the frame timer keeps the clock, an i64
+n_write_*            the play log stamps a line with the clock, an i64
+n_keys_*             the play log stamps a key with the clock, an i64
+n_open_*             the play log keeps the clock it opened at, an i64
+n_num_*              a JSON number is a double: read once as a level, a theme or a template loads
+n_int_of             a JSON number is a double: an intent's whole number, read as the level loads
+n_metres             a JSON number is a double: a wall's measure, read as the hex town loads
+n_words_from         a JSON number is a double: an intent's words, read as the level loads
+n_kinds_from_json    a JSON number is a double: the tile kinds, read as the theme loads
+n_yards_file         a JSON number is a double: a yard's corners, read as the hex town loads
+n_load_*             a JSON number is a double: read once as a file loads

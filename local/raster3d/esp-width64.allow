@@ -1,0 +1,2 @@
+# raster3d's 64-bit work in a 32-bit device app (loft --native-esp).
+set_up    a triangle's edge equations are products of two sub-pixel coordinates, past 32 bits; divided once a triangle to find where an edge crosses a row
