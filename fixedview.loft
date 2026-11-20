@@ -1279,7 +1279,7 @@ fn actors(v: FixedView, g: const game::Game) -> vector<float> {
       // grip and pushed out by its reach (theme::held_place), behind it facing north.
       if f.item != 0 {
         hd = game::hand(f.face_x, f.face_y);
-        p = theme::held_place(g.look, f.item, hd.0 as f64, hd.1 as f64, f.fine.weapon, f.fine.reach, w.now, f.low);
+        p = theme::held_place(g.look, f.item, hd.0 as float, hd.1 as float, f.fine.weapon, f.fine.reach, w.now, f.low);
         if p.0 >= 0 {
           ix = left + (p.1 as single) * k + FIGURE / 2.0;
           iy = top - (p.2 as single) * k - FIGURE;

@@ -94,7 +94,7 @@ pub struct Editor {
   /// drops the ones undone.
   done: integer,
   /// Cells whose adjustment was taken away (`unadjust`), until a hand edit touches them again.
-  released: vector<integer> = [],
+  released: vector<i64> = [],
   /// A corner marked with R: a rectangle, a copy, runs from it to the cursor.
   pub marked: boolean,
   pub mark_x: integer,
@@ -242,7 +242,7 @@ fn keep(ed: Editor, e: const Edit) {
     for c in e.cells {
       k = intent::key_of(c.x, c.y, c.z);
       if ed.released.contains(k) {
-        kept: vector<integer> = [];
+        kept: vector<i64> = [];
         for r in ed.released { if r != k { kept += [r]; } }
         ed.released = kept;
       }
@@ -259,8 +259,8 @@ fn sets_cell(c: const Change) -> boolean {
 
 /// The cells set by hand: the level file's, and every cell an applied hand edit set since —
 /// undoing the edit undoes the adjustment — but for those `unadjust` released.
-pub fn adjusted(ed: const Editor, lf: const levels::LevelFile) -> vector<integer> {
-  out: vector<integer> = [];
+pub fn adjusted(ed: const Editor, lf: const levels::LevelFile) -> vector<i64> {
+  out: vector<i64> = [];
   for each_k in lf.adjusted { if !ed.released.contains(each_k) { out += [each_k]; } }
   for i in 0..ed.done {
     e = ed.log[i] ?? continue;
@@ -278,7 +278,7 @@ pub fn adjusted(ed: const Editor, lf: const levels::LevelFile) -> vector<integer
 /// derives.
 pub fn unadjust(ed: Editor, lf: levels::LevelFile, x: integer, y: integer, z: integer) {
   k = intent::key_of(x, y, z);
-  kept: vector<integer> = [];
+  kept: vector<i64> = [];
   for a in lf.adjusted { if a != k { kept += [a]; } }
   lf.adjusted = kept;
   if !ed.released.contains(k) { ed.released += [k]; }
@@ -324,7 +324,7 @@ pub fn refill(ed: Editor, lf: levels::LevelFile, words: const vector<intent::Wor
   if len(todo) == 0 { return refill_fronts(lf) || edges_changed; }
   // Every cell the fill can change — its cells and, for a material, the ring round each — as it
   // was, so undo takes the whole fill back.
-  spots: vector<integer> = [];
+  spots: vector<i64> = [];
   for f in todo {
     for dy in -1..=1 {
       for dx in -1..=1 {

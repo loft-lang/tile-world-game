@@ -461,7 +461,7 @@ fn facing(g: hex_ground::Ground, x: float, y: float) -> integer {
   if sqrt(gx * gx + gy * gy) < 0.05 { return 0; }
   // the front faces south (270°) at turn 0, and 30° further each turn
   down = atan2(-gy, -gx) * 180.0 / PI;
-  t = round((down - 270.0) / 30.0) as integer;
+  t = (round((down - 270.0) / 30.0) as integer?) ?? 0;
   ((t % 12) + 12) % 12 ?? 0
 }
 

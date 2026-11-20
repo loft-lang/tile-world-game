@@ -161,7 +161,7 @@ fn lay(l: rules::Level, ts: const vector<levels::LevelFile>, shapes: const vecto
 }
 
 struct Key {
-  const k: integer
+  const k: i64
 }
 
 // A house's shell, from its intent: its box, its layer, its floors, its front door; and what makes
@@ -272,19 +272,19 @@ fn outer_walls(s: const Shell, wings: boolean) -> vector<(integer, integer, inte
 
 // A small generator of draws: the same seed, the same draws.
 struct Rng {
-  s: integer
+  s: i64
 }
 
 fn rng(seed: integer, house: integer, draw: integer) -> Rng {
-  r = Rng { s: ((seed % 2147483648 + 2147483648) % 2147483648 * 7919 + house * 104729 + draw * 1299709 + 17) % 2147483648 };
+  r = Rng { s: (((seed as i64) % 2147483648l + 2147483648l) % 2147483648l * 7919l + (house as i64) * 104729l + (draw as i64) * 1299709l + 17l) % 2147483648l };
   for _ in 0..3 { _ = next(r, 2); }
   r
 }
 
 // A draw of 0..n-1.
 fn next(r: Rng, n: integer) -> integer {
-  r.s = (r.s * 1103515245 + 12345) % 2147483648;
-  if n <= 1 { 0 } else { (r.s / 65536) % n }
+  r.s = (r.s * 1103515245l + 12345l) % 2147483648l;
+  if n <= 1 { 0 } else { (((r.s / 65536l) % (n as i64)) as integer?) ?? 0 }
 }
 
 // One of the templates of `ts` at `idx`, by their weights: its place in `idx`; -1 when there is none.
@@ -438,10 +438,10 @@ fn take_cells(used: hash<Key[k]>, sh: const stamp::Shape, p: const Laid) {
 // opened — never pushing, pulling or drinking, within the box x0..x1, y0..y1 on layers z0..z1, with
 // `held` in the hands (0: none; the urn, for its own walk).  The hero is moved about in `l`; what
 // walking changes there (a door opened) stays.
-fn reach(l: rules::Level, seeds: const vector<integer>, x0: integer, y0: integer, x1: integer, y1: integer,
+fn reach(l: rules::Level, seeds: const vector<i64>, x0: integer, y0: integer, x1: integer, y1: integer,
          z0: integer, z1: integer, held: integer = 0) -> hash<Key[k]> {
   seen: hash<Key[k]> = [];
-  queue: vector<integer> = [];
+  queue: vector<i64> = [];
   for sk in seeds {
     if !seen[sk] { seen += [Key { k: sk }]; queue += [sk]; }
   }
@@ -479,7 +479,7 @@ fn reach(l: rules::Level, seeds: const vector<integer>, x0: integer, y0: integer
 // Walk the hero to the start of template `t` laid as `p` (reached from `seeds` round house `s`),
 // play its solution turned as it lies, with what it needs in the hands: false when the start is
 // not reached.
-fn solve(l: rules::Level, a: const Area, seeds: const vector<integer>, t: const levels::LevelFile,
+fn solve(l: rules::Level, a: const Area, seeds: const vector<i64>, t: const levels::LevelFile,
          sh: const stamp::Shape, p: const Laid) -> boolean {
   st = stamp::landing_of(sh, p.x, p.y, p.z, p.turn, p.flip, t.start_x, stamp::moved_y(sh, t.start_y), t.start_z);
   near = reach(l, seeds, a.x0, a.y0, a.x1, a.y1, a.z0, a.z1);
@@ -516,7 +516,7 @@ fn cellar_floor(l: const rules::Level, s: const Shell, cellar: const stamp::Shap
 // mouth opened by its solution (bushes felled), then walked from the town along the tunnel to the
 // cellar's floor — and with the urn the same.  `a` is where the walks go: round the house, and
 // along the tunnel.
-fn passes(l: rules::Level, s: const Shell, a: const Area, town: const vector<integer>, way: const levels::LevelFile,
+fn passes(l: rules::Level, s: const Shell, a: const Area, town: const vector<i64>, way: const levels::LevelFile,
           way_sh: const stamp::Shape, way_p: const Laid, cellar: const levels::LevelFile, cellar_sh: const stamp::Shape,
           cellar_p: const Laid, tunnel: const levels::LevelFile, tunnel_sh: const stamp::Shape, tunnel_p: const Laid,
           with_urn: boolean) -> boolean {
@@ -653,7 +653,7 @@ fn in_earth(l: const rules::Level, it: const intent::Intent, used: const hash<Ke
 
 /// The cells of `l` reached from (x, y, z) by plain walking (`reach`), over the whole place: the
 /// town before any house is dealt, from which each house's check starts.
-pub fn town(l: const rules::Level, x: integer, y: integer, z: integer) -> vector<integer> {
+pub fn town(l: const rules::Level, x: integer, y: integer, z: integer) -> vector<i64> {
   scratch = l;
   lo_x = 0;
   lo_y = 0;
@@ -676,7 +676,7 @@ pub fn town(l: const rules::Level, x: integer, y: integer, z: integer) -> vector
     }
   }
   seen = reach(scratch, [intent::key_of(x, y, z)], lo_x, lo_y, hi_x, hi_y, lo_z, hi_z);
-  out: vector<integer> = [];
+  out: vector<i64> = [];
   for sk in seen { out += [sk.k]; }
   out
 }
@@ -684,7 +684,7 @@ pub fn town(l: const rules::Level, x: integer, y: integer, z: integer) -> vector
 /// Deal every house of `it` marked `dealt` into `l` from the templates `ts`, by `seed`; `town` the
 /// cells reached before the deal (`town`).  Answers what was dealt.
 pub fn deal(l: rules::Level, it: const intent::Intent, ts: const vector<levels::LevelFile>, seed: integer,
-            town_cells: const vector<integer>, mats: const materials::Materials) -> Deal {
+            town_cells: const vector<i64>, mats: const materials::Materials) -> Deal {
   out = Deal { seed: seed, houses: [], sibil: -1 };
   ordinary: vector<integer> = [];
   for i in 0..len(it.houses) { if it.houses[i]!.dealt { ordinary += [i]; } }
@@ -730,7 +730,7 @@ pub fn deal(l: rules::Level, it: const intent::Intent, ts: const vector<levels::
     finds = for_floors(ts, all_finds, s);
     cellars = for_floors(ts, all_cellars, s);
     with_cellar = for_floors(ts, all_with_cellar, s);
-    town_here: vector<integer> = [];
+    town_here: vector<i64> = [];
     for tk in town_cells {
       tx = intent::x_of(tk);
       ty = intent::y_of(tk);

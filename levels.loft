@@ -162,7 +162,7 @@ pub struct LevelFile {
   /// cells set by hand that filling it in again keeps (intent::key_of each).  The cells above are
   /// the place as it is; these are what `editor::refill` works from.
   pub intent: intent::Intent = intent::no_intent(),
-  pub adjusted: vector<integer> = [],
+  pub adjusted: vector<i64> = [],
   /// The doors to other places, and the text written on the map.
   pub doors: vector<Door> = [],
   pub labels: vector<Label> = [],
@@ -328,7 +328,7 @@ pub fn load_with(raw: text, k: const rules::Kinds, mats: const materials::Materi
     x: num(ga.item(0), 0), y: num(ga.item(1), 0),
     z: if g.has_field("z") { num(g.field("z"), 0) } else { num(ga.item(2), 0) }
   };
-  adjusted: vector<integer> = [];
+  adjusted: vector<i64> = [];
   av = v.field("adjusted");
   for i in 0..av.len() {
     a = av.item(i);

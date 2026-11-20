@@ -313,7 +313,7 @@ pub const NORTH_WEST = 4;
 /// none), its rise (-1: left as it is) and its slant (-1: left as it is; natural rock gets 0 or
 /// the way it looks).
 pub struct Fill {
-  pub key: integer,
+  pub key: i64,
   pub x: integer,
   pub y: integer,
   pub z: integer,
@@ -770,14 +770,14 @@ pub fn intent_json(it: const Intent) -> text {
 }
 
 /// A cell's key: one integer for (x, y, z), ordered by layer, then row, then column.
-pub fn key_of(x: integer, y: integer, z: integer) -> integer {
-  ((z + 64) * 1048576 + (y + 524288)) * 1048576 + (x + 524288)
+pub fn key_of(x: integer, y: integer, z: integer) -> i64 {
+  (((z + 64) as i64) * 1048576l + ((y + 524288) as i64)) * 1048576l + ((x + 524288) as i64)
 }
 
 /// The cell a key names.
-pub fn x_of(key: integer) -> integer { (key % 1048576)! - 524288 }
-pub fn y_of(key: integer) -> integer { ((key / 1048576)! % 1048576)! - 524288 }
-pub fn z_of(key: integer) -> integer { (key / 1099511627776)! - 64 }
+pub fn x_of(key: i64) -> integer { ((key % 1048576l)! as integer) - 524288 }
+pub fn y_of(key: i64) -> integer { (((key / 1048576l)! % 1048576l)! as integer) - 524288 }
+pub fn z_of(key: i64) -> integer { ((key / 1099511627776l)! as integer) - 64 }
 
 // A number from the seed and a cell and a salt, the same everywhere: a polynomial hash modulo a
 // prime, every step far inside 64 bits.
@@ -817,7 +817,7 @@ fn word_named(words: const vector<Word>, name: text) -> Word? {
 // A cell to scatter on, with its place in the hash's order.
 struct Candidate {
   rank: integer,
-  key: integer
+  key: i64
 }
 
 // The cells, as they are worked out.
@@ -825,12 +825,12 @@ struct Candidate {
 // one struct are one record set in loft (the linked group), so a `hash<Fill[key]>` beside `cells`
 // would hold exactly what `cells` holds.
 struct Base {
-  const key: integer,
+  const key: i64,
   terrain: text
 }
 
 struct Rock {
-  const key: integer,
+  const key: i64,
   x: integer,
   y: integer,
   z: integer,
@@ -838,13 +838,13 @@ struct Rock {
 }
 
 struct Inside {
-  const key: integer
+  const key: i64
 }
 
 struct Grid {
   cells: hash<Fill[key]>,
-  doors: vector<integer>,
-  held: vector<integer>,
+  doors: vector<i64>,
+  held: vector<i64>,
   /// The cells a blob scattered a terrain on, with the blob's own terrain: what a house's door
   /// front is cleared back to.
   bases: hash<Base[key]> = [],
@@ -941,8 +941,8 @@ fn open_ground(t: text) -> boolean {
 
 // Is the room's free floor — its inside with no thing on it — one piece, reaching every doorway's
 // inner cell?
-fn connected(g: const Grid, r: const Room, need: const vector<integer>) -> boolean {
-  free: vector<integer> = [];
+fn connected(g: const Grid, r: const Room, need: const vector<i64>) -> boolean {
+  free: vector<i64> = [];
   for y in r.y + 1..r.y + r.h - 1 {
     for x in r.x + 1..r.x + r.w - 1 {
       c = g.cells[key_of(x, y, r.z)];
@@ -980,8 +980,8 @@ fn connected(g: const Grid, r: const Room, need: const vector<integer>) -> boole
 // Scatter room r's words over its floor.
 fn scatter(g: Grid, r: const Room, words: const vector<Word>, seed: integer) {
   // The doorways in this room's outline, and the inside cell each opens onto: kept free.
-  keep: vector<integer> = [];
-  doorways: vector<integer> = [];
+  keep: vector<i64> = [];
+  doorways: vector<i64> = [];
   for dk in g.doors { doorways += [dk]; }
   for y in r.y..r.y + r.h {
     for x in r.x..r.x + r.w {

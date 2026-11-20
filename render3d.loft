@@ -927,7 +927,7 @@ pub fn hex_shards(v: View3D, shift: integer) {
 /// The pieces `hex_pieces` gives, without making them: a number a piece in `kinds` (as there) and
 /// each one's middle on the ground as x, z in tiles, two numbers a piece — for a view that makes a
 /// piece only when the hero comes near it (`hex_piece`).
-pub fn hex_piece_spots(v: View3D, g: const game::Game, kinds: vector<integer>) -> vector<single> {
+pub fn hex_piece_spots(v: View3D, g: const game::Game, kinds: vector<i64>) -> vector<single> {
   out: vector<single> = [];
   if !hex_loaded(v, g) { return out; }
   s = v.hex[0]!;
@@ -1212,7 +1212,7 @@ fn hex_cell(out: vector<faces3d::Face>, s: const hexscene::Scene, q: integer, r:
       // by a cliff, the piece lies on the surface of its own side, lit as it lies
       cid = hexscene::cliff_near(s, q, r, px, py);
       if cid >= 0 {
-        lv = s.sides[cid].level;
+        lv = s.sides[cid].level!;
         high = hexscene::above_cliff(s, cid, px, py);
         corners = [for c in pc { hp(c.0, c.1, hexscene::height_on(s, c.0, c.1, lv, high), c.3, c.4) }];
         face(out, sp, corners, sunlit(corners, night));
@@ -2063,7 +2063,7 @@ fn overlay_picture(v: View3D, gl: Gl, g: const game::Game, mvp: const vector<flo
 fn save_frame(gl: Gl, path: text) -> boolean {
   img = imaging::Image { name: "frame", width: gl.dev.width(), height: gl.dev.height(), data: [] };
   for c in gl.dev.capture() {
-    p = c as integer;
+    p = c as i64;
     img.data += [imaging::Pixel { r: (p >> 16) & 255, g: (p >> 8) & 255, b: p & 255, a: 255 }];
   }
   img.save_png(path)

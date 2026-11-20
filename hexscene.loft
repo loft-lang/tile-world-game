@@ -380,7 +380,7 @@ pub fn height_at(s: const Scene, x: float, y: float) -> float {
   id = cliff_near(s, q, r, x, y);
   if id >= 0 {
     sd = s.sides[id];
-    return height_on(s, x, y, sd.level, above_cliff(s, id, x, y));
+    return height_on(s, x, y, sd.level!, above_cliff(s, id, x, y));
   }
   hex_ground::ground_height_at(s.ground, x, y)
 }
@@ -467,5 +467,5 @@ pub fn height_at_layer(s: const Scene, x: float, y: float, z: integer) -> float 
   id = cliff_near(s, q, r, x, y);
   if id < 0 { return height_at(s, x, y); }
   sd = s.sides[id];
-  height_on(s, x, y, sd.level, z >= sd.level)
+  height_on(s, x, y, sd.level!, z >= sd.level)
 }

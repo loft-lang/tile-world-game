@@ -129,7 +129,7 @@ fn fit_of(size: (integer, integer)) -> float {
 
 // Where a frame's time goes, in microseconds, reported on the console every ten seconds: the
 // device has no other channel back (TANMATSU.md § Reading an app's log).
-struct Timing { frames: integer, draw: integer, copy: integer, show: integer, since: integer }
+struct Timing { frames: integer, draw: integer, copy: integer, show: integer, since: i64 }
 
 fn report(t: Timing, size: (integer, integer)) {
   if t.frames == 0 || ticks() - t.since < 10000000 { return; }
