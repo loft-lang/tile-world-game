@@ -1,13 +1,11 @@
-# Fetched by ./fetch-libs.sh
-/libs/
-# Build caches loft writes beside sources
-.loft/
+# Build caches loft writes beside sources — keep committed .loft/api/ stubs
+**/.loft/*
+!**/.loft/api/
 native-auto/
 target/
 # Pictures written by TW_SHOT
 *.shot.png
 .check.log
-.loft/
 # The web page ./play-web.sh builds
 /build/
 # The game saved at a well or fountain (C6)

@@ -1,5 +1,5 @@
 // The hex version's meshes as faces (render3d::hex_faces), without a window: a plain program, as
-// the other checks are.  Run with `loft --native --lib libs checks/hexmesh.loft` (HEX_LIBRARIES.md
+// the other checks are.  Run with `loft --native checks/hexmesh.loft` (HEX_LIBRARIES.md
 // phase 10).  With `dump` as its argument it prints every face of Orbury, day then night, and the
 // time the build took (lines starting T), for comparing one build of the game against another
 // byte for byte: `diff <(... dump | grep -v ^T) <(... dump | grep -v ^T)`.

@@ -2,7 +2,7 @@
 // (bench/fixedcam.c, BUILD.md Phase E, E0 and E2): every face and card `render3d` makes round a
 // spot, on the layers the fixed camera from the south shows, and the pictures they use.
 //
-//   loft --interpret --lib libs tools/scene3d.loft PLACE OUT [X Y Z]
+//   loft --interpret tools/scene3d.loft PLACE OUT [X Y Z]
 //
 // PLACE is a file in levels/ (without `.json`); OUT a path from this directory (tools/) or a full
 // one; X Y Z the spot (the place's start when left out).
@@ -43,7 +43,7 @@ fn main() {
   place = args[0] ?? "";
   out_path = args[1] ?? "";
   if place == "" || out_path == "" {
-    println("usage: loft --lib libs tools/scene3d.loft PLACE OUT [X Y Z]");
+    println("usage: loft tools/scene3d.loft PLACE OUT [X Y Z]");
     exit(1);
   }
   m = game::new_game("..");
@@ -82,9 +82,7 @@ fn main() {
   ts = g.look.tile_size;
   scratch = tiles::surface(ts, ts) ?? 0;
   for s in pics {
-    // `rect`, not `clear`: in the interpreter `tiles::clear` reaches tile_world's native of the
-    // same name (both libraries export `loft_shared_n_clear`).
-    tiles::rect(scratch, 0, 0, ts, ts, 63519);
+    tiles::clear(scratch, 63519);
     theme::put(scratch, s, 0, 0, 0);
     row = "p {s}";
     for p in tiles::pixels(scratch, ts, ts) { row += " {p}"; }

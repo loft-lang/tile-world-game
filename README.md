@@ -9,8 +9,8 @@ Kenney for the pictures: the game opens with that credit.
 A traversal-puzzle game on the `tile_world` library.  Run it:
 
 ```sh
-./fetch-libs.sh                        # once: the libraries, into libs/
-loft --native --lib libs main.loft
+loft install                           # once: resolve loft.toml into loft.lock
+loft --native main.loft
 ```
 
 As a program on its own (a Mac's, as the loft stream built and ran it): a shipped program reads its
@@ -18,7 +18,7 @@ files beside itself, not in the working directory, and needs the `web` library's
 beside it too.
 
 ```sh
-loft --native-c --ship --lib libs --out <dir> main.loft    # a 4.6 MB program
+loft --native --ship --out <dir> main.loft                 # a 4.6 MB program
 cp <dir>/main ./tile-world                                 # beside the game's files
 cp <loft>/target/components/libloft_net.dylib .            # loft's `make components`
 ./tile-world                                               # or TW_VIEW=fixed ./tile-world
@@ -124,21 +124,21 @@ ends the game: stills of what follows, chosen by what the hero did (`levels/epil
 | `PUZZLES.md` | puzzles made of parts: each a small challenge, interchangeable with a like one, picked by a seed; roles passed between parts, and the check that finds the seeds whose parts together are solvable — designed, the owner rules it |
 | `HOUSES.md` | the ordinary houses' templates, made of what the game has: how a house was locked and the way in (by the door, a window, the roof, the house beside, up the hill, a tunnel), how its owners left its inside, its cellar and the way into it — designed, the owner rules each |
 | `TALKS.md` | what the game's people talk about: what each knows, wants and gets wrong, what the village argues over, what play changes — a writer's sheet from STORY.md |
-| `tools/fill.loft`, `tools/map.loft`, `tools/stable.loft` | the drawing kit's tools: `loft --lib libs tools/fill.loft PLACE` fills a place in from its intent (ground, trails, blobs, domes, rooms, corridors, houses, slopes, items: intent.loft) and saves it; `tools/map.loft PLACE OUT.png [SCALE]` pictures the whole place, every layer in full light; `tools/stable.loft PLACE` lists the cells that would not hold (under a ceiling, no wall beside them) |
+| `tools/fill.loft`, `tools/map.loft`, `tools/stable.loft` | the drawing kit's tools: `loft tools/fill.loft PLACE` fills a place in from its intent (ground, trails, blobs, domes, rooms, corridors, houses, slopes, items: intent.loft) and saves it; `tools/map.loft PLACE OUT.png [SCALE]` pictures the whole place, every layer in full light; `tools/stable.loft PLACE` lists the cells that would not hold (under a ceiling, no wall beside them) |
 | `tools/orbury_gen.py`, `tools/cdp.py` | Orbury's layout as code: `python3 tools/orbury_gen.py levels/orbury.json` writes its intent, then `tools/fill.loft orbury` fills it in; pictures of the browser page (the 3D view) from a headless Chrome |
 | `tools/tags.loft` | the story's parts (`@ST-Decree`, STORY.md) and the gameplay mechanics wanted (`@GM-CartLift`, DESIGN.md) as tags, like loft's formal rules: `list`, `check` (the index, the paragraphs and every citation in step; exit 1 when not), `sites <tag>`; a place file names what it serves in its `serves` list |
 | `EDITOR.md` | the design of the in-game world editor |
 | `RENDER_3D.md` | the game in 3D, its presentation since 2026-11-14 (the 2D view ends with what the basic tiles cannot show), on OpenGL and WebGL — the environment as geometry with the pictures as textures, everything else as cardboard cut-outs; desktop and browser only |
-| `tests/` | the rules, played out: `loft --lib libs --tests tests` — `combat.loft` each fighting move timed by hand, `fights.loft` the fight rooms played by an attacker, a parrier and a dodger, `arena.loft` the arena's swordsman in his three styles (striker, patient fencer, dodger) and giving up, and the hero's moves locked on (the lunge, the step back, the dodge's balance, the point, the clash, the wider heavy swing), `places.loft` the demo village's newer houses (fountain, cave-in, herbs, night, Sable, dome, blasting, creatures, raid) played as a player would, `blasting.loft` the directed blast and the cave-in, `creatures.loft` each new creature's habit, `crafting.loft` the forge, the anvil and the artefact, `talk.loft` lines, barks on conditions, hints and broken words, `following.loft` followers through doors, people at their points and a guide, `tribe.loft` the barricade and the Kharn's raid, `houses.loft` a house built from the inside out (floors, stairs, roof, rooms the seed deals) |
-| `checks/` | the game itself (safe points) and the first-person view's faces, as plain programs until `--tests` opens a library's C core (loft#2234): `loft --lib libs checks/game.loft`, `checks/hexmesh.loft` (the hex version's meshes as faces: the night is the day dimmed, a chunk alone is the chunk of the whole, the ground is whole), `checks/view3d.loft` |
+| `tests/` | the rules, played out: `loft --tests tests` — `combat.loft` each fighting move timed by hand, `fights.loft` the fight rooms played by an attacker, a parrier and a dodger, `arena.loft` the arena's swordsman in his three styles (striker, patient fencer, dodger) and giving up, and the hero's moves locked on (the lunge, the step back, the dodge's balance, the point, the clash, the wider heavy swing), `places.loft` the demo village's newer houses (fountain, cave-in, herbs, night, Sable, dome, blasting, creatures, raid) played as a player would, `blasting.loft` the directed blast and the cave-in, `creatures.loft` each new creature's habit, `crafting.loft` the forge, the anvil and the artefact, `talk.loft` lines, barks on conditions, hints and broken words, `following.loft` followers through doors, people at their points and a guide, `tribe.loft` the barricade and the Kharn's raid, `houses.loft` a house built from the inside out (floors, stairs, roof, rooms the seed deals) |
+| `checks/` | the game itself (safe points), the 3D views' faces, and the play log: `loft --tests checks` (or `loft --native checks/game.loft`, `checks/hexmesh.loft`, `checks/view3d.loft`, `checks/torchlight.loft`) and `checks/playlog.sh` |
 | `assets/` | Kenney's sheets and sounds, CC0 (each pack's `License.txt` beside it), and the game's own sheet `tile-world.png` (CC0, in Tiny Dungeon's style) |
 | `ART.md` | the game's own sheet: its layout, its style, how a tile is drawn |
 | `INTERACTIONS.md` | where the rules meet: what needs a ruling, what could be unfair, and the puzzles it opens |
 | `assets/art/world/` | the own sheet's sources: a tile as 16 lines of letters, its larger drawing in `large/` |
 | `tools/` | `sheet.loft` builds `tile-world.png` from those sources (`check`: does the committed sheet match them?), `reduce.loft` turns a larger drawing into a tile, `present.loft` draws the sheet beside Kenney's |
-| `fetch-libs.sh` | fetches the libraries into `libs/` from their repositories, until they are all published |
+| `loft.toml`, `loft.lock` | declares the registry libraries (`loft install`); `lib/raster3d` holds the local CPU renderer |
 
-`TW_SHOT=frame.png [TW_LEVEL=1] [TW_MOVES="s d d"] [TW_EDIT="d d tab paint"] [TW_KEYS="101 9 32"] loft --native --lib libs main.loft`
+`TW_SHOT=frame.png [TW_LEVEL=1] [TW_MOVES="s d d"] [TW_EDIT="d d tab paint"] [TW_KEYS="101 9 32"] loft --native main.loft`
 writes a picture of the game after those moves, with no screen.  `TW_EDIT` then opens the
 editor and does those edits (the words of `game::edit`); `TW_KEYS` presses keys by code, one
 tick each, `+` for keys held together (`133+122` is Ctrl+Z), read exactly as a keyboard's.

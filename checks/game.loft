@@ -1,8 +1,6 @@
 // The game itself, built from its directory one up: the safe point a well makes.
 //
-// A plain program, not a `tests/` file: under `loft --tests` a `--lib` library's `[c] shim`
-// is not opened (loft#2234), and the game draws through `tiles`, which is one.  Run it with
-// `loft --lib libs checks/game.loft`; it moves into tests/ when that is fixed.  The first
+// Run it with `loft --native checks/game.loft` (or `loft --interpret checks/game.loft`).  The first
 // climb (levels/first_climb.json) starts the hero at (1, 1) on layer 0; a well is put at (1, 2)
 // below it.  Layer 1's ledge runs x 8..11 at y 1, with the void at x 7 over layer 0's floor:
 // stepping west off it is a fall of one layer, which costs 1 health.

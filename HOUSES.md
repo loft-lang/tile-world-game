@@ -182,7 +182,7 @@ not have; `way_walled_up`, a directed blast in its solution; `cellar_in_barred_r
 bigger than the cottages; `tunnel_vault_onwards` (§ 4).
 
 **The play log** gets the deal: `DEAL seed 7 sibil 5`, then a line per house with its draw, its
-cellar and every template where it lies, turned and mirrored.  `TW_SEED=7 loft --lib libs
+cellar and every template where it lies, turned and mirrored.  `TW_SEED=7 loft
 tools/map.loft orbury OUT.png` pictures that deal whole.
 
 **Sibil's cellar** is laid as the level's `rest` (its floor cells, saved with the place): the urn

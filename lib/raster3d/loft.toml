@@ -9,8 +9,8 @@ categories  = ["graphics", "game"]
 api_compatible_with  = "0.1.0"   # oldest own release this is a drop-in for
 data_compatible_with = "0.1.0"   # oldest own release whose stored data this reads
 
-# Kept in tile-world-game (local/) until it moves to loft-libs-graphics, where BUILD.md Phase E
-# places it (E2, E3); fetch-libs.sh copies it into libs/ beside the fetched libraries.
+# Kept in tile-world-game (lib/raster3d/) until it moves to loft-libs-graphics, where BUILD.md
+# Phase E places it (E2, E3).
 
 [library]
 entry = "src/raster3d.loft"

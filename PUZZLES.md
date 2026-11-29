@@ -677,7 +677,7 @@ the machine at a new game.
 
 ## The sweep
 
-`loft --lib libs tools/puzzles.loft PLACE [N]` deals the seeds 1 to N and prints a line each:
+`loft tools/puzzles.loft PLACE [N]` deals the seeds 1 to N and prints a line each:
 
 ```
 seed  parts (slot: part, variant)                  solv  plan  inter  timing  density  breath  precision  reading  challenge  leads    traps  band

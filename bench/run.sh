@@ -21,12 +21,12 @@ if [ "${1:-}" = frame3d ]; then
   place=${2:-demo}
   scene="$out/$place.scene"
   if [ ! -f "$scene" ]; then
-    loft --interpret --lib libs tools/scene3d.loft "$place" "$PWD/$scene" 2>&1 | grep -v 'Advice\|Warning' | tail -1
+    "${LOFT:-loft}" --interpret tools/scene3d.loft "$place" "$PWD/$scene" 2>&1 | grep -v 'Advice\|Warning' | tail -1
   fi
-  cc -O2 -Wall -Wextra bench/frame3d.c local/raster3d/c/raster3d.c -o "$out/frame3d_host" -lm
+  cc -O2 -Wall -Wextra bench/frame3d.c lib/raster3d/c/raster3d.c -o "$out/frame3d_host" -lm
   echo "== this machine"
   "$out/frame3d_host" "$scene"
-  rv32 bench/frame3d.c local/raster3d/c/raster3d.c -o "$out/frame3d_rv32" -lm
+  rv32 bench/frame3d.c lib/raster3d/c/raster3d.c -o "$out/frame3d_rv32" -lm
   echo "== qemu-riscv32"
   qemu-riscv32 "$out/frame3d_rv32" "$scene"
   exit 0
@@ -37,7 +37,7 @@ if [ "${1:-}" = fixedcam ]; then
   scene="$out/$place.scene"
   if [ ! -f "$scene" ] || [ "$#" -ge 5 ]; then
     shift 2 2>/dev/null || shift $#
-    loft --interpret --lib libs tools/scene3d.loft "$place" "$PWD/$scene" "$@" 2>&1 | grep -v 'Advice\|Warning' | tail -1
+    "${LOFT:-loft}" --interpret tools/scene3d.loft "$place" "$PWD/$scene" "$@" 2>&1 | grep -v 'Advice\|Warning' | tail -1
   fi
   cc -O2 -Wall -Wextra bench/fixedcam.c -o "$out/fixedcam_host" -lm
   echo "== this machine"

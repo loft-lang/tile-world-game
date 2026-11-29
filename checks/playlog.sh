@@ -6,11 +6,11 @@
 #   checks/playlog.sh             exit 0 when they arrived, 1 when not
 set -eu
 cd "$(dirname "$0")/.."
-LOFT=${LOFT:-$HOME/workspace/loft/target/release/loft}
+LOFT=${LOFT:-loft}
 PORT=${TW_PORT:-18780}
 log=$(mktemp -t playlog.XXXXXX)
 out=$(mktemp -t playserver.XXXXXX)
-(cd tools && TW_PORT=$PORT TW_LOG="$log" exec "$LOFT" --lib ../libs playserver.loft >"$out" 2>&1) &
+(cd tools && TW_PORT=$PORT TW_LOG="$log" exec "$LOFT" playserver.loft >"$out" 2>&1) &
 server=$!
 stop() {
   for p in $(lsof -nP -t -iTCP:$PORT -sTCP:LISTEN 2>/dev/null); do kill $p 2>/dev/null; done
@@ -25,7 +25,7 @@ until lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1; do
   if [ $n -gt 240 ]; then echo "playlog: the play server did not start"; cat "$out"; exit 1; fi
   sleep 0.5
 done
-TW_PORT=$PORT "$LOFT" --lib libs checks/playlog_client.loft 2>&1 | grep 'playlog client'
+TW_PORT=$PORT "$LOFT" checks/playlog_client.loft 2>&1 | grep 'playlog client'
 sleep 1
 got=$(grep -v '^# tile_world' "$log")
 want_order='a game connected

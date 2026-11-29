@@ -1,7 +1,7 @@
 // Fill a place in from its intent and save it: what the editor's FILL does, from the command line,
 // so a place drawn with the drawing kit's shapes (intent.loft) is written as cells.
 //
-//   loft --lib libs tools/fill.loft PLACE
+//   loft tools/fill.loft PLACE
 //
 // PLACE is a file in levels/ (without `.json`).  The cells set by hand stay as they are.
 use rules;
@@ -14,7 +14,7 @@ fn main() {
   args = arguments();
   place = args[0] ?? "";
   if place == "" {
-    println("usage: loft --lib libs tools/fill.loft PLACE");
+    println("usage: loft tools/fill.loft PLACE");
     exit(1);
   }
   path = "../levels/{place}.json";

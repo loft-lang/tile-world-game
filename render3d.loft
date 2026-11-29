@@ -26,7 +26,8 @@ use game;
 use motion;
 use materials;
 use tiles;
-use graphics;
+use gpu;
+use gpu_host;
 use faces3d;
 use hexscene;
 use hex_field;
@@ -67,14 +68,12 @@ const K_RIGHT = 131;
 // F1 switches the view (screen's codes: F1 .. F12 are 135 .. 146).
 const K_SWITCH = 135;
 
-const VERTEX: text = `
+const VERTEX_GLSL: text = `
 #version 330 core
 layout(location = 0) in vec3 pos;
 layout(location = 1) in vec3 shade;
 layout(location = 2) in vec2 uv;
-uniform mat4 mvp;
-uniform vec3 eye;
-uniform float fogd;
+layout(std140) uniform Block {{ mat4 mvp; vec4 eye; float fogd; vec4 fogc; }};
 out vec2 v_uv;
 out float v_light;
 out float v_fog;
@@ -82,24 +81,136 @@ void main() {{
   gl_Position = mvp * vec4(pos, 1.0);
   v_uv = uv;
   v_light = shade.x;
-  v_fog = clamp(1.25 - length(pos - eye) / fogd, 0.0, 1.0);
+  v_fog = clamp(1.25 - length(pos - eye.xyz) / fogd, 0.0, 1.0);
 }}
 `;
 
-const FRAGMENT: text = `
+// SPIR-V of VERTEX_GLSL (vertex), written by gpu_vulkan/spirv.py: do not edit.
+const VERTEX_SPV: text = `AwIjBwADAQALAAgAQgAAAAAAAAARAAIAAQAAAAsABgABAAAAR0xTTC5zdGQuNDUwAAAAAA4AAwAA
+AAAAAQAAAA8ADAAAAAAABAAAAG1haW4AAAAADQAAABkAAAAlAAAAJwAAACoAAAArAAAAMAAAAEcA
+AwALAAAAAgAAAEgABQALAAAAAAAAAAsAAAAAAAAASAAFAAsAAAABAAAACwAAAAEAAABIAAUACwAA
+AAIAAAALAAAAAwAAAEgABQALAAAAAwAAAAsAAAAEAAAARwADABEAAAACAAAASAAEABEAAAAAAAAA
+BQAAAEgABQARAAAAAAAAAAcAAAAQAAAASAAFABEAAAAAAAAAIwAAAAAAAABIAAUAEQAAAAEAAAAj
+AAAAQAAAAEgABQARAAAAAgAAACMAAABQAAAASAAFABEAAAADAAAAIwAAAGAAAABHAAQAEwAAACEA
+AAAAAAAARwAEABMAAAAiAAAAAAAAAEcABAAZAAAAHgAAAAAAAABHAAQAJQAAAB4AAAAAAAAARwAE
+ACcAAAAeAAAAAgAAAEcABAAqAAAAHgAAAAEAAABHAAQAKwAAAB4AAAABAAAARwAEADAAAAAeAAAA
+AgAAABMAAgACAAAAIQADAAMAAAACAAAAFgADAAYAAAAgAAAAFwAEAAcAAAAGAAAABAAAABUABAAI
+AAAAIAAAAAAAAAArAAQACAAAAAkAAAABAAAAHAAEAAoAAAAGAAAACQAAAB4ABgALAAAABwAAAAYA
+AAAKAAAACgAAACAABAAMAAAAAwAAAAsAAAA7AAQADAAAAA0AAAADAAAAFQAEAA4AAAAgAAAAAQAA
+ACsABAAOAAAADwAAAAAAAAAYAAQAEAAAAAcAAAAEAAAAHgAGABEAAAAQAAAABwAAAAYAAAAHAAAA
+IAAEABIAAAACAAAAEQAAADsABAASAAAAEwAAAAIAAAAgAAQAFAAAAAIAAAAQAAAAFwAEABcAAAAG
+AAAAAwAAACAABAAYAAAAAQAAABcAAAA7AAQAGAAAABkAAAABAAAAKwAEAAYAAAAbAAAAAACAPyAA
+BAAhAAAAAwAAAAcAAAAXAAQAIwAAAAYAAAACAAAAIAAEACQAAAADAAAAIwAAADsABAAkAAAAJQAA
+AAMAAAAgAAQAJgAAAAEAAAAjAAAAOwAEACYAAAAnAAAAAQAAACAABAApAAAAAwAAAAYAAAA7AAQA
+KQAAACoAAAADAAAAOwAEABgAAAArAAAAAQAAACsABAAIAAAALAAAAAAAAAAgAAQALQAAAAEAAAAG
+AAAAOwAEACkAAAAwAAAAAwAAACsABAAGAAAAMQAAAAAAoD8rAAQADgAAADMAAAABAAAAIAAEADQA
+AAACAAAABwAAACsABAAOAAAAOgAAAAIAAAAgAAQAOwAAAAIAAAAGAAAAKwAEAAYAAABAAAAAAAAA
+ADYABQACAAAABAAAAAAAAAADAAAA+AACAAUAAABBAAUAFAAAABUAAAATAAAADwAAAD0ABAAQAAAA
+FgAAABUAAAA9AAQAFwAAABoAAAAZAAAAUQAFAAYAAAAcAAAAGgAAAAAAAABRAAUABgAAAB0AAAAa
+AAAAAQAAAFEABQAGAAAAHgAAABoAAAACAAAAUAAHAAcAAAAfAAAAHAAAAB0AAAAeAAAAGwAAAJEA
+BQAHAAAAIAAAABYAAAAfAAAAQQAFACEAAAAiAAAADQAAAA8AAAA+AAMAIgAAACAAAAA9AAQAIwAA
+ACgAAAAnAAAAPgADACUAAAAoAAAAQQAFAC0AAAAuAAAAKwAAACwAAAA9AAQABgAAAC8AAAAuAAAA
+PgADACoAAAAvAAAAPQAEABcAAAAyAAAAGQAAAEEABQA0AAAANQAAABMAAAAzAAAAPQAEAAcAAAA2
+AAAANQAAAE8ACAAXAAAANwAAADYAAAA2AAAAAAAAAAEAAAACAAAAgwAFABcAAAA4AAAAMgAAADcA
+AAAMAAYABgAAADkAAAABAAAAQgAAADgAAABBAAUAOwAAADwAAAATAAAAOgAAAD0ABAAGAAAAPQAA
+ADwAAACIAAUABgAAAD4AAAA5AAAAPQAAAIMABQAGAAAAPwAAADEAAAA+AAAADAAIAAYAAABBAAAA
+AQAAACsAAAA/AAAAQAAAABsAAAA+AAMAMAAAAEEAAAD9AAEAOAABAA==`;
+
+const FRAGMENT_GLSL: text = `
 #version 330 core
-uniform sampler2D atlas;
-uniform vec3 fogc;
+layout(std140) uniform Block {{ mat4 mvp; vec4 eye; float fogd; vec4 fogc; }};
 in vec2 v_uv;
 in float v_light;
 in float v_fog;
+uniform sampler2D tex0;
 out vec4 frag;
 void main() {{
-  vec4 c = texture(atlas, v_uv);
+  vec4 c = texture(tex0, v_uv);
   if (c.a < 0.5) discard;
-  frag = vec4(mix(fogc, c.rgb * v_light, v_fog), 1.0);
+  frag = vec4(mix(fogc.xyz, c.rgb * v_light, v_fog), 1.0);
 }}
 `;
+
+// SPIR-V of FRAGMENT_GLSL (fragment), written by gpu_vulkan/spirv.py: do not edit.
+const FRAGMENT_SPV: text = `AwIjBwADAQALAAgAOwAAAAAAAAARAAIAAQAAAAsABgABAAAAR0xTTC5zdGQuNDUwAAAAAA4AAwAA
+AAAAAQAAAA8ACQAEAAAABAAAAG1haW4AAAAAEQAAACAAAAAvAAAAMgAAABAAAwAEAAAABwAAAEcA
+BAANAAAAIQAAAAEAAABHAAQADQAAACIAAAAAAAAARwAEABEAAAAeAAAAAAAAAEcABAAgAAAAHgAA
+AAAAAABHAAMAIgAAAAIAAABIAAQAIgAAAAAAAAAFAAAASAAFACIAAAAAAAAABwAAABAAAABIAAUA
+IgAAAAAAAAAjAAAAAAAAAEgABQAiAAAAAQAAACMAAABAAAAASAAFACIAAAACAAAAIwAAAFAAAABI
+AAUAIgAAAAMAAAAjAAAAYAAAAEcABAAkAAAAIQAAAAAAAABHAAQAJAAAACIAAAAAAAAARwAEAC8A
+AAAeAAAAAQAAAEcABAAyAAAAHgAAAAIAAAATAAIAAgAAACEAAwADAAAAAgAAABYAAwAGAAAAIAAA
+ABcABAAHAAAABgAAAAQAAAAgAAQACAAAAAcAAAAHAAAAGQAJAAoAAAAGAAAAAQAAAAAAAAAAAAAA
+AAAAAAEAAAAAAAAAGwADAAsAAAAKAAAAIAAEAAwAAAAAAAAACwAAADsABAAMAAAADQAAAAAAAAAX
+AAQADwAAAAYAAAACAAAAIAAEABAAAAABAAAADwAAADsABAAQAAAAEQAAAAEAAAAVAAQAFAAAACAA
+AAAAAAAAKwAEABQAAAAVAAAAAwAAACAABAAWAAAABwAAAAYAAAArAAQABgAAABkAAAAAAAA/FAAC
+ABoAAAAgAAQAHwAAAAMAAAAHAAAAOwAEAB8AAAAgAAAAAwAAABgABAAhAAAABwAAAAQAAAAeAAYA
+IgAAACEAAAAHAAAABgAAAAcAAAAgAAQAIwAAAAIAAAAiAAAAOwAEACMAAAAkAAAAAgAAABUABAAl
+AAAAIAAAAAEAAAArAAQAJQAAACYAAAADAAAAFwAEACcAAAAGAAAAAwAAACAABAAoAAAAAgAAAAcA
+AAAgAAQALgAAAAEAAAAGAAAAOwAEAC4AAAAvAAAAAQAAADsABAAuAAAAMgAAAAEAAAArAAQABgAA
+ADYAAAAAAIA/NgAFAAIAAAAEAAAAAAAAAAMAAAD4AAIABQAAADsABAAIAAAACQAAAAcAAAA9AAQA
+CwAAAA4AAAANAAAAPQAEAA8AAAASAAAAEQAAAFcABQAHAAAAEwAAAA4AAAASAAAAPgADAAkAAAAT
+AAAAQQAFABYAAAAXAAAACQAAABUAAAA9AAQABgAAABgAAAAXAAAAuAAFABoAAAAbAAAAGAAAABkA
+AAD3AAMAHQAAAAAAAAD6AAQAGwAAABwAAAAdAAAA+AACABwAAAD8AAEA+AACAB0AAABBAAUAKAAA
+ACkAAAAkAAAAJgAAAD0ABAAHAAAAKgAAACkAAABPAAgAJwAAACsAAAAqAAAAKgAAAAAAAAABAAAA
+AgAAAD0ABAAHAAAALAAAAAkAAABPAAgAJwAAAC0AAAAsAAAALAAAAAAAAAABAAAAAgAAAD0ABAAG
+AAAAMAAAAC8AAACOAAUAJwAAADEAAAAtAAAAMAAAAD0ABAAGAAAAMwAAADIAAABQAAYAJwAAADQA
+AAAzAAAAMwAAADMAAAAMAAgAJwAAADUAAAABAAAALgAAACsAAAAxAAAANAAAAFEABQAGAAAANwAA
+ADUAAAAAAAAAUQAFAAYAAAA4AAAANQAAAAEAAABRAAUABgAAADkAAAA1AAAAAgAAAFAABwAHAAAA
+OgAAADcAAAA4AAAAOQAAADYAAAA+AAMAIAAAADoAAAD9AAEAOAABAA==`;
+
+const VERTEX_MSL: text = `
+struct Block {{ float4x4 mvp; float4 eye; float fogd; float4 fogc; }};
+struct In {{
+  float3 pos [[attribute(0)]];
+  float3 shade [[attribute(1)]];
+  float2 uv [[attribute(2)]];
+}};
+struct Out {{
+  float4 position [[position]];
+  float2 v_uv;
+  float v_light;
+  float v_fog;
+}};
+vertex Out vertex_main(In in [[stage_in]], constant Block &u [[buffer(0)]]) {{
+  Out o;
+  o.position = gpu_position(u.mvp * float4(in.pos, 1.0));
+  o.v_uv = in.uv;
+  o.v_light = in.shade.x;
+  o.v_fog = clamp(1.25 - length(in.pos - u.eye.xyz) / u.fogd, 0.0, 1.0);
+  return o;
+}}
+`;
+
+const FRAGMENT_MSL: text = `
+struct Block {{ float4x4 mvp; float4 eye; float fogd; float4 fogc; }};
+struct Out {{
+  float4 position [[position]];
+  float2 v_uv;
+  float v_light;
+  float v_fog;
+}};
+fragment float4 fragment_main(Out in [[stage_in]], constant Block &u [[buffer(0)]],
+                              texture2d<float> tex0 [[texture(0)]], sampler s0 [[sampler(0)]]) {{
+  float4 c = tex0.sample(s0, in.v_uv);
+  if (c.a < 0.5) discard_fragment();
+  return float4(mix(u.fogc.xyz, c.rgb * in.v_light, in.v_fog), 1.0);
+}}
+`;
+
+fn view_program() -> gpu::Program {
+  gpu::Program {
+    vertex: [gpu::F3, gpu::F3, gpu::F2],
+    instance: [],
+    block: [gpu::MAT4, gpu::F4, gpu::F1, gpu::F4],
+    textures: 1,
+    sources: [
+      gpu::source("glsl-330", VERTEX_GLSL, FRAGMENT_GLSL),
+      gpu::source("msl", VERTEX_MSL, FRAGMENT_MSL),
+      gpu::source("spirv", VERTEX_SPV, FRAGMENT_SPV),
+      gpu::source("record", "", ""),
+    ],
+  }
+}
 
 // Where a picture sits in the atlas: its slot.
 struct Pic {
@@ -114,29 +225,39 @@ struct Seen {
   y: float
 }
 
-/// What the GPU holds: the page's window, the shader, the atlas and three meshes — the place, the
-/// cards, what the hero holds.  Kept apart from the view's state, by the caller, and handed in
-/// read-only: a GL object is released once, by its one owner.
+/// What the GPU holds: the device, two pipelines (depth tested and written for the scene, depth off
+/// for what the hero holds), the uniform block, the atlas and the buffers — the place, the cards,
+/// what the hero holds, and the hex version's render groups.
 pub struct Gl {
-  win: graphics::Window,
-  shader: graphics::Shader,
-  atlas: graphics::Texture,
-  place: graphics::GpuMesh,
-  cards: graphics::GpuMesh,
-  hand: graphics::GpuMesh,
-  /// The hex version's render groups, a mesh each (HEX_SLOTS of them, made when the view opens:
+  dev: gpu::Device,
+  solid: gpu::Pipeline,
+  hand_pipe: gpu::Pipeline,
+  block: gpu::Block,
+  atlas: gpu::Texture,
+  place: gpu::Buffer,
+  cards: gpu::Buffer,
+  hand: gpu::Buffer,
+  /// The hex version's render groups, a buffer each (HEX_SLOTS of them, made when the view opens:
   /// the draw only fills them).
-  hex: vector<graphics::GpuMesh>
+  hex: vector<gpu::Buffer>
 }
 
-/// What the GPU holds, for the caller to keep: none until the view is first switched on.
+/// What the GPU holds, for the caller to keep: none until the view is first switched on.  `table`
+/// overrides `gpu_host` for a headless test (`gpu_record::table()`).
 pub struct Gpu {
+  table: i64 = 0l,
   gls: vector<Gl> = []
 }
 
 /// Nothing on the GPU yet.
 pub fn gpu() -> Gpu {
   Gpu {}
+}
+
+/// Open through the backend whose table is `table` (e.g. `gpu_record::table()`), instead of asking
+/// `gpu_host`.
+pub fn use_table(gpu: Gpu, table: i64) {
+  gpu.table = table;
 }
 
 /// The first-person view's state: whether it is on, the atlas's pictures, the turn shown, the
@@ -217,10 +338,10 @@ fn down(keys: const vector<boolean>, k: integer) -> boolean {
   keys[k] ?? false
 }
 
-/// The view on from the start, where the frame is a page's: the game is seen in 3D (owner,
-/// 2026-11-16).  Answers whether it came on.
+/// The view on from the start, where the frame is a page's (or a backend table was given for a
+/// test): the game is seen in 3D (owner, 2026-11-16).  Answers whether it came on.
 pub fn start(v: View3D, gpu: Gpu, g: game::Game) -> boolean {
-  if v.on || !tiles::on_display(g.surface) { return v.on; }
+  if v.on || (!tiles::on_display(g.surface) && gpu.table == 0l) { return v.on; }
   if len(gpu.gls) == 0 && !open(v, gpu) { return false; }
   v.on = true;
   v.built = false;
@@ -228,43 +349,47 @@ pub fn start(v: View3D, gpu: Gpu, g: game::Game) -> boolean {
   true
 }
 
-/// F1 pressed: switch the view on or off.  It comes on only where the frame is a page's (a
-/// GPU-drawn display surface) and not in the editor; the GPU side is opened the first time.
-/// Answers whether it changed, so the caller draws the 2D again when it went off.
-pub fn toggle(v: View3D, gpu: Gpu, g: game::Game, keys: const vector<boolean>, program_keys: boolean = false) -> boolean {
+/// F1 pressed: switch the view on or off.  Opens on `gpu_host` (or `gpu.table` in a test), not in
+/// the editor; the GPU side is opened the first time, and closed when switched off on a desktop so
+/// its window goes away.  Answers whether it changed, so the caller draws the 2D again when it went off.
+pub fn toggle(v: View3D, gpu: Gpu, g: game::Game, keys: const vector<boolean>, _program_keys: boolean = false) -> boolean {
   pressed = down(keys, K_SWITCH) && !down(v.was, K_SWITCH);
   if g.editing && v.on {
     v.on = false;
+    if !tiles::on_display(g.surface) { gpu.gls = []; }
     return true;
   }
   if !pressed || g.typing || g.editing { return false; }
-  // Where the frame is a page's, or the program reads its keys whichever window is in front
-  // (`program_keys`, `screen::program_keys()`: a Mac, where the view opens a window of its own
-  // beside the 2D's).  Not on X11, where that window would take the keys (HANDOFF_FROM_LOFT.md
-  // § 2).  Asked by the caller: render3d does not use `screen` (on the interpreter its natives
-  // and tile_world's of the same name collide, loft#2510).
-  if !v.on && !tiles::on_display(g.surface) && !program_keys { return false; }
   if !v.on && len(gpu.gls) == 0 && !open(v, gpu) { return false; }
   v.on = !v.on;
+  if !v.on && !tiles::on_display(g.surface) { gpu.gls = []; }
   v.built = false;
   v.yaw = (motion::facing(g.world.face_x, g.world.face_y)) as float;
   true
 }
 
-// The GPU side: the page's canvas as a window, the shader, an empty atlas, the meshes.
+// The GPU side: the device (`gpu_host`, or `gpu.table`), the two pipelines, the uniform block, an
+// empty nearest-filtered atlas, and the buffers.
 fn open(v: View3D, gpu: Gpu) -> boolean {
-  win = graphics::open_fullscreen("tile world") ?? return false;
-  sh = win.shader(VERTEX, FRAGMENT) ?? return false;
-  atlas = win.texture(AT, AT);
-  atlas.filter(true);
+  dev = if gpu.table != 0l { gpu::open(gpu.table, 960, 720, "tile world") } else { gpu_host::open_fullscreen("tile world") };
+  if !dev { return false; }
+  d = dev!;
+  prog = view_program();
+  solid = d.pipeline(prog, gpu::State { depth: gpu::DEPTH_TEST_WRITE }) ?? return false;
+  hand_pipe = d.pipeline(prog, gpu::State { depth: gpu::DEPTH_OFF }) ?? return false;
+  block = solid.block();
+  atlas = d.texture(AT, AT);
+  atlas.nearest(true);
   zero: vector<single> = [0.0 as single; 24];
-  m_place = win.upload(zero, 8);
-  m_cards = win.upload(zero, 8);
-  m_hand = win.upload(zero, 8);
-  groups: vector<graphics::GpuMesh> = [];
-  for _ in 0..HEX_SLOTS { groups += [win.upload(zero, 8)]; }
-  gpu.gls += [Gl { win: win, shader: sh, atlas: atlas, place: m_place, cards: m_cards, hand: m_hand, hex: groups }];
-  v.scratch = tiles::surface(TS, TS) ?? 0;
+  m_place = d.buffer(zero);
+  m_cards = d.buffer(zero);
+  m_hand = d.buffer(zero);
+  groups: vector<gpu::Buffer> = [];
+  for _ in 0..HEX_SLOTS { groups += [d.buffer(zero)]; }
+  gpu.gls += [Gl { dev: d, solid: solid, hand_pipe: hand_pipe, block: block, atlas: atlas, place: m_place, cards: m_cards, hand: m_hand, hex: groups }];
+  v.pics = [];
+  v.slots = 0;
+  if v.scratch == 0 { v.scratch = tiles::surface(TS, TS) ?? 0; }
   true
 }
 
@@ -312,17 +437,29 @@ pub fn steer(v: View3D, g: game::Game, keys: const vector<boolean>) -> vector<bo
   out
 }
 
-/// The keys the game reads this frame, from the keys pressed: F1 switches the view (`toggle`); while
-/// it is on they are steered (`steer`), else they pass as they are.
+/// The keys the game reads this frame, from the keys pressed (merged with the device window's keys
+/// on a desktop): F1 switches the view (`toggle`); while it is on they are steered (`steer`), else
+/// they pass as they are.
 pub fn keys(v: View3D, gpu: Gpu, g: game::Game, pressed: const vector<boolean>,
             program_keys: boolean = false) -> vector<boolean> {
+  merged: vector<boolean> = [];
+  for k in pressed { merged += [k]; }
+  if v.on && !tiles::on_display(g.surface) && len(gpu.gls) > 0 {
+    if !gpu.gls[0]!.dev.poll() {
+      gpu.gls = [];
+      v.on = false;
+      v.went_off = true;
+      track(v, merged);
+      return merged;
+    }
+    dk = gpu.gls[0]!.dev.keys();
+    for i in 0..len(merged) { if dk[i] ?? false { merged[i] = true; } }
+  }
   was_on = v.on;
-  if toggle(v, gpu, g, pressed, program_keys) && was_on { v.went_off = true; }
-  if v.on { return steer(v, g, pressed); }
-  track(v, pressed);
-  out: vector<boolean> = [];
-  for k in pressed { out += [k]; }
-  out
+  if toggle(v, gpu, g, merged, program_keys) && was_on { v.went_off = true; }
+  if v.on { return steer(v, g, merged); }
+  track(v, merged);
+  merged
 }
 
 /// Did the view just go off (the 2D frame must be drawn again)?  Answers once.
@@ -888,7 +1025,7 @@ pub fn hex_faces_of(v: View3D, g: const game::Game, night: boolean, ck: integer)
 /// groups that hold it.  Each chunk's mesh is kept as the DAY lights it; a group is sent lit for
 /// the hour — at night every light `NIGHT_LIGHT` of the day's, which is all the night changes
 /// (checks/hexmesh.loft) — so a change of day and night sends every group again and builds none.
-fn hex_build(v: View3D, gl: const Gl, g: const game::Game) {
+fn hex_build(v: View3D, gl: Gl, g: const game::Game) {
   s = v.hex[0]!;
   night = g.world.night;
   first = len(v.hex_field) == 0;
@@ -957,7 +1094,7 @@ fn hex_build(v: View3D, gl: const Gl, g: const game::Game) {
 
 /// Draw the hex version's groups the eye at (ex, ez) can see: not past where the fog closes in
 /// (1.25 times `fogd`), not behind it.
-fn hex_draw(v: View3D, gl: const Gl, ex: float, ez: float, fogd: float) {
+fn hex_draw(v: View3D, gl: Gl, ex: float, ez: float, fogd: float) {
   rad = v.yaw * PI / 180.0;
   fx = sin(rad);
   fz = -cos(rad);
@@ -968,7 +1105,12 @@ fn hex_draw(v: View3D, gl: const Gl, ex: float, ez: float, fogd: float) {
     d = sqrt(dx * dx + dz * dz);
     if d - grp.radius > reach { continue; }
     if dx * fx + dz * fz < -grp.radius { continue; }
-    gl.hex[grp.slot]!.draw(gl.shader);
+    buf = gl.hex[grp.slot]!;
+    cnt = buf.floats() / 8 ?? 0;
+    if cnt > 0 {
+      gl.dev.vertices(buf);
+      gl.dev.draw(0, cnt);
+    }
   }
 }
 
@@ -1367,17 +1509,17 @@ fn house_faces(out: vector<faces3d::Face>, g: const game::Game, s: const hexscen
   }
   // its inner walls: a storey high, thin; a doorway its two posts and the wall over the way through
   for iw in h.inner {
-    il = sqrt((iw.bx - iw.ax) * (iw.bx - iw.ax) + (iw.by - iw.ay) * (iw.by - iw.ay));
-    if il < 0.05 { continue; }
-    ux = (iw.bx - iw.ax) / il ?? 0.0;
-    uy = (iw.by - iw.ay) / il ?? 0.0;
+    l = sqrt((iw.bx - iw.ax) * (iw.bx - iw.ax) + (iw.by - iw.ay) * (iw.by - iw.ay));
+    if l < 0.05 { continue; }
+    ux = (iw.bx - iw.ax) / l ?? 0.0;
+    uy = (iw.by - iw.ay) / l ?? 0.0;
     up = iw.z0 + s.storey - 0.05;
     if iw.z1 < 0.5 {
-      wall_piece(out, walls, iw.ax, iw.ay, ux, uy, 0.0, il, iw.z0, up, s.inner_wall, night);
+      wall_piece(out, walls, iw.ax, iw.ay, ux, uy, 0.0, l, iw.z0, up, s.inner_wall, night);
     } else {
       wall_piece(out, walls, iw.ax, iw.ay, ux, uy, 0.0, 0.25, iw.z0, up, s.inner_wall, night);
-      wall_piece(out, walls, iw.ax, iw.ay, ux, uy, il - 0.25, il, iw.z0, up, s.inner_wall, night);
-      wall_piece(out, walls, iw.ax, iw.ay, ux, uy, 0.25, il - 0.25, iw.z0 + 2.1, up, s.inner_wall, night);
+      wall_piece(out, walls, iw.ax, iw.ay, ux, uy, l - 0.25, l, iw.z0, up, s.inner_wall, night);
+      wall_piece(out, walls, iw.ax, iw.ay, ux, uy, 0.25, l - 0.25, iw.z0 + 2.1, up, s.inner_wall, night);
     }
   }
   // the floors between storeys, and the roof
@@ -1428,9 +1570,9 @@ fn house_faces(out: vector<faces3d::Face>, g: const game::Game, s: const hexscen
     // wall over a lower wing's roof
     for pt in h.parts { part_faces(out, g, s, h, pt, walls, roof, night); }
     for rs in h.rises {
-      rl = sqrt((rs.bx - rs.ax) * (rs.bx - rs.ax) + (rs.by - rs.ay) * (rs.by - rs.ay));
-      if rl < 0.001 { continue; }
-      wall_piece(out, walls, rs.ax, rs.ay, (rs.bx - rs.ax) / rl ?? 0.0, (rs.by - rs.ay) / rl ?? 0.0, -t * 0.5, rl + t * 0.5, rs.z0, rs.z1, t, night);
+      l = sqrt((rs.bx - rs.ax) * (rs.bx - rs.ax) + (rs.by - rs.ay) * (rs.by - rs.ay));
+      if l < 0.001 { continue; }
+      wall_piece(out, walls, rs.ax, rs.ay, (rs.bx - rs.ax) / l ?? 0.0, (rs.by - rs.ay) / l ?? 0.0, -t * 0.5, l + t * 0.5, rs.z0, rs.z1, t, night);
     }
     return;
   }
@@ -1444,11 +1586,11 @@ fn house_faces(out: vector<faces3d::Face>, g: const game::Game, s: const hexscen
       bx = h.xs[i] ?? 0.0;
       by = h.ys[i] ?? 0.0;
       patch(out, lawn, (cx, cy, z), (ax, ay, z), (bx, by, z), (cx, cy, z), night);
-      pl = sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
-      if pl < 0.001 { continue; }
-      ux = (bx - ax) / pl ?? 0.0;
-      uy = (by - ay) / pl ?? 0.0;
-      wall_piece(out, walls, ax - ux * t * 0.5, ay - uy * t * 0.5, ux, uy, 0.0, pl + t, h.top, h.top + 1.6, t, night);
+      l = sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
+      if l < 0.001 { continue; }
+      ux = (bx - ax) / l ?? 0.0;
+      uy = (by - ay) / l ?? 0.0;
+      wall_piece(out, walls, ax - ux * t * 0.5, ay - uy * t * 0.5, ux, uy, 0.0, l + t, h.top, h.top + 1.6, t, night);
     }
     return;
   }
@@ -1467,14 +1609,14 @@ fn house_faces(out: vector<faces3d::Face>, g: const game::Game, s: const hexscen
       rb = ((ob.0 + cb.0) * 0.5, (ob.1 + cb.1) * 0.5, zr);
       patch(out, roof, (oa.0, oa.1, h.top), (ob.0, ob.1, h.top), rb, ra, night);
       patch(out, roof, ra, rb, (cb.0, cb.1, h.top), (ca.0, ca.1, h.top), night);
-      cl = sqrt((cb.0 - ca.0) * (cb.0 - ca.0) + (cb.1 - ca.1) * (cb.1 - ca.1));
-      if cl < 0.001 { continue; }
-      ux = (cb.0 - ca.0) / cl ?? 0.0;
-      uy = (cb.1 - ca.1) / cl ?? 0.0;
+      l = sqrt((cb.0 - ca.0) * (cb.0 - ca.0) + (cb.1 - ca.1) * (cb.1 - ca.1));
+      if l < 0.001 { continue; }
+      ux = (cb.0 - ca.0) / l ?? 0.0;
+      uy = (cb.1 - ca.1) / l ?? 0.0;
       for st in 0..storeys {
         z0 = h.floor + (st as float) * s.storey;
-        wall_piece(out, walls, ca.0, ca.1, ux, uy, -0.15, cl + 0.15, z0 + s.storey - 0.35, z0 + s.storey, 0.3, night);
-        if st > 0 { wall_piece(out, walls, ca.0, ca.1, ux, uy, 0.0, cl, z0, z0 + 1.3, 0.2, night); }
+        wall_piece(out, walls, ca.0, ca.1, ux, uy, -0.15, l + 0.15, z0 + s.storey - 0.35, z0 + s.storey, 0.3, night);
+        if st > 0 { wall_piece(out, walls, ca.0, ca.1, ux, uy, 0.0, l, z0, z0 + 1.3, 0.2, night); }
       }
     }
     return;
@@ -1668,10 +1810,10 @@ fn slot_of(v: View3D, gl: const Gl, s: integer) -> integer {
       r = ((p565 >> 11) & 31) * 255 / 31 ?? 0;
       gg = ((p565 >> 5) & 63) * 255 / 63 ?? 0;
       b = (p565 & 31) * 255 / 31 ?? 0;
-      data += [(graphics::rgba(r, gg, b, 255) & 4294967295) as u32];
+      data += [(0xFF000000 | ((r & 255) << 16) | ((gg & 255) << 8) | (b & 255)) as u32];
     }
   }
-  gl.atlas.put((n % SLOTS ?? 0) * TS, (n / SLOTS ?? 0) * TS, graphics::Canvas { width: TS, height: TS, data: data });
+  gl.atlas.put((n % SLOTS ?? 0) * TS, (n / SLOTS ?? 0) * TS, data, TS, TS);
   v.pics += [Pic { sprite: s, slot: n }];
   n
 }
@@ -1738,7 +1880,7 @@ fn look(ex: float, ey: float, ez: float, yaw: float) -> vector<float> {
 /// The view, drawn: the place (built again when the game says the frame changed, or the hero
 /// moved on), the cards, what the hero holds, and over them the hearts and the note on the game's
 /// own surface.  `changed` is what the game's tick answered.
-pub fn draw(v: View3D, gpu: const Gpu, g: game::Game, changed: boolean, now: integer) {
+pub fn draw(v: View3D, gpu: Gpu, g: game::Game, changed: boolean, now: integer) {
   ms = if v.last == 0 { 16 } else { now - v.last };
   v.last = now;
   w = g.world;
@@ -1772,8 +1914,8 @@ pub fn draw(v: View3D, gpu: const Gpu, g: game::Game, changed: boolean, now: int
          + EYE_M / TILE_M + p.hop / 64.0;
   }
   for gl in gpu.gls {
-    ww = gl.win.width();
-    wh = gl.win.height();
+    ww = gl.dev.width();
+    wh = gl.dev.height();
     aspect = if wh > 0 { ((ww as float) / (wh as float))! } else { 1.0 };
     if v.hex_mode {
       hex_build(v, gl, g);
@@ -1784,45 +1926,57 @@ pub fn draw(v: View3D, gpu: const Gpu, g: game::Game, changed: boolean, now: int
       v.built = true;
     }
     cs = vertices(v, gl, cards(v, g, ms));
+    if len(cs) > 0 { gl.cards.update(cs); }
     hs = vertices(v, gl, hand(g, aspect));
+    if len(hs) > 0 { gl.hand.update(hs); }
     sky = tile_world::open_sky(w.w, w.hero_x, w.hero_y, w.hero_z);
     fog = if !sky { (0.0, 0.0, 0.0) } else if w.night { NIGHT_SKY } else { SKY };
-    gl.win.viewport(0, 0, ww, wh);
-    gl.win.clear(graphics::rgba(((fog.0 * 255.0) as integer), ((fog.1 * 255.0) as integer), ((fog.2 * 255.0) as integer), 255));
-    gl.win.enable(graphics::GL_DEPTH_TEST);
-    gl.win.depth_write(true);
-    gl.atlas.bind(0);
-    gl.shader.set_int("atlas", 0);
-    gl.shader.set_mat4("mvp", mul(perspective(FIELD, aspect, 0.05, 40.0), look(ex, ey, ez, v.yaw)));
-    gl.shader.set_vec3("eye", ex, ey, ez);
-    gl.shader.set_float("fogd", if sky { FAR_SKY } else { FOG });
-    gl.shader.set_vec3("fogc", fog.0, fog.1, fog.2);
+    fogd = if sky { FAR_SKY } else { FOG };
+    fr = ((fog.0 * 255.0) as integer) & 255;
+    fg = ((fog.1 * 255.0) as integer) & 255;
+    fb = ((fog.2 * 255.0) as integer) & 255;
+    clear_col = 0xFF000000 | (fr << 16) | (fg << 8) | fb;
+    gl.block.mat4(0, mul(perspective(FIELD, aspect, 0.05, 40.0), look(ex, ey, ez, v.yaw)));
+    gl.block.f4(1, ex, ey, ez, 0.0);
+    gl.block.f1(2, fogd);
+    gl.block.f4(3, fog.0, fog.1, fog.2, 0.0);
+    gl.dev.begin_window(gpu::CLEAR, clear_col);
+    gl.dev.bind(gl.solid);
+    gl.dev.uniforms(gl.block);
+    gl.dev.sample(0, gl.atlas);
     if v.hex_mode {
-      hex_draw(v, gl, ex, ez, if sky { FAR_SKY } else { FOG });
-    } else if len(v.place) > 0 {
-      gl.place.draw(gl.shader);
+      hex_draw(v, gl, ex, ez, fogd);
+    } else if len(v.place) >= 8 {
+      gl.dev.vertices(gl.place);
+      gl.dev.draw(0, len(v.place) / 8 ?? 0);
     }
-    if len(cs) > 0 {
-      gl.cards.update(cs);
-      gl.cards.draw(gl.shader);
+    if len(cs) >= 8 {
+      gl.dev.vertices(gl.cards);
+      gl.dev.draw(0, len(cs) / 8 ?? 0);
     }
-    // What is held: in the view's own units, over everything.
-    gl.win.disable(graphics::GL_DEPTH_TEST);
-    if len(hs) > 0 {
-      gl.shader.set_mat4("mvp", [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
-      gl.shader.set_vec3("eye", 0.0, 0.0, 0.0);
-      gl.shader.set_float("fogd", 1000.0);
-      gl.hand.update(hs);
-      gl.hand.draw(gl.shader);
+    // What is held: in the view's own units, over everything.  Binding `hand_pipe` last also leaves
+    // depth testing, culling and blending off on a page's shared WebGL2 context before `overlay`.
+    gl.dev.bind(gl.hand_pipe);
+    if len(hs) >= 8 {
+      gl.block.mat4(0, [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0]);
+      gl.block.f4(1, 0.0, 0.0, 0.0, 0.0);
+      gl.block.f1(2, 1000.0);
+      gl.dev.uniforms(gl.block);
+      gl.dev.sample(0, gl.atlas);
+      gl.dev.vertices(gl.hand);
+      gl.dev.draw(0, len(hs) / 8 ?? 0);
     }
-    // The page's context as tiles expects it: no depth test, no culling, no blending, all of it.
-    gl.win.disable(graphics::GL_CULL_FACE);
-    gl.win.disable(graphics::GL_BLEND);
-    gl.win.viewport(0, 0, ww, wh);
+    gl.dev.end();
     // In its own window, the frame shown; a page's is shown by `screen::poll`.
-    if !tiles::on_display(g.surface) { gl.win.swap(); }
+    if !tiles::on_display(g.surface) { gl.dev.present(); }
   }
   overlay(g);
+}
+
+/// What the backend refused on the device, for a check (`gpu_record`).
+pub fn refusals(gpu: const Gpu) -> vector<text> {
+  if len(gpu.gls) == 0 { return []; }
+  gpu.gls[0]!.dev.refusals()
 }
 
 // The hearts and the note over the view, on the game's surface and in its units: the note at the

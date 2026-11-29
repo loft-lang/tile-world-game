@@ -7,14 +7,20 @@ loft side's own record is `doc/claude/plans/209-platform-agnostic-games/` in the
 
 ## The short of it
 
-1. **The libraries the game pins are on `main`.**  `fetch-libs.sh` can name `main` for
-   `audio`, `screen` and `tiles`.
+> **2026-12 update:** All four items below are now landed in this repository.  All 26 upstream
+> libraries are published in the registry and declared in `loft.toml` (`fetch-libs.sh` is retired),
+> all November `loft#` defects (`#2507`–`#2510`, `#2492`) are closed on `main` with their
+> workarounds unwound, and `render3d.loft` + `fixedview.loft` draw through `gpu` and `gpu_host`
+> (step L8, verified headlessly on `gpu_record` in `checks/view3d.loft`).
+
+1. **The libraries the game pins are on `main` (and now published to the registry).**  `loft.toml`
+   declares them directly (`loft install`).
 2. **The game plays on a Mac** as a shipped native program, in 2D, and its first-person view
    draws there in a window of its own.  Two lines in `render3d.loft` turn that on (below).
-3. **The four loft defects this game met are fixed, but not yet in a loft the game runs.**
-   Keep the workarounds until a loft build carries the fixes.
-4. **A GPU layer that names no graphics stack is being built** (`gpu`).  Nothing in the game
-   changes for it yet; what it will ask of `render3d.loft` is listed so it is no surprise.
+3. **The four loft defects this game met are fixed and closed on `main`.**
+   Their workarounds have been unwound.
+4. **The GPU layer (`gpu`, `gpu_host`, `gpu_gl`, `gpu_metal`, `gpu_vulkan`, `gpu_record`, `scene3d`) is published and adopted.**
+   Both `fixedview.loft` and `render3d.loft` draw through it.
 
 ## 1. The libraries on `main`
 
@@ -71,64 +77,39 @@ picture (`TW_SHOT`).  The loft plan times the game with a scripted run (its step
 so a `TW_MOVES` that replays into the open window, with the play log on, is what lets the Mac's
 GL and Metal be compared on the same walk.
 
-## 3. The loft defects this game met
+## 3. The loft defects this game met (all closed on `main`)
 
-All four are fixed with a guard on loft's branch `tuxedo-pr2438-post`.  That branch has no
-pull request yet, so no released or daily loft has them, and the issues stay open until it
-merges.
+All five issues below are merged and closed on `main`, and the game's workarounds are unwound:
 
-| Issue | What it was | The game's workaround | After the fix reaches the game's loft |
-|---|---|---|---|
-| loft#2507 | On the interpreter, a library's function reached another loaded library's of the same name | raster3d's names are unique (`new_scene`) | The names may go back, or stay |
-| loft#2510 | The same cause seen from natives: `tiles::clear` ran `tile_world`'s `clear`, and `checks/game.loft` aborted with `--interpret` | `tools/scene3d.loft` fills with `tiles::rect` | `tiles::clear` works; with the fix `checks/game.loft` passed on the interpreter at `dc27cf0` |
-| loft#2509 | A name bound in an inner loop and bound again after it was "Unknown variable 'd#b0'" | The inner names are renamed (`fd`, `il`, `rl`, `pl`, `cl`) | They may go back, or stay |
-| loft#2508 | Narrow C arguments past the eighth arrived scrambled under the interpreter on Apple silicon (met through `tl_draw_ground`) | None needed on Linux | `tiles`' 43 tests pass on a Mac's interpreter |
+| Issue | What it was | Resolution in this repo |
+|---|---|---|
+| loft#2507 | On the interpreter, a library's function reached another loaded library's of the same name | Closed on `main`; `raster3d` keeps `new_scene` as its API |
+| loft#2510 | The same cause seen from natives: `tiles::clear` ran `tile_world`'s `clear`, and `checks/game.loft` aborted with `--interpret` | Closed on `main`; `tiles::clear` restored in `tools/scene3d.loft` and `fixedview.loft` |
+| loft#2509 | A name bound in an inner loop and bound again after it was "Unknown variable 'd#b0'" | Closed on `main`; inner loop names restored in `render3d.loft` |
+| loft#2508 | Narrow C arguments past the eighth arrived scrambled under the interpreter on Apple silicon (met through `tl_draw_ground`) | Closed on `main` |
+| loft#2492 | A capturing lambda stored in a collection gave a wrong answer | Closed on `main` |
 
-HANDOFF.md says `main.loft` aborts on the interpreter because of loft#2507.  With the fix
-`checks/game.loft` was measured; `main.loft` itself was not run on the interpreter.
-
-loft#2492 (a capturing lambda stored in a collection gives a wrong answer and says nothing) is
-open and unfixed.  Avoid that shape.
-
-## 4. The GPU layer that is coming
+## 4. The GPU layer (`gpu` + `gpu_host`, step L8 complete)
 
 The owner ruled (2026-11-15) that games and `stage` build against one GPU library that depends
 on no graphics stack, with each stack a library beneath it: OpenGL and WebGL2, Metal, Vulkan,
 later a console's.  A game never names a backend; a host package asks each in turn.
 
-Where it stands:
+`gpu`, `gpu_gl`, `gpu_metal`, `gpu_vulkan`, `gpu_record`, `gpu_host`, and `scene3d` are now
+published in `loft-lang/registry`, and `render3d.loft`, `fixedview.loft`, and `main.loft` are
+ported onto `gpu` + `gpu_host` (step L8):
 
-| Step | State |
-|---|---|
-| The boundary on paper, tried on every caller including this game's view | Done (`API_GPU.md`) |
-| `gpu` and a recording backend, `gpu_record` | Built, in review as loft-libs-graphics#83 |
-| A backend finds the layer's header once both are installed | In progress, in loft |
-| `gpu_gl`, then graphics and `stage` onto it, then `gpu_metal` | Not started |
+- **The shader pair is one `gpu::ShaderProgram` declaration**: the three inputs (position, shade,
+  texture coordinate), one uniform block, one texture slot, and the shader text per backend
+  (`"glsl-330"`, `"msl"`, `"spirv"`, `"record"`).
+- **Uniforms are set as one block, not by name.**  The block holds `[MAT4, F4, F1, F4]` (`eye`
+  and `fogc` padded to four floats).
+- **Render state belongs to two pipelines** (`DEPTH_TEST_WRITE` for the world and `DEPTH_OFF` for
+  the hand).
+- **The atlas texture is passed by slot** in each pass (`[gl.atlas]`).
+- **`gpu_record` verifies the view headlessly** in `checks/view3d.loft` with no window and no GPU.
 
-`gpu` is a working name and is not published.  **Do not build against it yet.**
-
-When the game's view moves (the plan's step L8, with this stream supplying the library), this
-is what changes in `render3d.loft`, so that nothing written meanwhile makes it harder:
-
-- **The shader pair becomes one declaration**: the three inputs (position, shade, texture
-  coordinate), one uniform block, one texture slot, and the shader text per backend.
-- **Uniforms are set as one block, not by name.**  A block holds floats, pairs, four-float
-  vectors and matrices.  It holds no three-float field and no integer: `eye` and `fogc` become
-  four floats read as three.  Measured on a Mac, OpenGL and Metal place the field after a
-  three-float one at different bytes, so a block that had one would be read differently on
-  each.
-- **Render state belongs to a pipeline.**  The depth test switched off for the hand becomes a
-  second pipeline of the same shader, not a call between two draws.  `enable`, `disable` and
-  `depth_write` on the window go.
-- **A texture is given by slot** in the pass that draws with it; `bind` and the sampler
-  uniform go.  `atlas.put` and nearest filtering stay.
-- **Everything a draw needs is named in its own pass.**  Nothing stays set from an earlier
-  frame or an earlier draw with another pipeline.
-
-`gpu_record` writes every call down as text, so the view's drawing can then be tested with no
-window and no GPU, on every machine.
-
-## 5. `local/raster3d`
+## 5. `lib/raster3d`
 
 The fixed camera's engine is C in this repo, with loft bindings, which fits the owner's rule
 that the engine side is C and loft describes the scene.  Proving it here first is the right
