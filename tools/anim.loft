@@ -2,7 +2,7 @@
 // — the hobble, the weapon leading in four directions, a bump into a wall, a swing, and the hero
 // passing behind a chest raised on a table.
 //
-//   loft --lib libs tools/anim.loft OUT_DIR [bomb|rat]   writes OUT_DIR/frame_000.png ... (40 ms
+//   loft tools/anim.loft OUT_DIR [bomb|rat]   writes OUT_DIR/frame_000.png ... (40 ms
 //                                                    apart, 3x); `bomb`: a bomb thrown at a pillar
 //                                                    beside a rock, a chair and a stick; `rat`: a rat
 //                                                    comes at the hero, is struck and flees home;

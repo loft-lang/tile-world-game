@@ -1,6 +1,6 @@
 // The torches a GPU lights smoothly (SCENE_CONTRACT.md § Torches; faces3d's torch_data and
 // torch_reach, rules::torches and rules::glow), checked against the light the CPU draws.  A plain
-// program, as checks/view3d.loft is.  Run with `loft --native --lib libs checks/torchlight.loft`.
+// program, as checks/view3d.loft is.  Run with `loft --native checks/torchlight.loft`.
 //
 // What a GPU is given must light what the CPU lights: the cells' light without the torches, and
 // each torch's reach, give cell by cell the brightest of them, which is the light with the torches.

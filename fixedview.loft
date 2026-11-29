@@ -34,6 +34,7 @@ use game;
 use faces3d;
 use raster3d;
 use gpu;
+use gpu_host;
 use scene3d;
 use render3d;
 
@@ -211,8 +212,9 @@ pub struct FixedView {
   walked: float = 0.0,
   /// The CPU's scene (raster3d's handle), 0: none.
   scene: integer = 0,
-  /// The GPU backend's table (`gpu_gl::table()`), 0: draw on the CPU; its device and the scene on
-  /// it, while the view is on.
+  /// Whether to open through `gpu_host`, or the backend table (`gpu_record::table()`), 0: draw on
+  /// the CPU; its device and the scene on it, while the view is on.
+  host: boolean = false,
   table: i64 = 0l,
   dev: gpu::Device? = null,
   gs: scene3d::Scene? = null,
@@ -258,6 +260,12 @@ pub fn view() -> FixedView {
   hexv = render3d::view();
   render3d::hex_shards(hexv, HEX_BLOCK);
   FixedView { hexv: hexv }
+}
+
+/// Draw on the machine's GPU (`gpu_host`: Metal, OpenGL, Vulkan), where its window opens; the CPU
+/// where it does not.
+pub fn use_host(v: FixedView) {
+  v.host = true;
 }
 
 /// Draw on a GPU through the backend whose table is `table` (a backend library's `table()`), where
@@ -319,14 +327,19 @@ fn close(v: FixedView) {
 // A scene to draw in: the device's window opened where there is a GPU (once, while the view is on),
 // the CPU's scene where there is none or it does not open.
 fn new_scene(v: FixedView) {
-  if v.table != 0l && !v.dev {
-    v.dev = gpu::open(v.table, raster3d::WIDTH, raster3d::HEIGHT, TITLE);
-    if !v.dev { v.table = 0l; }
+  if (v.host || v.table != 0l) && !v.dev {
+    v.dev = if v.table != 0l { gpu::open(v.table, raster3d::WIDTH, raster3d::HEIGHT, TITLE) }
+            else { gpu_host::open(raster3d::WIDTH, raster3d::HEIGHT, TITLE) };
+    if !v.dev {
+      v.host = false;
+      v.table = 0l;
+    }
   }
   if v.dev {
     v.gs = scene3d::new_scene(v.dev!, gpu::INTO_WINDOW, SKY_ARGB);
     if v.gs { return; }
     close(v);
+    v.host = false;
     v.table = 0l;
   }
   if v.scene != 0 { raster3d::free_scene(v.scene); }
@@ -410,9 +423,7 @@ fn give(v: FixedView, g: const game::Game) {
   ts = g.look.tile_size;
   if v.scratch == 0 { v.scratch = tiles::surface(ts, ts) ?? 0; }
   while v.given < len(v.sprites) {
-    // `rect`, not `clear`: on the interpreter `tiles::clear` reaches tile_world's native of the
-    // same name (loft#2510).
-    tiles::rect(v.scratch, 0, 0, ts, ts, raster3d::NONE);
+    tiles::clear(v.scratch, raster3d::NONE);
     theme::put(v.scratch, v.sprites[v.given] ?? 0, 0, 0, 0);
     e_picture(v, tiles::pixels(v.scratch, ts, ts));
     v.given += 1;

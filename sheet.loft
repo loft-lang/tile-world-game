@@ -4,7 +4,7 @@
 //   @t <microseconds since start> <event> [key=value ...]
 //
 // so a host reading the Tanmatsu's USB serial port sees what the device did and how long it
-// took.  Run: loft --lib libs sheet.loft
+// took.  Run: loft sheet.loft
 use screen;
 use tiles;
 use input;

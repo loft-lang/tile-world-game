@@ -21,7 +21,7 @@ challenge is placed into a world that already works.
 
 | Part | What it is | State |
 |---|---|---|
-| the page | the game and editor as one loft program, built through the C backend as a page (`loft --native-c --html`): no Rust | the C page build exists (@PLN203 C6) |
+| the page | the game and editor as one loft program, built through the C backend as a page (`loft --html`): no Rust | the C page build exists (@PLN203 C6) |
 | the canvas | `screen`'s browser section: the canvas fills the window, and `tiles`' display surface draws on it with WebGL at the window's resolution | built |
 | keys, pointer, text | `screen`'s `pointer`, `buttons`, `wheel` and `typed` on a page and a desktop window, fed into `input`; IME and the clipboard to come (BROWSER_INTEROP.md § Step 4) | pointer and text built |
 | the files | the page filesystem (WASM.md § The page filesystem): the game's assets and data as the base tree, every write a delta kept in the page's storage | built |

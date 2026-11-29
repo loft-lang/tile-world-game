@@ -108,7 +108,7 @@ Kenney's tiles are drawn larger first and reduced to their size, so that is how 
    (`SKETCH_OUT=<dir> python3 ../crawler/tools/draw.py --once <scene>`), or with the loft
    `drawing` library, which renders the same scenes byte for byte.  No outer ink is drawn: the
    reduction adds the outline.
-2. **Reduced.**  `loft --lib libs tools/reduce.loft <canvas.png> <tile.txt> [outline letter]`
+2. **Reduced.**  `loft tools/reduce.loft <canvas.png> <tile.txt> [outline letter]`
    turns each 16 × 16 block into one pixel.  A block less than half covered becomes
    transparent; otherwise it takes the palette colour most of its pixels are nearest to.  Then
    the outline goes on.
@@ -135,14 +135,14 @@ Kenney's tiles are drawn larger first and reduced to their size, so that is how 
    The junctions (36–51) are composed the same way from Kenney's rail ring pieces
    (`layers/kenney-rail-*`), with `over`: the top piece's rails and sleepers win, its dark ground
    only where nothing is beneath — so the route a junction is set to is the one drawn on top.
-5. **Built.**  `loft --lib libs tools/sheet.loft` writes `tile-world.png`.  With `check` it
+5. **Built.**  `loft tools/sheet.loft` writes `tile-world.png`.  With `check` it
    instead exits 1 when the committed sheet differs from the sources (`check`, not `--check`:
    a `--` flag after the script is loft's own).  Every tile has a source: a tile put into the
    picture by hand is lost at the next build.  Run `check` after any change to the sheet.
 
 ## Presenting it
 
-`loft --lib libs tools/present.loft` writes `assets/sheets/tile-world-presentation.png` (above),
+`loft tools/present.loft` writes `assets/sheets/tile-world-presentation.png` (above),
 at 4×:
 
 1. the two sheets side by side;
@@ -152,7 +152,7 @@ at 4×:
 
 The third part is the game itself: `the torch room` with the light on, at its start, carrying
 the lit torch, and with it hung in the far socket —
-`TW_SHOT=room.png TW_LEVEL=2 [TW_MOVES="s d d d d d w w a a a w d d d"] loft --lib libs main.loft`
+`TW_SHOT=room.png TW_LEVEL=2 [TW_MOVES="s d d d d d w w a a a w d d d"] loft main.loft`
 (play is always drawn in its light; L switches it only in the editor).
 
 ## Animation

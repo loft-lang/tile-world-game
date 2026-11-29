@@ -1,7 +1,7 @@
 // The GPU against the C rasteriser, in a page: one scene with every primitive drawn on a display
 // surface (WebGL) and on an ordinary surface, compared pixel by pixel; a camera moved 1/256 of a
 // unit is the control that the comparison can fail.  It needs a page, so it is not one of the
-// tests: from this directory, `loft --native-c --html /tmp/cmp.html --lib ../libs
+// tests: from this directory, `loft --html /tmp/cmp.html
 // gpu_compare.loft`, open the page, and read the `@cmp` console line (0 differ is the pass).
 
 use screen;

@@ -4,7 +4,7 @@
 // Reduces a large drawing to a tile (ART.md § How the sheet is made): a picture 16 times the
 // tile, rendered from assets/art/world/large/<name>.draw, becomes the 16 x 16 letters of
 // assets/art/world/<name>.txt.
-//   loft --lib libs tools/reduce.loft <canvas.png> <tile.txt> [outline letter, default o]
+//   loft tools/reduce.loft <canvas.png> <tile.txt> [outline letter, default o]
 // Each 16 x 16 block of the drawing becomes one pixel: transparent when less than half of it is
 // covered, else the palette colour most of its covered pixels are nearest to.  Then Kenney's
 // outline goes around the figure: every empty pixel within dx*dx + dy*dy <= 5 of it (2 px on

@@ -1,0 +1,22 @@
+# gpu_record 0.3.1 — public API surface
+# generated from /home/jurjens/.loft/registry/gpu_record-0.3.1
+# use it with: use gpu_record::*;
+
+## src/gpu_record.loft
+
+// This backend's table, for `gpu::open`.  It is there on every machine.
+pub fn table() -> i64
+
+// Every call received since the last `reset`, one line each.
+pub fn log() -> text
+
+// Forget the log and every object, number handles from 1 again, and take sources again.
+pub fn reset()
+
+// How many buffers, textures, targets and pipelines are held now: 0 once their owners died.
+pub fn live() -> integer
+
+// Refuse (or take again) a pipeline whose shader arrives as text — what a machine that compiles
+// no shader while a program runs does.  A source with empty text passes: it stands for a shader
+// compiled ahead.
+pub fn refuse_source(on: boolean)

@@ -1,6 +1,6 @@
 // The first-person view's place (render3d.loft): its faces from what the cells hold, checked by
-// hand on a small place.  A plain program, as checks/game.loft is (loft#2234: the tiles shim).
-// Run with `loft --lib libs checks/view3d.loft`.  Nothing here opens a window.
+// hand on a small place, and its GPU passes recorded through `gpu_record` without a window.
+// Run with `loft checks/view3d.loft`.  Nothing here opens a window.
 //
 // A floor x 0 .. 8, y 0 .. 8 on layer 0, the hero on (1, 1) facing north.  Every face's corners are
 // (x, y, z, u, v): x east, y up in layers, z south.
@@ -10,6 +10,7 @@ use game;
 use render3d;
 use faces3d;
 use materials;
+use gpu_record;
 
 fn place() -> game::Game {
   g = game::new_game("..")!;
@@ -54,7 +55,8 @@ fn main() {
   test_a_floor_above_has_an_underside();
   test_a_roof_is_pitched();
   test_the_hex_heights_kept_are_the_heights();
-  println("checks/view3d.loft: 9 passed");
+  test_the_view_draws_through_gpu_without_refusals();
+  println("checks/view3d.loft: 10 passed");
 }
 
 // HEX_LIBRARIES.md phase 9: what a cell stands on in Orbury's hex version, kept per cell, is what
@@ -269,4 +271,28 @@ fn test_a_roof_is_pitched() {
   assert(ridge && eaves_n && eaves_s, "the ridge a layer up in the middle, the eaves at both edges: {ridge} {eaves_n} {eaves_s}");
   assert(!flat, "no flat roof");
   assert(gables == 8, "a gable at each end, a quad a row: {gables}");
+}
+
+// Step L8 (HANDOFF_FROM_LOFT.md § 4): the first-person view draws through `gpu` on `gpu_record`
+// with no display, both in a square room (with a thing card and a held sword) and in Orbury's hex
+// town, with zero backend refusals and every GPU object released when `Gpu` ends.
+fn test_the_view_draws_through_gpu_without_refusals() {
+  gpu_record::reset();
+  if true {
+    g = place();
+    tile_world::place(g.world.w, 1, 0, 0, rules::th(g.world, "chest"));
+    g.world.hero_item = rules::th(g.world, "sword");
+    v = render3d::view();
+    gpu = render3d::gpu();
+    render3d::use_table(gpu, gpu_record::table());
+    assert(render3d::start(v, gpu, g), "opens on gpu_record");
+    render3d::draw(v, gpu, g, true, 16);
+    assert(len(render3d::refusals(gpu)) == 0, "no gpu refusals in square room: {render3d::refusals(gpu)}");
+    assert(game::start_world(g, "orbury"), "orbury loads");
+    render3d::draw(v, gpu, g, true, 32);
+    assert(len(render3d::refusals(gpu)) == 0, "no gpu refusals in hex town: {render3d::refusals(gpu)}");
+    log = gpu_record::log();
+    assert(log.contains("begin") && log.contains("draw") && log.contains("present"), "recorded a full frame pass");
+  }
+  assert(gpu_record::live() == 0, "every gpu object released: {gpu_record::live()} live");
 }

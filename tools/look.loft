@@ -2,9 +2,9 @@
 // north-south (x 9, rising north), a cart on each, the hero riding the east-west one; a mound
 // and a block two steps high (its bank).  Or, given a level's number, that level as it starts.
 //
-//   loft --lib libs tools/look.loft OUT.png      writes the slope scene, 4x
-//   loft --lib libs tools/look.loft OUT.png 2    writes level 2 (order.json) as it starts
-//   loft --lib libs tools/look.loft OUT.png hill writes a plateau a layer up, a ramp down from it
+//   loft tools/look.loft OUT.png      writes the slope scene, 4x
+//   loft tools/look.loft OUT.png 2    writes level 2 (order.json) as it starts
+//   loft tools/look.loft OUT.png hill writes a plateau a layer up, a ramp down from it
 //                                                with a track over its edge, a cart on the slope
 use tile_world;
 use rules;

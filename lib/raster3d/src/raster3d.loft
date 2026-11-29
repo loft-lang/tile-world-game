@@ -19,9 +19,6 @@
 // The frame is WIDTH x HEIGHT RGB565 values, row by row, as `screen::show` takes them; only what
 // changed is written into it, so keep the vector from frame to frame.
 //
-// The functions' names are this library's alone (`new_scene`, not `scene`): on the interpreter a
-// library's function can reach another loaded library's of the same name (loft#2507).
-//
 // 32-bit loft (`#width 32`, loft's WIDTH32.md), as the Tanmatsu runs it: an `integer` here is an
 // `i32` and a `float` a `single`, and the engine's C holds no double (the device's FPU is single
 // precision only).  Faces, light and actors are given as `vector<single>`, so the same binding

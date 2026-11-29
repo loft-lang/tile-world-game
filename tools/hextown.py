@@ -1,7 +1,7 @@
 # Write hextown.html from build/hextown.json (tools/hextown.loft): the town ported to the hex grid
 # and a hill with a house at every angle, in 3D (three.js), to orbit round.
 #
-#   loft --lib libs tools/hextown.loft > build/hextown.json && python3 tools/hextown.py
+#   loft tools/hextown.loft > build/hextown.json && python3 tools/hextown.py
 #
 # The ground is a smooth mesh: each cell a fan of six triangles from its centre, each corner at the
 # mean height of the three cells round it, coloured by its surface.  A house's walls stand on its

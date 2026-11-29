@@ -20,7 +20,7 @@
  *
  *   bench/frame3d SCENE         (a scene written by tools/scene3d.loft; bench/run.sh frame3d)
  */
-#include "../local/raster3d/c/raster3d.h"
+#include "../lib/raster3d/c/raster3d.h"
 
 #include <math.h>
 #include <stdio.h>

@@ -794,9 +794,7 @@ fn mix(seed: integer, x: integer, y: integer, z: integer, salt: integer) -> inte
 /// "along_walls": bool } }.
 pub fn words_from(theme_text: text) -> vector<Word> {
   out: vector<Word> = [];
-  // the parsed text bound first: a field read straight off the call frees its store twice (loft, 2026-11-13)
-  w_doc = json_parse(theme_text);
-  w = w_doc.field("words");
+  w = json_parse(theme_text).field("words");
   for name in w.keys() {
     e = w.field(name);
     things: vector<text> = [];
@@ -1606,14 +1604,14 @@ fn hall_rooms(out: vector<Edge>, h: const House, z: integer, seed: integer, stai
   plan = hall_plan(h, z, seed);
   rooms = 0;
   for v in plan { if v > rooms { rooms = v; } }
-  // each room's door: an edge of it as (x, y, side) — the N (0) or W (1) edge of that cell
-  doors: vector<(integer, integer, integer)> = [];
+  // each room's door: an edge of it as (x, y, side) — the N or W edge of that cell
+  doors: vector<(integer, integer, text)> = [];
   for room in 1..rooms + 1 {
     for pass in 0..2 {
-      cands: vector<(integer, integer, integer)> = [];
+      cands: vector<(integer, integer, text)> = [];
       for y in y0..y0 + d {
         for x in x0..x0 + w {
-          for nb in [(0, -1, 0), (-1, 0, 1)] {
+          for nb in [(0, -1, "N"), (-1, 0, "W")] {
             a = plan_at(plan, x0, y0, w, d, x, y);
             b = plan_at(plan, x0, y0, w, d, x + nb.0, y + nb.1);
             if b < 0 || a == b || (a != room && b != room) { continue; }
@@ -1631,11 +1629,11 @@ fn hall_rooms(out: vector<Edge>, h: const House, z: integer, seed: integer, stai
   }
   for y in y0..y0 + d {
     for x in x0..x0 + w {
-      for nb in [(0, -1, 0), (-1, 0, 1)] {
+      for nb in [(0, -1, "N"), (-1, 0, "W")] {
         a = plan_at(plan, x0, y0, w, d, x, y);
         b = plan_at(plan, x0, y0, w, d, x + nb.0, y + nb.1);
         if b < 0 || a == b { continue; }
-        out += [Edge { x: x, y: y, z: z, side: if nb.2 == 0 { "N" } else { "W" }, what: if doors.contains((x, y, nb.2)) { "door" } else { "wall" } }];
+        out += [Edge { x: x, y: y, z: z, side: nb.2, what: if doors.contains((x, y, nb.2)) { "door" } else { "wall" } }];
       }
     }
   }

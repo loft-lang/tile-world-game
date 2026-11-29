@@ -7,7 +7,7 @@
 // port (any path; the game uses /ws) it takes the game's play log (playlog.loft) and writes each line
 // to a file as it comes, so the log of a game played in the browser is read on this machine.
 // Several pages at once: each is a client of the server's event loop (`run`), its lines in order.
-//   TW_LOG=<file> loft --lib libs tools/playserver.loft     (./play-web.sh builds and starts it)
+//   TW_LOG=<file> loft tools/playserver.loft     (./play-web.sh builds and starts it)
 // A line arrives as `1:<line>` (the server's `<id>:<payload>` frames); a page connecting is noted.
 use server;
 
@@ -29,9 +29,7 @@ struct World {
 
 fn worlds() -> vector<World> {
   out: vector<World> = [];
-  // the parsed text bound first: a field read straight off the call frees its store twice (loft, 2026-11-13)
-  v_doc = json_parse(file(ORDER).content() ?? "");
-  v = v_doc.field("worlds");
+  v = json_parse(file(ORDER).content() ?? "").field("worlds");
   for i in 0..v.len() {
     e = v.item(i);
     out += [World { name: e.field("name").as_text() ?? "", start: e.field("start").as_text() ?? "" }];

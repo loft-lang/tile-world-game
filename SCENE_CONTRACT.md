@@ -10,7 +10,7 @@ gives (a scene), what every implementation draws from it, and what an implementa
 better or must do less.  A game writes its view once, against this; it runs drawn on the CPU on
 the Tanmatsu and on a GPU on a desktop or in a page.
 
-**Status.** Two implementations draw the game's fixed view: `local/raster3d` (C, the CPU), whose
+**Status.** Two implementations draw the game's fixed view: `lib/raster3d` (C, the CPU), whose
 API is this contract's starting point and is not yet reshaped to it (§ From today's raster3d),
 and `scene3d` (loft-libs-graphics, on `gpu`), the loft stream's.  `fixedview.loft` gives its
 scene to `scene3d` in the device's own window where a GPU opens, and to `raster3d` through
@@ -173,7 +173,7 @@ flicker's steps, equal to them at each step's start.
 It is single precision and 32-bit loft throughout, as the Tanmatsu runs it: its C holds no double,
 and its binding takes `vector<single>` (BUILD.md Phase E).
 
-`local/raster3d` (BUILD.md Phase E, raster3d), measured:
+`lib/raster3d` (BUILD.md Phase E, raster3d), measured:
 - the landscape kept as a picture B, shifted when the camera moves, tiles drawn again only where
   one was and is (binned for strips), groups hidden by the rectangle they covered;
 - the cells' light as data, the triangles a change reaches lit again, the light no tile reads
@@ -207,7 +207,7 @@ Its tests need no display: `gpu_record` writes down every call (§ Checks).
   and `tools/fixedshot.loft` (a walk's last frame against the same moment built fresh).
 - **The GPU implementation**: `gpu_record`'s log for what it asks of a backend, on every machine;
   and its picture against the CPU's, the same scene, the fixed camera at the CPU's resolution:
-  `xvfb-run loft --native --lib libs tools/fixedshot.loft orbury OUT.png "s d d" change night gpu`.
+  `xvfb-run loft --native tools/fixedshot.loft orbury OUT.png "s d d" change night gpu`.
   Orbury by day and at night by the hero's torch: 27 of 384,000 pixels differ by more than one
   RGB565 step.  Most of the rest differ by exactly one step: the GPU rounds the light's product,
   the CPU truncates it.

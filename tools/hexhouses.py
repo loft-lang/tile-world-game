@@ -2,8 +2,8 @@
 # each house's cells, the thin walls the rules use (its boundary edges) and its straight walls as
 # hexwalls.loft solves them from the cells (tops walls and sides walls), as one SVG on a page of its own.
 #
-#   loft --lib libs tools/hexhouses.loft > build/hexhouses.json && python3 tools/hexhouses.py
-#   loft --lib libs tools/hexhouses.loft outline > build/hexhouses2.json &&
+#   loft tools/hexhouses.loft > build/hexhouses.json && python3 tools/hexhouses.py
+#   loft tools/hexhouses.loft outline > build/hexhouses2.json &&
 #     python3 tools/hexhouses.py build/hexhouses2.json hexhouses2.html outline
 #
 # The two pages differ only in how the editor turns a house to 30°: each wall to the nearest grid
