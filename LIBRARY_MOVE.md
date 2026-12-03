@@ -835,6 +835,76 @@ walls' outer face, their thickness inside it — outer walls about a third of th
 **0.25 m**, inner walls half that, **0.125 m**.  The review takes them now; the game's
 `hexsizes.json` takes them at 1j.
 
+#### Architectural details: routines a game writes, fitted by what is round them (owner, 2026-12-04)
+
+"Allow individual games to create custom scripts (possibly with library defined functions in them)
+that handle the exact needed geometry.  So we can create doors with arches above them, pillars that
+link to beams above them, stairs with guard rails beside them" (owner).  "The chimney is an item that
+adheres to the roof under it.  And a tree is an item that adheres to the hill under it."  "This should
+work both as interpret code but it will eventually become part of the compiled game that should be
+able to render huge worlds efficiently with many of these details."
+
+**The invariant.**  A detail is a routine that reads what is round it through the library and answers
+what it cuts from the meshes there and what it adds; the composition applies every detail's cuts to
+the meshes they host on, then adds every detail's faces.  No detail edits another's mesh: the rule
+that keeps this exact geometry, not a general mesh-cutting engine.
+
+| Placed on | Cuts / adheres to | Examples |
+|---|---|---|
+| A wall tile (an edge of the outline) | a region of the wall's plane; adds in the opening | a door, a window, an arch over a door |
+| A roof (a wall's line under it) | a region of the roof; adds its faces | a gable over a door |
+| A ground tile (a cell) | a region of the ground; adds its faces | stairs down, a cellar's hatch, stairs with rails |
+| An item (a point) | adheres to the surface under it — the roof, the ground, a floor — its foot fitted at each point of its footprint; cuts nothing as a rule | a chimney, a tree, a well, a pillar under a beam |
+
+**What a detail is given and answers.**  Given: its placement (where, which way, its sizes); the wall
+it stands on (its line, outward side, thickness, foot and top along it); the surface under any point
+(height, normal, which host) — one call for every item, so a chimney's routine and a tree's do not
+ask what they stand on; the details placed near it and the anchors they offer (a pillar finds the
+beam over it, a rail the stair beside it).  Answers: the faces it adds (each a material and a part,
+never a picture), the regions it cuts from each host, the anchors it offers, what stops a body.
+**Order:** every detail's cuts and anchors first (from its placement and the hosts' shapes); then the
+hosts drawn with their cuts; then every detail's faces, its neighbours' anchors known; ties by
+placement order, so the answer is the same every time.
+
+**Measured** (a library composing a game's routine from a table, `fn(const Ctx, const At) -> Mesh`):
+the game's arch over a door answered as worked out by hand on the interpreter and `--native`; a
+million details through the table, each building a result with a list of its own, take **48 ms
+compiled (48 ns a detail) and 416 ms interpreted**, the same 4,000,000 faces each way.  The call is
+not what limits a world; what a detail allocates, its geometry and how often it is built again are.
+So, from the start:
+
+1. **A detail writes into the composition's buffers, it does not return values**: no allocation a
+   detail; a chunk's mesh grows in one place.
+2. **Built once a chunk, at its load, never a frame.**  Details are part of a chunk's still mesh
+   (`gridmesh`'s chunks and what changed); each kind says how far its inspection reads, so a change
+   builds again only the chunks within that reach.
+3. **What a detail reads is local and cheap**: the ground by its cell, a roof by its building's ridges,
+   a wall by its edge — never a scan of the world.
+4. **A shape shared, placed many times**: what fits the spot (a foot to the surface) apart from what
+   does not (a tree's crown, a chimney's top), the latter built once a kind and size and drawn many
+   times (`gpu` draws copies).  Allowed for from the first version; the first version builds each.
+
+Interpreted and compiled answer the same faces, and in singles for the Tanmatsu (`width32`).
+
+**Where.**  The composition in `hex_draw`, beside 1h.  `hex_ground` uses `hex_draw` and `hex_place`, so
+the composition cannot call it: the surface under a point is given to the composition as a routine,
+like the details — the caller's ground, roofs and floors behind it.  The cuts in the libraries that
+own the hosts: `hex_edge` (a wall's), `hex_roof` (a roof's), `hex_ground` (the ground's).
+
+**Steps:**
+
+- **1k — `hex_draw`: the details' interface (M, stage 1).**  The placements, the context, the output
+  buffers, a kind (its name, its reach, its routine), the composition in its order.  The library's own
+  kinds in it: a door and a window (cutting the wall, adding their frame and leaf or glass), a gable
+  over a door (cutting the roof's eaves, adding its slopes and valleys), a chimney (an item on the
+  surface under it).  By hand: each kind's faces and cuts as 1c, 1f and the roof's details have them;
+  a game's routine composed beside them.
+- **1l — the review on 1k (stage 2).**  Its doors, windows, gable and chimney placed as details; and
+  two of its own, as a game writes them: a tree, an item on the hill, its foot fitted to the slope;
+  an arch over a window.  The review's own placing code goes.
+- The game's own details (stairs with rails, a pillar under a beam, a well) follow on the interface,
+  each with its test, as the game needs them.
+
 #### What the primitives needed
 
 Filled as the steps run: the primitive, what the game's case showed, what was changed.
