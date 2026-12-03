@@ -1016,7 +1016,15 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
                               dc_surfaces: sf, dc_walls: walls, dc_track: track, dc_peak: peak, dc_slope: slope, dc_anchors: [] };
   out = hex_draw::detail_out_new();
   ks = kinds();
+  if (env_variable("TW_DETAILS") ?? "") == "1" {
+    u0 = ctx.dc_under(70.12, -56.38);
+    println("probe before cut: under {u0.su_z:.2} host {u0.su_host}  want 7.50 host 2");
+  }
   hex_draw::details_cut(ks, ctx, ds, out);
+  if (env_variable("TW_DETAILS") ?? "") == "1" {
+    u1 = ctx.dc_under(70.12, -56.38);
+    println("probe after cut: under {u1.su_z:.2} host {u1.su_host}  want 7.50 host 2");
+  }
   // the outer walls: stone from their foot to the floor — their foot as low as the lowest ground
   // along them (@FR-HG-Seat), under the walls' foot where the ground falls away — then their own up
   // to the eaves (and, under a roof that is walked on, the low wall carried past them); every opening
@@ -1066,6 +1074,18 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   // every detail's faces: the doors in their frames standing open, the windows, the gables, the
   // chimney, the arches, the trees
   hex_draw::details_add(ks, ctx, ds, out);
+  if (env_variable("TW_DETAILS") ?? "") == "1" {
+    for i in 0..len(ds) {
+      p = ds[i]!;
+      from = out.do_quad_from[i] ?? 0;
+      to = if i + 1 < len(ds) { out.do_quad_from[i + 1] ?? 0 } else { out.do_quads.qd_n };
+      lo = 1000.0; hi = -1000.0;
+      for k in from * 4..to * 4 { z = out.do_quads.qd_xyz[k * 3 + 2] ?? 0.0; if z < lo { lo = z; } if z > hi { hi = z; } }
+      u = ctx.dc_under(p.pd_x, p.pd_y);
+      d = surface_under(gr, rxs, rys, track, peak, slope, p.pd_x, p.pd_y);
+      println("detail {i} {(ks[p.pd_kind] ?? ks[0]).dk_name} at ({p.pd_x:.2}, {p.pd_y:.2}) faces {to - from} z {lo:.2}..{hi:.2} under {u.su_z:.2} host {u.su_host} direct {d.su_z:.2} host {d.su_host} ground {hex_ground::ground_height_at(gr, p.pd_x, p.pd_y):.2} roof pts {len(rxs)} peak {peak:.2}");
+    }
+  }
   tex: vector<Tex> = [];
   details_into(q, tex, ds, out);
   blocks = blocks_of(q, 0);
