@@ -3,12 +3,13 @@ Copyright (c) 2026 Jurjen Stellingwerff
 SPDX-License-Identifier: LGPL-3.0-or-later
 -->
 
-# The house review: a third world for judging the buildings
+# The house review: one house at a time, to judge the buildings
 
-A plan, not built.  A world beside Orbury and the demo village in which whole houses stand on
-different kinds of ground, with their insides, their people and their furniture, to be walked
-through and round in 3D until what is wrong with them has been seen, marked, fixed and turned into
-tests.
+A plan, not built.  A mode of the game beside its two worlds that shows one whole house on a
+piece of ground, with its inside, its people and its furniture, to be walked through and round in
+3D until what is wrong with it has been seen, marked, fixed and turned into tests.  The house is
+picked on the command line; the ground it sits in is a few lines of its JSON, changed while the
+game runs.
 
 Everything here that is not the owner's is **proposed** (◇), for the owner to rule.
 
@@ -25,6 +26,9 @@ Everything here that is not the owner's is **proposed** (◇), for the owner to 
 - **Houses as operations, in JSON.**  "The houses have to be defined in json so the routines we
   already have are validated correctly.  Those JSON can just describe the operations that result
   in the house not the actual hex values."
+- **One house at a time.**  "No I do not want a full world, I want 1 house at the time.  And an
+  easy way to switch houses from the command line.  So we build a set of them during our
+  development and can change the terrain they sit in on the fly due to small JSON edits."
 - **A fix becomes a test.**  "Fixes to the model have to become tests when we find discrepancies
   especially if current tests lock in the wrong measurements."
 - **Pointing is already there.**  The game tracks the hero's actions and position, and a keystroke
@@ -69,29 +73,37 @@ Read in this repository on 2026-12-03 (at `a59b792`); nothing here was run.
 5. **A mark names the hero's cell.**  Looking from a free camera, the eye and what it looks at are
    not the hero's cell.
 
-## The third world
+## The mode: one house, picked on the command line
 
-◇ A world named `review`, started with `TW_WORLD=review` (in a page: `/review`), listed in
-`order.json`'s `worlds` and, like the other two, never shipped with them.  It has no save, no goal
-and no story.  The rules play in it as everywhere (a door opens, a person talks, a thing is
-pushed), because a house that looks right and cannot be walked into is a finding too.
+◇ Not a world: no entry in `order.json`, no save, no goal, no other place to walk to.  One house
+on one piece of ground, and nothing else in the scene.
 
-It is one field: a row of plots, each a piece of ground of one kind with one house on it, far
-enough apart that no plot's blend reaches the next.  The hero starts at the first plot.
+```sh
+./house.sh                      # lists the houses there are, a line each with its `about`
+./house.sh wing_and_attic       # that house, on the ground its file names
+./house.sh wing_and_attic hollow    # the same house on another ground, this run only
+./house.sh wing_and_attic hollow 2  # and turned two steps of 30°
+```
+
+`house.sh` is a line round the game, as `play-log.sh` is: `TW_HOUSE=<name> [TW_GROUND=<name>]
+[TW_TURN=<n>] loft --native main.loft`.  With `TW_HOUSE` set the game starts in this mode and in
+no world.  In a page: `/house/<name>`.
+
+The rules play in it as everywhere (a door opens, a person talks, a thing is pushed), because a
+house that looks right and cannot be walked into is a finding too.
 
 ## The definitions: operations, never values
 
-◇ Everything the review draws is made at start, by the routines the game itself uses, from files
-that hold operations only.
+◇ What the review draws is made by the routines the game itself uses, from files that hold
+operations only.
 
 ```
-levels/review/
-  houses/<name>.json     one house: its intent entry, its inside, its people
-  grounds/<name>.json    one kind of ground: a list of ground operations
-  cases.json             which house on which ground, at which turns
+levels/houses/<name>.json     one house: its intent entry, its inside, its people, its ground
+levels/grounds/<name>.json    a kind of ground with a name: a list of ground operations
 ```
 
-**A house** is one entry of `intent.houses` at the origin, with what goes into it:
+**A house file** is one entry of `intent.houses` at the origin, what goes into it, and the ground
+it sits in:
 
 ```json
 { "name": "wing_and_attic",
@@ -102,25 +114,26 @@ levels/review/
              "halls": [{ "at": [4, 1], "size": [1, 5] }],
              "openings": [{ "at": [0, 3, 0], "side": "W", "edge": "window" }] },
   "inside": { "deal": 7 },
-  "people": [{ "kind": "villager", "room": 0 }, { "kind": "villager", "floor": 1 }] }
+  "people": [{ "kind": "villager", "room": 0 }, { "kind": "villager", "floor": 1 }],
+  "turn": 1,
+  "ground": [{ "hill": { "at": [-18.0, 0.0], "radius": 40.0, "height": 10.0 } }] }
 ```
 
 - `inside` is a seed for `deal.loft` (the deal is then under review as well), or the names of
   templates to lay, or `"empty"`.
-- ◇ A house of Orbury is taken by reference, not copied: `{ "from": "orbury", "house": 3 }` reads
-  that entry of Orbury's intent, so the review judges the house the game has and the two cannot
-  drift apart.
+- `turn` is steps of 30°.
+- `ground` is the list of operations, written out, or the name of a file in `levels/grounds/`
+  (`"ground": "hillside"`).  Written out is what gets edited while looking; a ground worth keeping
+  is given a name and moved to its own file.
+- ◇ A house of Orbury is taken by reference, not copied: `"house": { "from": "orbury", "house": 3 }`
+  reads that entry of Orbury's intent, so the review judges the house the game has and the two
+  cannot drift apart.
 - The shapes the tests use (a box, two L's, a T, a U: `tests/hexhouses.loft`) are houses here too,
   so what the tests assert is also seen.
+- **The set grows with the work.**  A house is added when a routine gains something to show (a
+  bay, a court, a new roof) or when a finding needs a house of its own to stay watched.
 
-**A ground** is a window and a list of operations, each one a call of a routine that exists:
-
-```json
-{ "name": "hillside",
-  "about": "a third of the way down a round hill, the fall across the plot",
-  "size": [60, 68],
-  "ops": [{ "hill": { "at": [-18.0, 0.0], "radius": 40.0, "height": 10.0 } }] }
-```
+**A ground operation** is a call of a routine that exists:
 
 | Operation | Routine | Rule | As JSON today |
 |---|---|---|---|
@@ -128,10 +141,10 @@ levels/review/
 | `hill` | `hexterrain::hill` | HG-Hill | no: new, a thin reader |
 | `dig` | `hexterrain::dig` | HG-Dig | yes, the stream's bed |
 | `cliffs` | `hexterrain::cliffs` | HG-Cliff | yes, the intent's `cliffs` |
-| `seat` | `hexterrain::seat` | HG-Seat | not written: `port` does it for every house |
+| `seat` | `hexterrain::seat` | HG-Seat | not written: `port` does it for the house |
 | `slope` (an even fall, any heading) | none | none | ◇ new routine and rule, in `hex_ground` |
 
-◇ The grounds to begin with, each chosen for what it asks of the seat:
+◇ The named grounds to begin with, each chosen for what it asks of the seat:
 
 | Ground | Asks |
 |---|---|
@@ -139,21 +152,24 @@ levels/review/
 | `slope_along`, `slope_across` | a fall along and across the house's long side |
 | `slope_diagonal` | a fall 15° off every axis of the grid: no wall lines up with it |
 | `hilltop` | the ground falls away on every side |
-| `hillside` | `showcase`'s case, with whole houses |
+| `hillside` | `showcase`'s case, with a whole house |
 | `hollow` | the ground rises on every side: does it come in over the floor? |
 | `ridge` | the footprint wider than the level ground |
 | `terrace_edge` | a house half a hillside from a terrace's front |
 | `cliff_front` | a wall on a cliff's edge (Orbury's big house) |
 | `stream_bank` | a house whose blend meets a dug bed's bank |
 
-**The cases** pair them: `{ "house": "wing_and_attic", "ground": "hillside", "turns": [0, 1, 2, 3] }`.
-A turn is a step of 30°; ◇ 0 to 3 to begin with (0°, 30°, 60°, 90°), all twelve for the measured
-report below.
+**Changed on the fly.**  ◇ While the game runs it reads the house's file (and the ground's, when
+named) again a few times a second; when the text has changed, the place and its hex version are
+made again and the scene with them.  The camera stays where it was and the hero where it stood (or
+at the door, when that spot is now inside a wall), so a hill made 2 m higher is seen rising under
+the same view.  A file that does not read keeps the last scene and says why on the status line,
+with the line of the file.  A key does the same by hand.
 
-**What keeps the files honest.**  A check (`checks/review.loft` ◇) refuses a review file that
-holds cells: `chunks`, `tiles`, `rows`, heights, or a `.hex.json` beside it.  The place and its hex
-version are written under `build/` at start and are never committed, so a change to a routine
-shows in the review the next time it starts.
+**What keeps the files honest.**  A check (`checks/houses.loft` ◇) refuses a house or ground file
+that holds cells: `chunks`, `tiles`, `rows`, heights, or a `.hex.json` beside it.  The place and
+its hex version live in memory only and are never written or committed, so a change to a routine
+shows the next time the house is started.
 
 ## What the review draws
 
@@ -172,30 +188,32 @@ and it is expected to show the first findings by itself.
 | backs | every face seen from behind in one loud colour: a hole or a face wound the wrong way shows at once |
 | fit | where the ground lies over a floor, or a wall's foot ends above the ground, coloured |
 | lines | the hex cells and the square tiles drawn over the house, so a wall can be read against both |
-| next, previous | the next plot; the same house on the next ground; the same case a turn on |
 
-**Named viewpoints.**  ◇ Each case has the same set, worked out from the house and not placed by
+**Named viewpoints.**  ◇ Each house has the same set, worked out from the house and not placed by
 hand: from each quarter outside, at the door, in the middle of each room, at the head of each
 stair.  A key steps through them.  After a fix the same spot is one keystroke away.
 
 ## Pointing: the mark, carried further
 
-F4 stays the mark.  In the review its line also says ◇: the case (house, ground, turn), the
+F4 stays the mark.  In the review its line also says ◇: the house, its ground and turn as they
+were at that moment (the ground's operations in full when they were written out or edited), the
 camera, the eye and the point looked at in metres, and which of the ways of looking are on.
 
 ```
-clock 41200  MARK 3  review wing_and_attic/hillside/turn 1  round eye (12.40,-3.10,4.20) at (8.00,0.50,2.60)  fit backs
+clock 41200  MARK 3  house wing_and_attic ground hillside turn 1  round eye (12.40,-3.10,4.20) at (8.00,0.50,2.60)  fit backs
 ```
 
 `tools/reviewshot.loft MARK-LINE OUT.png` ◇ draws that picture again without a window, as
 `tools/fixedshot.loft` does.  So "the third thing" is a picture an agent can make, before a fix
-and after it.
+and after it, on the ground as it was edited when the mark was made.
 
 ## Measured beside it: what needs no eye
 
 The walk finds what looks wrong.  Some things are wrong whatever they look like, and are measured
-for every case at all twelve turns, without a window (`checks/review.loft` ◇, on
-`checks/hexmesh.loft`'s faces).  The report is a table, a row a case.
+without a window (`checks/houses.loft` ◇, on `checks/hexmesh.loft`'s faces): every house of the
+set, on its own ground and on every named ground, at all twelve turns.  The report is a table, a
+row a house on a ground.  One house at a time is for the eye; the report takes the whole set at
+once, so a fix made while looking at one house is checked against all of them.
 
 - **The mesh.**  Every edge of a house's shell is shared by two faces; every face is wound the
   same way out; no face has no area; no two faces lie in the same plane over each other.  (BUILD.md
@@ -240,7 +258,8 @@ The rules of the work:
 5. **One wrong figure is looked for everywhere.**  A corner's height or an offset misread once is
    probably in the worked values of other tests, in other `hex_*` packages.  Each finding ends
    with that search and what it found.
-6. **The case that showed it stays** in `cases.json`, so the measured report keeps watching it.
+6. **The house and ground that showed it stay**: the ground as it was edited is given a name and
+   kept in `levels/grounds/`, and the house in the set, so the measured report keeps watching it.
 
 **Two standing rules this meets.**  HEX_LIBRARIES.md § What must hold throughout says every
 library change is an addition and no routine changes what it answers, and that the game's output
@@ -251,22 +270,23 @@ shows the difference in Orbury as that rule already asks.
 
 ## Steps, each worth having on its own
 
-- **R0. One house on flat ground, from JSON.**  The three kinds of file, their reader, the check
-  that refuses cells, the world `review` in `order.json`.  One box and one of Orbury's by
-  reference, on `flat`, in the fixed view as it is.  Shows the definitions carry a house end to
-  end with no new drawing.
-- **R1. The grounds.**  The ground operations read from JSON (`hill` and `seat` named; `slope` if
-  the owner wants it), the first grounds, the plots in a row.  The measured report's seat and door
-  rows: the first numbers, before anything is looked at.
+- **R0. One house on flat ground, from the command line.**  The house file and its reader, the
+  check that refuses cells, `TW_HOUSE` and `house.sh`.  One box and one of Orbury's by reference,
+  on `flat`, in the fixed view as it is.  Shows the definitions carry a house end to end with no
+  new drawing.
+- **R1. The ground, and changing it while looking.**  The ground operations read from JSON (`hill`
+  and `seat` named; `slope` if the owner wants it), the named grounds, `TW_GROUND` and `TW_TURN`,
+  the file read again when it changes.  The measured report's seat and door rows: the first
+  numbers, before anything is looked at.
 - **R2. The whole house.**  Shell and inside together.  The report's shell-and-inside rows.
 - **R3. Who and what is in it.**  The deal by seed, the people, each on its floor; out of doors,
   on the ground's height.
 - **R4. Walking and going round.**  The first-person view in the review; the free camera on a GPU;
   the ways of looking; the named viewpoints.
 - **R5. The mark and its picture.**  F4's longer line; `tools/reviewshot.loft`.
-- **R6. The first walk.**  The owner walks every case once and marks.  Each mark gets its verdict
+- **R6. The first walks.**  The owner walks each house of the set on the grounds that matter for it, and marks.  Each mark gets its verdict
   (§ From a finding to a test).  This step is the purpose; R0 to R5 are what it needs.
-- **R7. What was approved is kept.**  ◇ Once a case has been walked and found right, the pictures
+- **R7. What was approved is kept.**  ◇ Once a house has been walked on a ground and found right, the pictures
   from its named viewpoints are kept and compared after each change, as `tools/fixedshot.loft`
   compares a frame with the same moment built fresh.  The owner's judgement is then asked once a
   house, not once a change.
@@ -276,10 +296,9 @@ is the plan working, not a delay.
 
 ## Open, for the owner
 
-- The world's name (`review`), and whether it is listed with the other two or reached only by
-  `TW_WORLD`.
 - Orbury's houses by reference, or copied so the review can ask more of a house than the town
   does.
+- Whether the file is read again by itself when it changes, or only at a key.
 - An even `slope` as a new ground routine and rule, or only what terraces and hills already make.
 - The bound on the step at a door.
 - Which storey height is right, 1.5 m or 2.6 m, where indoors and outside disagree: a ruling the
