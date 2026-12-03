@@ -893,7 +893,7 @@ own the hosts: `hex_edge` (a wall's), `hex_roof` (a roof's), `hex_ground` (the g
 
 **Steps:**
 
-- **1k — `hex_draw`: the details' interface (M, stage 1).**  The placements, the context, the output
+- **1k — `hex_draw`: the details' interface (M, stage 1) — built (loft-libs-world#70, hex_draw 0.1.12).**  The placements, the context, the output
   buffers, a kind (its name, its reach, its routine), the composition in its order.  The library's own
   kinds in it: a door and a window (cutting the wall, adding their frame and leaf or glass), a gable
   over a door (cutting the roof's eaves, adding its slopes and valleys), a chimney (an item on the
@@ -904,6 +904,15 @@ own the hosts: `hex_edge` (a wall's), `hex_roof` (a roof's), `hex_ground` (the g
   an arch over a window.  The review's own placing code goes.
 - The game's own details (stairs with rails, a pillar under a beam, a well) follow on the interface,
   each with its test, as the game needs them.
+
+**Where it leads (owner, 2026-12-04):** "a full engine with neat interactions, like ladders added to
+walls, cute sloped chimneys and even possibly deformations to create believable ruined versions of
+houses and castles."  Each fits the one rule as a new ANSWER a kind gives, not a new mechanism: a
+ladder answers what a body may climb (beside what stops it); a sloped chimney is an item whose sides
+follow the surface under it as its foot already does; a ruin is a deform answer — a detail that cuts
+from its hosts (a wall's broken top through `wall_quads`'s `tops`, a roof's gap through `hex_roof`'s
+details) and adds the rubble — so a ruined house is the same house with ruin details placed on it.
+Built when the game asks for one, each with its test.
 
 #### What the primitives needed
 
