@@ -37,6 +37,7 @@ use scene3d;
 use imaging;
 use hex_edge;
 use hex_roof;
+use playlog;
 
 /// A picture spans this much of a face each way, in metres (as the game's 3D view lays them).
 const TILE = 1.5;
@@ -83,6 +84,13 @@ const M_GRASS = 9;
 const M_CEILING = 10;
 /// A flat roof that is walked on: a roof garden's or a terrace's.
 const M_TERRACE = 11;
+/// A mark's pin, where F4 pointed.
+const M_PIN = 12;
+/// The keys: F4 marks, F9 echoes the log on the terminal (as in the game).
+const K_MARK = 138;
+const K_LOG = 143;
+/// How much smaller the overlay (the cross in the middle) is than the window, each way.
+const OVER = 4;
 
 /// The pictures, by material: indexes into the scene's pictures.
 struct Pics {
@@ -94,6 +102,7 @@ struct Pics {
   floor: integer,
   roof: integer,
   terrace: integer,
+  pin: integer,
   grass: integer
 }
 
@@ -614,6 +623,7 @@ fn pics(g: const game::Game, gs: scene3d::Scene, storeys: integer) -> Pics {
     floor: picture_of(g, gs, scratch, sprite_of(g, "bridge", "")),
     roof: picture_of(g, gs, scratch, sprite_of(g, if storeys > 1 { "house_slate" } else { "house_roof" }, "")),
     terrace: picture_of(g, gs, scratch, sprite_of(g, "paving", "")),
+    pin: plain(gs, 0xF800, 0xC800),
     grass: picture_of(g, gs, scratch, sprite_of(g, "grass", ""))
   }
 }
@@ -627,6 +637,7 @@ fn pic_for(p: const Pics, mat: integer) -> integer {
   if mat == M_FLOOR || mat == M_CEILING { return p.floor; }
   if mat == M_ROOF { return p.roof; }
   if mat == M_TERRACE { return p.terrace; }
+  if mat == M_PIN { return p.pin; }
   p.grass
 }
 
@@ -752,6 +763,118 @@ fn feet_at(b: const Built, x: float, y: float) -> float {
   if inside(b.inner_xs, b.inner_ys, x, y) { b.floor } else { b.ground }
 }
 
+// --- Pointing: what F4 marks ---
+
+// The way through window pixel (px, py) from the eye looking `yaw` level, FIELD degrees high, on the
+// plan (x east, y north, z up), of unit length.
+fn ray(yaw: float, px: integer, py: integer, w: integer, h: integer) -> (float, float, float) {
+  fx = sin(yaw * PI / 180.0);
+  fy = cos(yaw * PI / 180.0);
+  half = tan(FIELD * PI / 360.0);
+  aspect = (w as float) / (h as float) ?? 1.0;
+  sx = (2.0 * ((px as float) + 0.5) / (w as float) - 1.0) ?? 0.0;
+  sy = (1.0 - 2.0 * ((py as float) + 0.5) / (h as float)) ?? 0.0;
+  // the eye's right is east when it looks north
+  dx = fx + fy * sx * half * aspect;
+  dy = fy - fx * sx * half * aspect;
+  dz = sy * half;
+  l = sqrt(dx * dx + dy * dy + dz * dz) ?? 1.0;
+  (dx / l ?? 0.0, dy / l ?? 1.0, dz / l ?? 0.0)
+}
+
+// The nearest quad of `q` the ray from `o` along `d` meets, and how far along: (-1, 0) for none.
+fn pick(q: const hex_edge::Quads, o: (float, float, float), d: (float, float, float)) -> (integer, float) {
+  best = -1;
+  bt = 1000000.0;
+  for i in 0..q.qd_n {
+    k = i * 12;
+    c: vector<(float, float, float)> = [for m in 0..4 { (q.qd_xyz[k + m * 3] ?? 0.0, q.qd_xyz[k + m * 3 + 1] ?? 0.0, q.qd_xyz[k + m * 3 + 2] ?? 0.0) }];
+    a = c[0];
+    b1 = c[1];
+    c2 = c[2];
+    nx = (b1.1 - a.1) * (c2.2 - a.2) - (b1.2 - a.2) * (c2.1 - a.1);
+    ny = (b1.2 - a.2) * (c2.0 - a.0) - (b1.0 - a.0) * (c2.2 - a.2);
+    nz = (b1.0 - a.0) * (c2.1 - a.1) - (b1.1 - a.1) * (c2.0 - a.0);
+    den = nx * d.0 + ny * d.1 + nz * d.2;
+    if den < 0.000000001 && den > -0.000000001 { continue; }
+    t = (nx * (a.0 - o.0) + ny * (a.1 - o.1) + nz * (a.2 - o.2)) / den ?? -1.0;
+    if t <= 0.01 || t >= bt { continue; }
+    hx = o.0 + d.0 * t;
+    hy = o.1 + d.1 * t;
+    hz = o.2 + d.2 * t;
+    // inside: on the inner side of every edge (a triangle's edge of no length is skipped)
+    inside = true;
+    for m in 0..4 {
+      e0 = c[m];
+      e1 = c[(m + 1) % 4 ?? 0];
+      ex = e1.0 - e0.0; ey = e1.1 - e0.1; ez = e1.2 - e0.2;
+      if ex * ex + ey * ey + ez * ez < 0.0000000001 { continue; }
+      vx = hx - e0.0; vy = hy - e0.1; vz = hz - e0.2;
+      cx = ey * vz - ez * vy;
+      cy = ez * vx - ex * vz;
+      cz = ex * vy - ey * vx;
+      if cx * nx + cy * ny + cz * nz < -0.0000001 { inside = false; }
+    }
+    if inside {
+      best = i;
+      bt = t;
+    }
+  }
+  (best, if best >= 0 { bt } else { 0.0 })
+}
+
+// What a quad is, in words: its material and its part.
+fn what(mat: integer, part: integer) -> text {
+  piece = if part == hex_edge::PART_FACE { "face" } else if part == hex_edge::PART_TOP { "top" }
+          else if part == hex_edge::PART_END { "end" } else if part == hex_edge::PART_REVEAL { "reveal" } else { "" };
+  if mat == M_WALL { return "outer wall, its {piece}"; }
+  if mat == M_STONE { return "outer wall's stone footing, its {piece}"; }
+  if mat == M_INNER { return "inner wall, its {piece}"; }
+  if mat == M_FRAME {
+    if part == hex_edge::PART_BAR { return "window's glazing bar"; }
+    if part == hex_edge::PART_SILL { return "window's sill"; }
+    return "door's or window's frame";
+  }
+  if mat == M_LEAF { return "door's leaf"; }
+  if mat == M_GLASS { return "window's glass"; }
+  if mat == M_FLOOR { return "floor"; }
+  if mat == M_CEILING { return "ceiling"; }
+  if mat == M_ROOF { return "roof"; }
+  if mat == M_TERRACE { return "flat roof"; }
+  if mat == M_PIN { return "a mark's pin"; }
+  "ground"
+}
+
+// A pin at (x, y, z): a small box of material M_PIN.
+fn pin(q: hex_edge::Quads, x: float, y: float, z: float) {
+  r = 0.06;
+  c: vector<(float, float, float)> = [for k in 0..8 { (x + (if k % 2 == 0 { 0.0 - r } else { r }), y + (if (k / 2) % 2 == 0 { 0.0 - r } else { r }), z + (if k / 4 == 0 { 0.0 - r } else { r })) }];
+  for f in [(0, 1, 3, 2), (4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5)] {
+    for k in [f.0, f.1, f.2, f.3] {
+      p = c[k] ?? (x, y, z);
+      q.qd_xyz += [p.0, p.1, p.2];
+    }
+    q.qd_mat += [M_PIN];
+    q.qd_part += [hex_edge::PART_FACE];
+    q.qd_n += 1;
+  }
+}
+
+// The overlay: clear, with a small cross in its middle where F4 points when the pointer is not
+// in the window.
+fn cross(w: integer, h: integer) -> vector<i32> {
+  px: vector<i32> = [];
+  mx = w / 2;
+  my = h / 2;
+  for y in 0..h {
+    for x in 0..w {
+      on = (y == my && x >= mx - 3 && x <= mx + 3 && x != mx) || (x == mx && y >= my - 3 && y <= my + 3 && y != my);
+      px += [(if on { 0xFFFF } else { scene3d::NONE }) as i32 ?? 0];
+    }
+  }
+  px
+}
+
 fn save_frame(dev: const gpu::Device, path: text) -> boolean {
   img = imaging::Image { name: "frame", width: dev.width(), height: dev.height(), data: [] };
   for c in dev.capture() {
@@ -808,9 +931,22 @@ fn main(args: vector<text>) {
     y = eye_asked[1] as float ?? y;
     ez = eye_asked[2] as float ?? ez;
     yaw = eye_asked[3] as float ?? yaw;
-    flying = ez > feet_at(b, x, y) + EYE + 0.5;
+    feet = feet_at(b, x, y);
+    flying = ez > feet + EYE + 0.5;
   }
+  // the play log, as the game keeps it (playlog.loft): to TW_LOG's file (./house.sh names one in
+  // logs/), over the WebSocket to the play server, and to the terminal while F9 has it on
+  plog = playlog::open(env_variable("TW_LOG") ?? "", playlog::LOG_URL);
+  started = ticks() / 1000;
+  playlog::write(plog, "clock 0  start: house {which} of {place}, eye at ({x:.2}, {y:.2}, {ez:.2}) yaw {yaw:.0}");
+  // the cross in the middle, and the pins of the marks set
+  ow = dev!.width() / OVER;
+  oh = dev!.height() / OVER;
+  gs.set_overlay(dev!, cross(ow, oh), ow, oh, OVER);
+  pins = hex_edge::quads_new();
   shot = env_variable("TW_HOUSESHOT") ?? "";
+  // TW_MARKAT="px py": F4 at that window pixel once the hold below is over (a mark checked with no hand)
+  mark_at = (env_variable("TW_MARKAT") ?? "").split(' ');
   // TW_HOLD="w 3000": that key held for that many milliseconds of the game's time, at 60 frames a
   // second, then where the body stands said and the review left — a walk checked with no hand
   hold = (env_variable("TW_HOLD") ?? "").split(' ');
@@ -828,7 +964,17 @@ fn main(args: vector<text>) {
     if hold_key != "" { dt = 1.0 / 60.0; }
     last = now;
     d = dev!;
-    if d.key_down(27) { break; }
+    clock = ticks() / 1000 - started;
+    if playlog::keys(plog, clock, d.keys(), K_LOG) {
+      plog.console = !plog.console;
+      playlog::write(plog, "clock {clock}  console log {if plog.console { "on" } else { "off" }}");
+    }
+    playlog::send(plog);
+    if d.key_down(27) {
+      playlog::write(plog, "clock {clock}  quit");
+      playlog::send(plog);
+      break;
+    }
     // the game's first-person keys: forward and back walk the way the eye looks, left and right turn it
     fwd = d.key_down(119) || d.key_down(128) || hold_key == "w";
     back = d.key_down(115) || d.key_down(129) || hold_key == "s";
@@ -867,11 +1013,33 @@ fn main(args: vector<text>) {
       }
       ez = feet + EYE;
     }
-    mark = d.key_down(138);
+    scripted = hold_key != "" && frames + 1 >= hold_frames && len(mark_at) == 2;
+    mark = d.key_down(K_MARK) || scripted;
     if mark && !was_mark {
       marks += 1;
-      line = "MARK {marks}: house {which} of {place}  TW_EYE=\"{x:.2} {y:.2} {ez:.2} {yaw:.0}\"";
+      // where it points: the pointer where it is in the window, else the cross in the middle
+      mpx = if scripted { mark_at[0] as integer ?? 0 } else { d.pointer_x() };
+      mpy = if scripted { mark_at[1] as integer ?? 0 } else { d.pointer_y() };
+      if mpx < 0 || mpy < 0 || mpx >= d.width() || mpy >= d.height() {
+        mpx = d.width() / 2;
+        mpy = d.height() / 2;
+      }
+      dir = ray(yaw, mpx, mpy, d.width(), d.height());
+      hit = pick(b.q, (x, y, ez), dir);
+      on = "nothing";
+      if hit.0 >= 0 {
+        hx = x + dir.0 * hit.1;
+        hy = y + dir.1 * hit.1;
+        hz = ez + dir.2 * hit.1;
+        on = "{what(b.q.qd_mat[hit.0] ?? 0, b.q.qd_part[hit.0] ?? 0)} at ({hx:.2}, {hy:.2}, {hz:.2}), {hit.1:.2} m off";
+        pin(pins, hx - dir.0 * 0.05, hy - dir.1 * 0.05, hz - dir.2 * 0.05);
+        pf: vector<single> = [];
+        for i in 0..pins.qd_n { faces_of(pf, pins, i, b, p.pin); }
+        gs.set_tile(d, 2, pf);
+      }
+      line = "MARK {marks}  house {which} of {place}  {on}  eye ({x:.2}, {y:.2}, {ez:.2}) yaw {yaw:.0}  TW_EYE=\"{x:.2} {y:.2} {ez:.2} {yaw:.0}\"";
       println(line);
+      playlog::write(plog, "clock {clock}  {line}");
       // added to what the file holds, so every mark of every run is kept
       before = file("house-marks.txt").content() ?? "";
       _ = file("house-marks.txt").write("{before}{line}\n");

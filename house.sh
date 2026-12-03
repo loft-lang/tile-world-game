@@ -10,8 +10,15 @@
 #   TW_EYE="70 -57 4.2 100" ./house.sh   # stand there (x y eye-height yaw), as a mark gives it
 #
 # The game's first-person keys: W/up walk forward, S/down back, A/left and D/right turn.  Space
-# flies (Q/E up and down, through walls), F4 marks into house-marks.txt, Esc ends.
+# flies (Q/E up and down, through walls), Esc ends.  F4 marks the place under the mouse pointer (or
+# the cross in the middle): a red pin there, and a MARK line saying what it is, in the play log
+# (logs/house-<date>.log) and house-marks.txt; F9 echoes the log on the terminal.
 set -eu
 cd "$(dirname "$0")"
 LOFT=${LOFT:-loft}
+# the play log, as ./play-log.sh keeps the game's: every key, and each F4 mark with what it points at
+mkdir -p logs
+TW_LOG=${TW_LOG:-logs/house-$(date +%Y%m%d-%H%M%S).log}
+export TW_LOG
+echo "play log: $TW_LOG"
 exec "$LOFT" --native --lib libs house.loft "$@"
