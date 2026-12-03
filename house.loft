@@ -664,7 +664,9 @@ fn main(args: vector<text>) {
       marks += 1;
       line = "MARK {marks}: house {which} of {place}  TW_EYE=\"{x:.2} {y:.2} {ez:.2} {yaw:.0}\"";
       println(line);
-      _ = file("house-marks.txt").write("{line}\n");
+      // added to what the file holds, so every mark of every run is kept
+      before = file("house-marks.txt").content() ?? "";
+      _ = file("house-marks.txt").write("{before}{line}\n");
     }
     was_mark = mark;
     // the eye level, as the game's first-person view holds it
