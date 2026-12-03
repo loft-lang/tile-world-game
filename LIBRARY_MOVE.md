@@ -783,6 +783,26 @@ as the main ridge — a cross gable as wide as the house is deep, not the demo's
 gable needs a segment with a peak of its own: an extension of `roof_ridge`, the owner's call, not
 taken here.  (The review's own small gable, its gap cut by hand, goes with 1i.)
 
+**A roof's architectural details** (owner, 2026-12-03: "create a specific type of roof that results in a
+gable the size of that tile.  We will in time create a set of custom architectural details and this is
+the first one.  More or less how the doors and windows are already deducted from the surrounding
+structures, this should do the same thing in a roof"; "the chimney is a similar structure that is an
+item on the roof tile that adheres to the roof shape under it").  `hex_roof::RoofDetails`, as
+`hex_edge::Features` are a wall's: a detail is placed, and its shape follows from the roof and the wall
+round it.  Any number, anywhere on the roof:
+
+- `DETAIL_GABLE` — the gable over a door at the tile's size (a tile wide, half a tile high), its own
+  peak: its front in the wall's plane, its ridge back to where the main roof stands as high, its
+  valleys on the main roof, and the gap in the main roof's eaves as wide as its roof.  This answers the
+  open question below of a segment with a peak of its own: the full-height cross gable stays what one
+  track draws, the small one is a detail.
+- `DETAIL_CHIMNEY` — an item on the roof, its sides down to the roof under each corner, its top a
+  height over the highest roof under it.
+
+`roof_ridge_faces` takes the details with the roof; `roof_ridge_profile` gives a wall's top under the
+roof, details included.  Worked by hand in `hex_roof/tests/05-details.loft`; the review draws house 8's
+whole roof from them.
+
 **What is new — only what the libraries do not have:**
 
 - **1f — `hex_roof`: `roof_ridge`'s surface as faces (S, stage 1).**  The faces of
@@ -828,11 +848,12 @@ Filled as the steps run: the primitive, what the game's case showed, what was ch
 | `hex_edge::Surfaces` | A surface is a whole line; where a wall begins and ends is the caller's.  Nothing answers where two surfaces meet (`hex_draw::surface_meet` does, for its own kind of surface) | To add with 1c |
 | `hex_edge::Surfaces`, `Materials` | Nothing answers a surface as something drawn | To add (1c) |
 | `hex_edge::Materials` | A height, and nothing about how it looks: the picture is the game's, by the material's number | As meant |
-| `hex_roof::roof_ridge` | Its surface (a track of ridges) is the roof, a cross gable included, but nothing answers it as faces | To add (1f) |
-| `hex_roof::roof_ridge` | One peak for a whole track: a gable over a door is as high as the main ridge | **Open, the owner's:** a segment with a peak of its own, for the demo's small gable |
-| `hex_edge::wall_quads` | A wall's top is one height; a gable end and a wall rising over a door to a gable follow the roof | To add (1g): a top along a profile |
+| `hex_roof::roof_ridge` | Its surface (a track of ridges) is the roof, a cross gable included, but nothing answers it as faces | Added (1f): `roof_ridge_faces` |
+| `hex_roof::roof_ridge_faces`, `hex_way::track_distance` | Take their track as a plain parameter, so a routine holding a roof read-only cannot pass it | To change: `const` |
+| `hex_roof::roof_ridge` | One peak for a whole track: a gable over a door is as high as the main ridge | The demo's small gable is a roof detail (`DETAIL_GABLE`, owner) |
+| `hex_edge::wall_quads` | A wall's top is one height; a gable end and a wall rising over a door to a gable follow the roof | Added (1g): `tops` |
 | `hex_roof::roof_match` | A feature a cell wide (a gable over a door) is two cells of heights, which fit anything: it cannot be recovered from a height field on a 1.5 m step | To add (1f): roof features, stored as features |
-| `hex_edge::wall_quads` | A wall's top is one height; a gable end and a wall rising over a door to a gable follow the roof | To add (1g): a top along a profile |
+| `hex_edge::wall_quads` | A wall's top is one height; a gable end and a wall rising over a door to a gable follow the roof | Added (1g): `tops` |
 
 #### The first house (2026-11-17)
 
