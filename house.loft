@@ -40,6 +40,8 @@ use scene3d;
 use imaging;
 use hex_edge;
 use hex_roof;
+use hex_way;
+use hex_draw;
 use hex_field;
 use hex_ground;
 use playlog;
@@ -114,6 +116,13 @@ const M_SHINGLE = 23;
 const M_DOOR_GABLE = 26;
 const M_CHIMNEY = 27;
 const M_GABLE_END = 28;
+/// The game's own details' materials (LIBRARY_MOVE.md 1l): a tree's lower and upper picture (the
+/// tile set's oak, as the demo stands it on a card), a window's arch.
+const M_TREE_LOW = 29;
+const M_TREE_TOP = 30;
+const M_ARCH = 31;
+/// A card's faces: drawn, pointed at, never a body's stop.
+const PART_CARD = 40;
 /// The demo's measures, a cell (1.5 m) its unit: how far a roof reaches past its walls, how high a
 /// door's gable stands over the roof's edge, half a chimney's width, how far under the ridge it
 /// stands and how far over it it reaches.  A roof's ridge stands a storey over its eaves.
@@ -144,7 +153,10 @@ struct Pics {
   caps: vector<integer>,
   shingles: vector<integer>,
   door_gable: integer,
-  chimney: integer
+  chimney: integer,
+  /// a tree's lower and upper picture: the tile set's oak, as the demo stands it
+  tree_low: integer,
+  tree_top: integer
 }
 
 /// A face with its pictures' places given: a material, its corners (x, y, z on the plan, u, v; five
@@ -595,18 +607,16 @@ fn tex_add(tex: vector<Tex>, q: hex_edge::Quads, mat: integer, pick: integer, pt
   q.qd_n += 1;
 }
 
-// A part's roof as the libraries make it (LIBRARY_MOVE.md Move 1, 1f and the roof's details): a ridge
-// along its longer side running past both ends — `hex_roof::roof_ridge`'s, so a gable roof — a storey
-// over its eaves at its outline (its walls' outer faces), running ROOF_OVER past the walls all round;
-// over each door in a long wall a gable a tile wide and half a tile high (`DETAIL_GABLE`); a chimney a
-// cell and a half in from its first end, just under the ridge on the slope the first door is under
-// (`DETAIL_CHIMNEY`), as the demo's houses have it.  Its faces, and the walls' tops under it, are the
-// library's; the review only lays the tile set's pictures on them.
+// A part's roof as the libraries make it (LIBRARY_MOVE.md Move 1, 1f): a ridge along its longer side
+// running past both ends — `hex_roof::roof_ridge`'s, so a gable roof — a storey over its eaves at its
+// outline (its walls' outer faces), running ROOF_OVER past the walls all round.  Its details (a gable
+// over each door, a chimney) are placed by `roof_details`; its faces, and the walls' tops under it,
+// are the library's; the review only lays the tile set's pictures on them.
 struct PartRoof {
   t: hex_way::Track,
   peak: float,
   slope: float,
-  d: hex_roof::RoofDetails,
+  half_long: float,
   xs: vector<float>,
   ys: vector<float>,
   cx: float,
@@ -619,7 +629,7 @@ struct PartRoof {
   span_b: float
 }
 
-fn part_roof(pt: const hexscene::Part, storey: float, doors: const vector<(float, float)>) -> PartRoof? {
+fn part_roof(pt: const hexscene::Part, storey: float) -> PartRoof? {
   if len(pt.xs) != 4 { return null; }
   e0 = ((pt.xs[1] ?? 0.0) - (pt.xs[0] ?? 0.0), (pt.ys[1] ?? 0.0) - (pt.ys[0] ?? 0.0));
   e1 = ((pt.xs[2] ?? 0.0) - (pt.xs[1] ?? 0.0), (pt.ys[2] ?? 0.0) - (pt.ys[1] ?? 0.0));
@@ -639,75 +649,52 @@ fn part_roof(pt: const hexscene::Part, storey: float, doors: const vector<(float
   slope = storey / wall_b ?? 1.0;
   t = hex_way::track_new();
   hex_way::track_straight(t, cx - ux * 1000.0, cy - uy * 1000.0, cx + ux * 1000.0, cy + uy * 1000.0);
-  d = hex_roof::roof_details_new();
-  front_side = 1.0;
-  first = true;
-  for dm in doors {
-    da = (dm.0 - cx) * ux + (dm.1 - cy) * uy;
-    db = (dm.0 - cx) * vx + (dm.1 - cy) * vy;
-    if (if db < 0.0 { 0.0 - db } else { db }) < wall_b - 0.2 { continue; }
-    sd = if db > 0.0 { 1.0 } else { -1.0 };
-    if first { front_side = sd; first = false; }
-    _ = hex_roof::roof_detail_add(d, hex_roof::DETAIL_GABLE, cx + ux * da + vx * sd * wall_b, cy + uy * da + vy * sd * wall_b,
-                                  vx * sd, vy * sd, TILE, DOOR_GABLE, ROOF_OVER);
-  }
-  if long >= 2.0 * TILE {
-    ca = 0.0 - wall_a + 1.5 * TILE;
-    cb = front_side * CHIMNEY_DOWN;
-    _ = hex_roof::roof_detail_add(d, hex_roof::DETAIL_CHIMNEY, cx + ux * ca + vx * cb, cy + uy * ca + vy * cb, vx, vy,
-                                  2.0 * CHIMNEY_HALF, CHIMNEY_OVER, 0.0);
-  }
   sa = wall_a + ROOF_OVER;
   sb = wall_b + ROOF_OVER;
-  PartRoof { t: t, peak: pt.top + storey, slope: slope, d: d,
+  PartRoof { t: t, peak: pt.top + storey, slope: slope, half_long: wall_a,
              xs: [cx - ux * sa - vx * sb, cx + ux * sa - vx * sb, cx + ux * sa + vx * sb, cx - ux * sa + vx * sb],
              ys: [cy - uy * sa - vy * sb, cy + uy * sa - vy * sb, cy + uy * sa + vy * sb, cy - uy * sa + vy * sb],
              cx: cx, cy: cy, ux: ux, uy: uy, vx: vx, vy: vy, span_a: sa, span_b: sb }
 }
 
+// The roof's details as the demo's houses have them, placed: over each door in a long wall a gable a
+// tile wide and half a tile high (`hex_draw::gable_kind`); a chimney a cell and a half in from the
+// roof's first end, just under the ridge on the slope the first door is under, an item on the roof
+// (`hex_draw::chimney_kind`).
+fn roof_details(ds: vector<hex_draw::Placed>, pr: const PartRoof, doors: const vector<(float, float)>) {
+  wall_b = pr.span_b - ROOF_OVER;
+  front_side = 1.0;
+  first = true;
+  for dm in doors {
+    da = (dm.0 - pr.cx) * pr.ux + (dm.1 - pr.cy) * pr.uy;
+    db = (dm.0 - pr.cx) * pr.vx + (dm.1 - pr.cy) * pr.vy;
+    if (if db < 0.0 { 0.0 - db } else { db }) < wall_b - 0.2 { continue; }
+    sd = if db > 0.0 { 1.0 } else { -1.0 };
+    if first { front_side = sd; first = false; }
+    ds += [hex_draw::placed(D_GABLE, hex_draw::ON_ROOF, pr.cx + pr.ux * da + pr.vx * sd * wall_b, pr.cy + pr.uy * da + pr.vy * sd * wall_b,
+                            0.0, pr.vx * sd, pr.vy * sd, TILE, DOOR_GABLE, ROOF_OVER, -1, M_SHINGLE + 1, 0)];
+  }
+  if pr.half_long >= TILE {
+    ca = 0.0 - pr.half_long + 1.5 * TILE;
+    cb = front_side * CHIMNEY_DOWN;
+    ds += [hex_draw::placed(D_CHIMNEY, hex_draw::ON_ITEM, pr.cx + pr.ux * ca + pr.vx * cb, pr.cy + pr.uy * ca + pr.vy * cb,
+                            0.0, pr.vx, pr.vy, 2.0 * CHIMNEY_HALF, CHIMNEY_OVER, 0.0, -1, M_CHIMNEY, 0)];
+  }
+}
+
 // The roof's faces as the library answers them, its pictures laid as the demo's: the main roof's
 // faces cut a tile at a time — the cap along the ridge and shingles below, each at the roof's ends and
-// its middle — a gable's in shingles, a chimney's in the tile set's chimney.
+// its middle.  Its details' gaps are cut (`gaps`, the details' cuts); their faces are theirs.
 // (`pr` plain, not const: roof_ridge_faces and track_distance take their track as a plain parameter)
-fn roof_tex(q: hex_edge::Quads, tex: vector<Tex>, pr: PartRoof) {
-  rf = hex_roof::roof_ridge_faces(pr.t, pr.peak, pr.slope, pr.xs, pr.ys, pr.d);
+fn roof_tex(q: hex_edge::Quads, tex: vector<Tex>, pr: PartRoof, gaps: const hex_roof::RoofDetails) {
+  rf = hex_roof::roof_ridge_faces(pr.t, pr.peak, pr.slope, pr.xs, pr.ys, gaps, false);
   na = ceil(2.0 * pr.span_a / TILE ?? 1.0) as integer;
   nb = ceil(pr.span_b / TILE ?? 1.0) as integer;
   at = 0;
-  chimney_side = 0;
   for f in 0..len(rf.rfc_n) {
     n = rf.rfc_n[f] ?? 0;
     pts: vector<(float, float, float)> = [for k in 0..n { (rf.rfc_xyz[at + k * 3] ?? 0.0, rf.rfc_xyz[at + k * 3 + 1] ?? 0.0, rf.rfc_xyz[at + k * 3 + 2] ?? 0.0) }];
     at += n * 3;
-    seg = rf.rfc_seg[f] ?? 0;
-    if seg == -2 {
-      // a chimney: four sides from its foot up, then its top
-      uvs = if chimney_side < 4 { [(0.19, 0.69), (0.81, 0.69), (0.81, 0.06), (0.19, 0.06)] } else { [(0.38, 0.19), (0.62, 0.19), (0.62, 0.31), (0.38, 0.31)] };
-      chimney_side = (chimney_side + 1) % 5 ?? 0;
-      flat_pts: vector<float> = [];
-      for k in 0..n { flat_pts += [(pts[k] ?? (0.0, 0.0, 0.0)).0, (pts[k] ?? (0.0, 0.0, 0.0)).1, (pts[k] ?? (0.0, 0.0, 0.0)).2, (uvs[k] ?? (0.5, 0.5)).0, (uvs[k] ?? (0.5, 0.5)).1]; }
-      tex_add(tex, q, M_CHIMNEY, M_CHIMNEY, flat_pts, 0.9);
-      continue;
-    }
-    if seg == -1 {
-      // a gable's roof: one picture of shingles across each face, spanning the face's own extent on
-      // the plan (along the main ridge, and across it) — never past its picture
-      flat_pts: vector<float> = [];
-      lo_a = 1000000.0; hi_a = -1000000.0; lo_c = 1000000.0; hi_c = -1000000.0;
-      for e in pts {
-        ea = e.0 * pr.ux + e.1 * pr.uy;
-        ec = e.0 * pr.vx + e.1 * pr.vy;
-        if ea < lo_a { lo_a = ea; }
-        if ea > hi_a { hi_a = ea; }
-        if ec < lo_c { lo_c = ec; }
-        if ec > hi_c { hi_c = ec; }
-      }
-      for e in pts {
-        flat_pts += [e.0, e.1, e.2, ((e.0 * pr.ux + e.1 * pr.uy - lo_a) / (hi_a - lo_a)) ?? 0.5, ((e.0 * pr.vx + e.1 * pr.vy - lo_c) / (hi_c - lo_c)) ?? 0.5];
-      }
-      tex_add(tex, q, M_SHINGLE + 1, M_ROOF, flat_pts, 1.0);
-      continue;
-    }
     // the main roof: a tile a cell along (from the roof's first end) and a cell out from the ridge
     poly = Poly2 { xs: [for e in pts { e.0 }], ys: [for e in pts { e.1 }] };
     mx = 0.0;
@@ -739,10 +726,154 @@ fn roof_tex(q: hex_edge::Quads, tex: vector<Tex>, pr: PartRoof) {
   }
 }
 
+// --- The house's details (LIBRARY_MOVE.md Move 1, 1k and 1l) ---
+//
+// Every door, window, gable and chimney is a detail placed on its wall, its roof or as an item, the
+// library's kinds; a tree and a window's arch are this game's, written as any game writes one.  The
+// composition is `hex_draw`'s: every cut first, the walls and the roof drawn with them, then every
+// detail's faces.
+
+/// The kinds, in the order `hex_draw::Placed.pd_kind` names them.
+const D_DOOR = 0;
+const D_WINDOW = 1;
+const D_GABLE = 2;
+const D_CHIMNEY = 3;
+const D_TREE = 4;
+const D_ARCH = 5;
+
+/// A tree, the game's: an item on the surface under it, as the demo stands the tile set's oak — its
+/// lower picture on two cards crossed square, its foot at the surface under each card's ends so it
+/// stands in the slope, its crown upright on its middle; `pd_w` a card's width and each picture's height.
+fn tree_add(c: const hex_draw::DetailCtx, p: const hex_draw::Placed, _i: integer, out: hex_draw::DetailOut) {
+  half = p.pd_w * 0.5;
+  mid = c.dc_under(p.pd_x, p.pd_y).su_z;
+  for k in [(1.0, 0.0), (0.0, 1.0)] {
+    ax = p.pd_x - k.0 * half; ay = p.pd_y - k.1 * half;
+    bx = p.pd_x + k.0 * half; by = p.pd_y + k.1 * half;
+    za = c.dc_under(ax, ay).su_z;
+    zb = c.dc_under(bx, by).su_z;
+    hex_edge::quad_add(out.do_quads, (ax, ay, za), (bx, by, zb), (bx, by, mid + p.pd_w), (ax, ay, mid + p.pd_w), (k.1, 0.0 - k.0, 0.0), M_TREE_LOW, PART_CARD);
+    hex_edge::quad_add(out.do_quads, (ax, ay, mid + p.pd_w), (bx, by, mid + p.pd_w), (bx, by, mid + 2.0 * p.pd_w), (ax, ay, mid + 2.0 * p.pd_w), (k.1, 0.0 - k.0, 0.0), M_TREE_TOP, PART_CARD);
+  }
+}
+
+fn tree_kind() -> hex_draw::DetailKind {
+  hex_draw::DetailKind { dk_name: "tree", dk_reach: 1.0, dk_cut: hex_draw::cuts_nothing, dk_add: tree_add }
+}
+
+/// A window's arch, the game's: over the window it is placed with (`pd_d`, that detail's number), from
+/// the head that window offers — so it reads the window only through its anchor — a half round of seven
+/// stones `ARCH_DEEP` deep, standing `ARCH_PROUD` out of the wall's face (`pd_nx`, `pd_ny` outward).
+const ARCH_DEEP = 0.18;
+const ARCH_PROUD = 0.04;
+fn arch_add(c: const hex_draw::DetailCtx, p: const hex_draw::Placed, _i: integer, out: hex_draw::DetailOut) {
+  for a in c.dc_anchors {
+    if a.an_detail != (p.pd_d as integer) || a.an_name != "head" { continue; }
+    // along the wall (tx, ty), out of it (p.pd_nx, p.pd_ny); the stones' inner round as wide as the window
+    tx = 0.0 - p.pd_ny;
+    ty = p.pd_nx;
+    r0 = p.pd_w * 0.5;
+    r1 = r0 + ARCH_DEEP;
+    o0 = 0.0 - 0.02;
+    o1 = ARCH_PROUD;
+    for s in 0..7 {
+      g0 = PI * (s as float) / 7.0 ?? 0.0;
+      g1 = PI * ((s + 1) as float) / 7.0 ?? 0.0;
+      pt = fn(r: float, g: float, o: float) -> (float, float, float) {
+        (a.an_x + tx * r * cos(g) + p.pd_nx * o, a.an_y + ty * r * cos(g) + p.pd_ny * o, a.an_z + r * sin(g))
+      };
+      // its face, its underside, its top, and its two joints
+      hex_edge::quad_add(out.do_quads, pt(r0, g1, o1), pt(r0, g0, o1), pt(r1, g0, o1), pt(r1, g1, o1), (p.pd_nx, p.pd_ny, 0.0), M_ARCH, hex_edge::PART_FACE);
+      hex_edge::quad_add(out.do_quads, pt(r0, g0, o0), pt(r0, g0, o1), pt(r0, g1, o1), pt(r0, g1, o0), (0.0, 0.0, -1.0), M_ARCH, hex_edge::PART_REVEAL);
+      hex_edge::quad_add(out.do_quads, pt(r1, g1, o0), pt(r1, g1, o1), pt(r1, g0, o1), pt(r1, g0, o0), (0.0, 0.0, 1.0), M_ARCH, hex_edge::PART_TOP);
+      if s == 0 { hex_edge::quad_add(out.do_quads, pt(r0, g0, o0), pt(r1, g0, o0), pt(r1, g0, o1), pt(r0, g0, o1), (0.0, 0.0, -1.0), M_ARCH, hex_edge::PART_END); }
+      if s == 6 { hex_edge::quad_add(out.do_quads, pt(r1, g1, o0), pt(r0, g1, o0), pt(r0, g1, o1), pt(r1, g1, o1), (0.0, 0.0, -1.0), M_ARCH, hex_edge::PART_END); }
+    }
+  }
+}
+
+fn arch_kind() -> hex_draw::DetailKind {
+  hex_draw::DetailKind { dk_name: "arch", dk_reach: 1.0, dk_cut: hex_draw::cuts_nothing, dk_add: arch_add }
+}
+
+fn kinds() -> vector<hex_draw::DetailKind> {
+  [hex_draw::door_kind(), hex_draw::window_kind(), hex_draw::gable_kind(), hex_draw::chimney_kind(), tree_kind(), arch_kind()]
+}
+
+// The surface under (x, y), the topmost: the roof where it runs over the point (`roof_xs`, `roof_ys`
+// its outline; its height `roof_ridge`'s), else the ground, hex_ground's.
+fn surface_under(gr: const hex_ground::Ground, roof_xs: const vector<float>, roof_ys: const vector<float>,
+                 t: const hex_way::Track, peak: float, slope: float, x: float, y: float) -> hex_draw::Surface {
+  if len(roof_xs) > 2 && inside(roof_xs, roof_ys, x, y) {
+    return hex_draw::Surface { su_z: peak - slope * hex_way::track_distance(t, x, y), su_nx: 0.0, su_ny: 0.0, su_nz: 1.0, su_host: hex_draw::HOST_ROOF };
+  }
+  n = hex_ground::ground_normal_at(gr, x, y);
+  hex_draw::Surface { su_z: hex_ground::ground_height_at(gr, x, y), su_nx: n.0, su_ny: n.1, su_nz: n.2, su_host: hex_draw::HOST_GROUND }
+}
+
+// The details' faces into the house: a gable's as the demo's shingles, one picture over each slope
+// from its ridge to its eaves; a chimney's in the tile set's chimney; a tree's cards their pictures
+// whole; every other's (a door, a window, an arch) as faces of the house, stopping the body.
+fn details_into(q: hex_edge::Quads, tex: vector<Tex>, ds: const vector<hex_draw::Placed>, out: const hex_draw::DetailOut) {
+  dq = out.do_quads;
+  for i in 0..len(ds) {
+    p = ds[i]!;
+    from = out.do_quad_from[i] ?? 0;
+    to = if i + 1 < len(ds) { out.do_quad_from[i + 1] ?? dq.qd_n } else { dq.qd_n };
+    tx = 0.0 - p.pd_ny;
+    ty = p.pd_nx;
+    reach = 0.0;
+    lo_c = 1000000.0;
+    hi_c = -1000000.0;
+    if p.pd_kind == D_GABLE {
+      for k in from * 4..to * 4 {
+        x = dq.qd_xyz[k * 3] ?? 0.0;
+        y = dq.qd_xyz[k * 3 + 1] ?? 0.0;
+        al = (x - p.pd_x) * tx + (y - p.pd_y) * ty;
+        if al < 0.0 { al = 0.0 - al; }
+        if al > reach { reach = al; }
+        ac = (x - p.pd_x) * p.pd_nx + (y - p.pd_y) * p.pd_ny;
+        if ac < lo_c { lo_c = ac; }
+        if ac > hi_c { hi_c = ac; }
+      }
+    }
+    for f in from..to {
+      pts: vector<float> = [];
+      for k in 0..4 {
+        at = (f * 4 + k) * 3;
+        x = dq.qd_xyz[at] ?? 0.0;
+        y = dq.qd_xyz[at + 1] ?? 0.0;
+        z = dq.qd_xyz[at + 2] ?? 0.0;
+        // a triangle is given as a quad with its last corner twice
+        if k == 3 && x == (pts[10] ?? 0.0) && y == (pts[11] ?? 0.0) && z == (pts[12] ?? 0.0) { continue; }
+        uv = if p.pd_kind == D_GABLE {
+          al = (x - p.pd_x) * tx + (y - p.pd_y) * ty;
+          (1.0 - (if al < 0.0 { 0.0 - al } else { al }) / reach ?? 0.5, ((x - p.pd_x) * p.pd_nx + (y - p.pd_y) * p.pd_ny - lo_c) / (hi_c - lo_c) ?? 0.5)
+        } else if p.pd_kind == D_CHIMNEY {
+          if (dq.qd_part[f] ?? 0) == hex_draw::PART_ITEM_TOP { [(0.38, 0.19), (0.62, 0.19), (0.62, 0.31), (0.38, 0.31)][k] ?? (0.5, 0.25) }
+          else { [(0.19, 0.69), (0.81, 0.69), (0.81, 0.06), (0.19, 0.06)][k] ?? (0.5, 0.5) }
+        } else {
+          [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)][k] ?? (0.5, 0.5)
+        };
+        pts += [x, y, z, uv.0, uv.1];
+      }
+      mat = dq.qd_mat[f] ?? 0;
+      if p.pd_kind == D_GABLE { tex_add(tex, q, mat, M_ROOF, pts, 1.0); }
+      else if p.pd_kind == D_CHIMNEY { tex_add(tex, q, mat, mat, pts, 0.9); }
+      else if p.pd_kind == D_TREE { tex_add(tex, q, mat, mat, pts, 1.0); }
+      else {
+        q.qd_xyz += [for k in 0..12 { dq.qd_xyz[f * 12 + k] ?? 0.0 }];
+        q.qd_mat += [mat];
+        q.qd_part += [dq.qd_part[f] ?? 0];
+        q.qd_n += 1;
+      }
+    }
+  }
+}
+
 fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) -> Built {
   q = hex_edge::quads_new();
   sf = hex_edge::surfaces_new();
-  f = hex_edge::features_new();
   n = len(h.xs);
   t = OUTER_WALL;
   half = t * 0.5;
@@ -782,37 +913,67 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   }
   storeys = round((h.top - h.floor) / s.storey ?? 1.0) as integer;
   if storeys < 1 { storeys = 1; }
-  // the doors and windows, on their walls, a window on every storey and a door on the ground's
+  // the doors and windows, each a detail on its wall (a wall's number among the details' walls is its
+  // number in the outline): a window on every storey and a door on the ground's, an arch over each
+  // window of the ground floor
   start = (h.xs[0] ?? 0.0, h.ys[0] ?? 0.0, 0.0);
   have_door = false;
   door_wall = -1;
   door_mid = (0.0, 0.0);
   door_mids: vector<(float, float)> = [];
+  walls: vector<hex_draw::DetailWall> = [for i in 0..n { hex_draw::DetailWall { dw_surf: ids[i] ?? 0, dw_thick: t } }];
+  ds: vector<hex_draw::Placed> = [];
   for gp in h.gaps {
     id = ids[gp.wall] ?? 0;
     t0 = hex_edge::surf_param(sf, id, gp.ax, gp.ay);
     t1 = hex_edge::surf_param(sf, id, gp.bx, gp.by);
+    wide = if t1 > t0 { t1 - t0 } else { t0 - t1 };
+    mx = (gp.ax + gp.bx) * 0.5;
+    my = (gp.ay + gp.by) * 0.5;
+    nm = ns[gp.wall] ?? (0.0, -1.0);
     wst = round(((h.tops[gp.wall] ?? h.top) - h.floor) / s.storey ?? 1.0) as integer;
     if wst < 1 { wst = 1; }
     for st in 0..wst {
       z0 = h.floor + (st as float) * s.storey;
       if gp.kind == 1 {
         if st > 0 { continue; }
-        _ = hex_edge::feature_add(f, id, t0, t1, z0, z0 + DOOR_HIGH, hex_edge::FEAT_DOOR, M_LEAF);
-        door_mids += [((gp.ax + gp.bx) * 0.5, (gp.ay + gp.by) * 0.5)];
+        ds += [hex_draw::placed(D_DOOR, hex_draw::ON_WALL, mx, my, z0, nm.0, nm.1, wide, DOOR_HIGH, 0.0, gp.wall, M_LEAF, M_FRAME)];
+        door_mids += [(mx, my)];
         if !have_door {
           // stand 4 m out from the door, looking at it
-          nm = ns[gp.wall] ?? (0.0, -1.0);
-          mx = (gp.ax + gp.bx) * 0.5;
-          my = (gp.ay + gp.by) * 0.5;
           start = (mx + nm.0 * 4.0, my + nm.1 * 4.0, atan2(0.0 - nm.0, 0.0 - nm.1) * 180.0 / PI);
           have_door = true;
           door_wall = gp.wall;
           door_mid = (mx, my);
         }
       } else {
-        _ = hex_edge::feature_add(f, id, t0, t1, z0 + SILL, z0 + WINDOW_HIGH, hex_edge::FEAT_WINDOW, M_GLASS);
+        ds += [hex_draw::placed(D_WINDOW, hex_draw::ON_WALL, mx, my, z0 + SILL, nm.0, nm.1, wide, WINDOW_HIGH - SILL, 0.0, gp.wall, M_GLASS, M_FRAME)];
+        if st == 0 {
+          ds += [hex_draw::placed(D_ARCH, hex_draw::ON_WALL, mx, my, 0.0, nm.0, nm.1, wide, 0.0, (len(ds) - 1) as float, gp.wall, M_ARCH, 0)];
+        }
       }
+    }
+  }
+  // the rooms: the plan's walls, a storey high on every floor, each door on them a detail too
+  plans = plan(h, ns, inner, door_wall, door_mid, INNER_WALL);
+  inner_walls: vector<(integer, float, float, float)> = [];
+  for st in 0..storeys {
+    z0 = h.floor + (st as float) * s.storey;
+    for pw in plans {
+      pl = sqrt((pw.bx - pw.ax) * (pw.bx - pw.ax) + (pw.by - pw.ay) * (pw.by - pw.ay)) ?? 0.0;
+      if pl < 0.05 { continue; }
+      dx = (pw.bx - pw.ax) / pl ?? 0.0;
+      dy = (pw.by - pw.ay) / pl ?? 0.0;
+      id = hex_edge::surf_straight(sf, pw.nx, pw.ny, pw.nx * pw.ax + pw.ny * pw.ay);
+      ta = hex_edge::surf_param(sf, id, pw.ax, pw.ay);
+      tb = hex_edge::surf_param(sf, id, pw.bx, pw.by);
+      walls += [hex_draw::DetailWall { dw_surf: id, dw_thick: INNER_WALL }];
+      for dr in pw.doors {
+        dm = (dr.0 + dr.1) * 0.5;
+        ds += [hex_draw::placed(D_DOOR, hex_draw::ON_WALL, pw.ax + dx * dm, pw.ay + dy * dm, z0, pw.nx, pw.ny,
+                                if dr.1 > dr.0 { dr.1 - dr.0 } else { dr.0 - dr.1 }, DOOR_HIGH, 0.0, len(walls) - 1, M_LEAF, M_FRAME)];
+      }
+      inner_walls += [(id, if ta < tb { ta } else { tb }, if ta < tb { tb } else { ta }, z0)];
     }
   }
   // the ground, and the house seated in it
@@ -822,11 +983,44 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   parts = if len(h.parts) > 0 { h.parts } else { [hexscene::Part { xs: h.xs, ys: h.ys, top: h.top, roof: h.roof }] };
   roof: PartRoof? = null;
   if len(parts) == 1 && hipped((parts[0] ?? hexscene::Part { xs: [], ys: [], top: 0.0, roof: 1 }).roof) {
-    roof = part_roof(parts[0]!, s.storey, door_mids);
+    roof = part_roof(parts[0]!, s.storey);
   }
+  if roof != null { roof_details(ds, roof!, door_mids); }
+  // trees on the hill round the house, the game's own detail: behind it, at either side and in front
+  // to one side, three metres past its furthest corner
+  hx = 0.0;
+  hy = 0.0;
+  for i in 0..n {
+    hx += (h.xs[i] ?? 0.0) / (n as float) ?? 0.0;
+    hy += (h.ys[i] ?? 0.0) / (n as float) ?? 0.0;
+  }
+  far = 0.0;
+  for i in 0..n {
+    dd = sqrt(((h.xs[i] ?? 0.0) - hx) * ((h.xs[i] ?? 0.0) - hx) + ((h.ys[i] ?? 0.0) - hy) * ((h.ys[i] ?? 0.0) - hy)) ?? 0.0;
+    if dd > far { far = dd; }
+  }
+  fw = if door_wall >= 0 { ns[door_wall] ?? (0.0, -1.0) } else { (0.0, -1.0) };
+  for dir in [(-1.0, 0.0), (-0.7, 0.7), (0.0, -1.0), (0.6, 0.8)] {
+    tx = fw.0 * dir.0 - fw.1 * dir.1;
+    ty = fw.1 * dir.0 + fw.0 * dir.1;
+    ds += [hex_draw::placed(D_TREE, hex_draw::ON_ITEM, hx + tx * (far + 3.0), hy + ty * (far + 3.0), 0.0, 0.0, 1.0, TILE, 0.0, 0.0, -1, M_TREE_LOW, M_TREE_TOP)];
+  }
+  // what every detail reads: the walls, the roof, the surface under a point — the roof where it runs
+  // over it, else the ground
+  rxs: vector<float> = if roof != null { roof!.xs } else { [] };
+  rys: vector<float> = if roof != null { roof!.ys } else { [] };
+  track = if roof != null { roof!.t } else { hex_way::track_new() };
+  peak = if roof != null { roof!.peak } else { 0.0 };
+  slope = if roof != null { roof!.slope } else { 0.0 };
+  ctx = hex_draw::DetailCtx { dc_under: fn(x: float, y: float) -> hex_draw::Surface { surface_under(gr, rxs, rys, track, peak, slope, x, y) },
+                              dc_surfaces: sf, dc_walls: walls, dc_track: track, dc_peak: peak, dc_slope: slope, dc_anchors: [] };
+  out = hex_draw::detail_out_new();
+  ks = kinds();
+  hex_draw::details_cut(ks, ctx, ds, out);
   // the outer walls: stone from their foot to the floor — their foot as low as the lowest ground
   // along them (@FR-HG-Seat), under the walls' foot where the ground falls away — then their own up
-  // to the eaves (and, under a roof that is walked on, the low wall carried past them)
+  // to the eaves (and, under a roof that is walked on, the low wall carried past them); every opening
+  // the details cut
   pitched = if len(h.parts) > 0 { hipped((h.parts[0] ?? hexscene::Part { xs: [], ys: [], top: 0.0, roof: 0 }).roof) } else { h.roof == 0 };
   for i in 0..n {
     id = ids[i] ?? 0;
@@ -850,12 +1044,12 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
       gz = hex_ground::ground_height_at(gr, oj.0 + (oi.0 - oj.0) * fk + nw.0 * 0.05, oj.1 + (oi.1 - oj.1) * fk + nw.1 * 0.05);
       if gz - 0.1 < foot { foot = gz - 0.1; }
     }
-    _ = hex_edge::wall_quads(q, sf, f, id, oa, ob, ia, ib, foot, h.floor, t, M_STONE);
+    _ = hex_edge::wall_quads(q, sf, out.do_features, id, oa, ob, ia, ib, foot, h.floor, t, M_STONE);
     // under the roof its top follows it: the eaves, a gable end, over a door its gable (roof_ridge_profile)
     tops: vector<float> = [];
     if roof != null {
       pr = roof!;
-      prof = hex_roof::roof_ridge_profile(pr.t, pr.peak, pr.slope, pr.d, oj.0, oj.1, oi.0, oi.1);
+      prof = hex_roof::roof_ridge_profile(pr.t, pr.peak, pr.slope, out.do_roof, oj.0, oj.1, oi.0, oi.1);
       pa = hex_edge::surf_param(sf, id, oj.0, oj.1);
       pb = hex_edge::surf_param(sf, id, oi.0, oi.1);
       wl = sqrt((oi.0 - oj.0) * (oi.0 - oj.0) + (oi.1 - oj.1) * (oi.1 - oj.1)) ?? 1.0;
@@ -864,33 +1058,16 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
       if pb < pa { pairs = [for k in 0..len(pairs) { pairs[len(pairs) - 1 - k]! }]; }
       for pp in pairs { tops += [pp.0, pp.1]; }
     }
-    _ = hex_edge::wall_quads(q, sf, f, id, oa, ob, ia, ib, h.floor, top, t, M_WALL, tops);
+    _ = hex_edge::wall_quads(q, sf, out.do_features, id, oa, ob, ia, ib, h.floor, top, t, M_WALL, tops);
   }
-  for i in 0..f.fe_n { _ = hex_edge::feature_quads(q, sf, f, i, t, M_FRAME, 1.0); }
-  // the rooms: the plan's walls, a storey high on every floor, each door standing open in its frame
-  plans = plan(h, ns, inner, door_wall, door_mid, INNER_WALL);
-  for st in 0..storeys {
-    z0 = h.floor + (st as float) * s.storey;
-    for pw in plans {
-      pl = sqrt((pw.bx - pw.ax) * (pw.bx - pw.ax) + (pw.by - pw.ay) * (pw.by - pw.ay)) ?? 0.0;
-      if pl < 0.05 { continue; }
-      dx = (pw.bx - pw.ax) / pl ?? 0.0;
-      dy = (pw.by - pw.ay) / pl ?? 0.0;
-      id = hex_edge::surf_straight(sf, pw.nx, pw.ny, pw.nx * pw.ax + pw.ny * pw.ay);
-      ta = hex_edge::surf_param(sf, id, pw.ax, pw.ay);
-      tb = hex_edge::surf_param(sf, id, pw.bx, pw.by);
-      doors: vector<integer> = [];
-      for dr in pw.doors {
-        da = hex_edge::surf_param(sf, id, pw.ax + dx * dr.0, pw.ay + dy * dr.0);
-        db = hex_edge::surf_param(sf, id, pw.ax + dx * dr.1, pw.ay + dy * dr.1);
-        doors += [hex_edge::feature_add(f, id, da, db, z0, z0 + DOOR_HIGH, hex_edge::FEAT_DOOR, M_LEAF)];
-      }
-      lo = if ta < tb { ta } else { tb };
-      hi = if ta < tb { tb } else { ta };
-      _ = hex_edge::wall_quads(q, sf, f, id, lo, hi, lo, hi, z0, z0 + s.storey, INNER_WALL, M_INNER);
-      for fd in doors { _ = hex_edge::feature_quads(q, sf, f, fd, INNER_WALL, M_FRAME, 1.0); }
-    }
+  for iw in inner_walls {
+    _ = hex_edge::wall_quads(q, sf, out.do_features, iw.0, iw.1, iw.2, iw.1, iw.2, iw.3, iw.3 + s.storey, INNER_WALL, M_INNER);
   }
+  // every detail's faces: the doors in their frames standing open, the windows, the gables, the
+  // chimney, the arches, the trees
+  hex_draw::details_add(ks, ctx, ds, out);
+  tex: vector<Tex> = [];
+  details_into(q, tex, ds, out);
   blocks = blocks_of(q, 0);
   // the floors inside the walls: the ground's, and one between each two storeys
   ixs: vector<float> = [for p in inner { p.0 }];
@@ -903,8 +1080,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   // the roofs, hex_roof's: on each part of four corners the demo village's gabled roof (owner,
   // 2026-12-03: as the demo, less steep, a gable over each door, a chimney); a roof garden or
   // terrace flat, walked on
-  tex: vector<Tex> = [];
-  if roof != null { roof_tex(q, tex, roof!); }
+  if roof != null { roof_tex(q, tex, roof!, out.do_roof); }
   for pt in parts {
     if roof != null { continue; }
     if false {
@@ -940,12 +1116,13 @@ fn picture_of(g: const game::Game, gs: scene3d::Scene, scratch: integer, sprite:
 }
 
 // The tile set's picture of a material by name: its plain tile, or its middle autotile piece;
-// with `what` "window" or "leaf", that one of a wall.
+// with `what` "leaf", "gable" or "chimney" that one of a wall or a roof, with "top" a tree's crown.
 fn sprite_of(g: const game::Game, name: text, what: text) -> integer {
   i = materials::named(g.mats, name);
   if i < 0 { return -1; }
   m = g.mats.list[i]!;
   t = if what == "leaf" { m.leaf } else if what == "gable" { m.gable } else if what == "chimney" { m.chimney }
+      else if what == "top" { m.top }
       else if m.tile > 0 { m.tile } else { m.pieces[4] ?? 0 };
   theme::tile_sprite(g.look, t)
 }
@@ -993,7 +1170,9 @@ fn pics(g: const game::Game, gs: scene3d::Scene, storeys: integer) -> Pics {
     caps: [for col in 0..3 { picture_of(g, gs, scratch, piece_of(g, roof_name, col)) }],
     shingles: [for col in 0..3 { picture_of(g, gs, scratch, piece_of(g, roof_name, 3 + col)) }],
     door_gable: picture_of(g, gs, scratch, sprite_of(g, tiles_name, "gable")),
-    chimney: picture_of(g, gs, scratch, sprite_of(g, tiles_name, "chimney"))
+    chimney: picture_of(g, gs, scratch, sprite_of(g, tiles_name, "chimney")),
+    tree_low: picture_of(g, gs, scratch, sprite_of(g, "oak", "")),
+    tree_top: picture_of(g, gs, scratch, sprite_of(g, "oak", "top"))
   }
 }
 
@@ -1020,6 +1199,9 @@ fn pic_for(p: const Pics, mat: integer) -> integer {
   if mat == M_DOOR_GABLE { return p.door_gable; }
   if mat == M_CHIMNEY { return p.chimney; }
   if mat == M_GABLE_END { return p.wall; }
+  if mat == M_ARCH { return p.stone; }
+  if mat == M_TREE_LOW { return p.tree_low; }
+  if mat == M_TREE_TOP { return p.tree_top; }
   p.grass
 }
 
@@ -1386,6 +1568,8 @@ fn what(mat: integer, part: integer) -> text {
   if mat == M_CHIMNEY { return "chimney"; }
   if mat == M_TERRACE { return "flat roof"; }
   if mat == M_PIN { return "a mark's pin"; }
+  if mat == M_ARCH { return "window's arch, its {piece}"; }
+  if mat == M_TREE_LOW || mat == M_TREE_TOP { return "tree"; }
   "ground"
 }
 
