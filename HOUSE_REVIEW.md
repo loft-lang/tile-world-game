@@ -29,6 +29,10 @@ Everything here that is not the owner's is **proposed** (◇), for the owner to 
 - **One house at a time.**  "No I do not want a full world, I want 1 house at the time.  And an
   easy way to switch houses from the command line.  So we build a set of them during our
   development and can change the terrain they sit in on the fly due to small JSON edits."
+- **A growing set of approved houses, moving and played in.**  "So this will become a growing set
+  of approved houses where we can store the mesh result & hex data beside of.  And we can validate
+  both the character and NPC movements through it.  Even the puzzle elements as defined in the
+  game can be present to validate interactions."
 - **A fix becomes a test.**  "Fixes to the model have to become tests when we find discrepancies
   especially if current tests lock in the wrong measurements."
 - **Pointing is already there.**  The game tracks the hero's actions and position, and a keystroke
@@ -51,6 +55,8 @@ Read in this repository on 2026-12-03 (at `a59b792`); nothing here was run.
 | The fixed view | `fixedview.loft` (F5), on `scene3d` (GPU) or `raster3d` (CPU) | the game's own camera, to compare with |
 | A free camera | SCENE_CONTRACT.md § The camera: offered by an implementation on a GPU | walking round and over; I found no use of it in the game yet ◇ to confirm |
 | A mark | F4: `MARK n`, the place, the clock, the hero's cell and height | pointing at a spot |
+| A walk played from text | `rules::play` (moves as letters), `TW_MOVES`, `TW_KEYS`; a template's `solution` (24 of the 56), played by `deal.loft` before a deal is kept | movements and puzzle elements played in a house, with no hand at the keys |
+| How each person and creature acts | TEMPLATES.md, `rules.loft` | NPC movement to run in a house |
 | A picture without a window | `tools/fixedshot.loft`, `TW_FIXEDSHOT`, `TW_SHOT` | a mark drawn again by an agent |
 | The meshes as faces | `checks/hexmesh.loft` | measuring without a window |
 | The rules | `formal/hex-houses.md`, `formal/rooms-on-ground.md`, `scripts/rule_tags.py` | what a finding is judged against |
@@ -98,8 +104,11 @@ house that looks right and cannot be walked into is a finding too.
 operations only.
 
 ```
-levels/houses/<name>.json     one house: its intent entry, its inside, its people, its ground
-levels/grounds/<name>.json    a kind of ground with a name: a list of ground operations
+levels/houses/<name>.json         one house: its intent entry, its inside, its people, its ground,
+                                  its walks
+levels/houses/<name>.approved/    what came out when the owner approved it (§ Approved): results,
+                                  never read to draw the house
+levels/grounds/<name>.json        a kind of ground with a name: a list of ground operations
 ```
 
 **A house file** is one entry of `intent.houses` at the origin, what goes into it, and the ground
@@ -120,7 +129,8 @@ it sits in:
 ```
 
 - `inside` is a seed for `deal.loft` (the deal is then under review as well), or the names of
-  templates to lay, or `"empty"`.
+  templates to lay (`"inside": ["way_window_step", "inside_stacked", "cellar_hidden_hatch"]`: the
+  game's own puzzle elements, § Moving and playing in it), or `"empty"`.
 - `turn` is steps of 30°.
 - `ground` is the list of operations, written out, or the name of a file in `levels/grounds/`
   (`"ground": "hillside"`).  Written out is what gets edited while looking; a ground worth keeping
@@ -167,9 +177,10 @@ the same view.  A file that does not read keeps the last scene and says why on t
 with the line of the file.  A key does the same by hand.
 
 **What keeps the files honest.**  A check (`checks/houses.loft` ◇) refuses a house or ground file
-that holds cells: `chunks`, `tiles`, `rows`, heights, or a `.hex.json` beside it.  The place and
-its hex version live in memory only and are never written or committed, so a change to a routine
-shows the next time the house is started.
+that holds cells: `chunks`, `tiles`, `rows`, heights.  A definition is operations and nothing
+else.  What the routines made of it is drawn from memory, so a change to a routine shows the next
+time the house is started; the copy kept at approval (below) is a record to compare with and is
+never the source of what is drawn.
 
 ## What the review draws
 
@@ -207,6 +218,57 @@ clock 41200  MARK 3  house wing_and_attic ground hillside turn 1  round eye (12.
 `tools/fixedshot.loft` does.  So "the third thing" is a picture an agent can make, before a fix
 and after it, on the ground as it was edited when the mark was made.
 
+## Moving and playing in it
+
+A house that looks right must also be walked and used right, by the hero and by the people in it.
+The house is small enough to check every way through it, which a town is not.
+
+**Walks**, written in the house's file by the names of its parts, never by cells, so they stay
+true at every turn and after a correction ◇:
+
+```json
+"walks": [
+  { "who": "hero", "from": "outside", "to": "room 2 upstairs" },
+  { "who": "hero", "from": "room 0", "to": "outside", "by": "back door" },
+  { "who": "villager 0", "runs": "its templates", "for": 120000 } ]
+```
+
+- The hero's walk is found and played by the routines the game has (the deal's walk from the town
+  to a way in is one such); an NPC's is its own templates (TEMPLATES.md) run for that long on the
+  clock.
+- A walk the owner made by hand can be kept too: the play log already holds every key with its
+  time, so `./house.sh <name> keep-walk` ◇ turns the last log into a walk of the file.
+
+**What is measured of a walk**, a sample every step, in metres:
+
+- the body is never inside a wall, of the shell or of the inside, and never passes one;
+- its height is the floor's, a stair's, or the ground's where it stands out of doors;
+- through a door, the tile inside and the hex before it are the pair the room was placed with,
+  both ways (formal/rooms-on-ground.md, RG-Opening), at every turn;
+- on the ground, each of the twelve headings is taken as the rules say;
+- the picture faces the way the body goes.  (WORLD.md: "in a turned house the hero's picture still
+  faces by the house's own ways" — known, and this would show it.)
+- an NPC ends each template where the template says, and is never left with no way on.
+
+**Puzzle elements.**  The game's own, as `inside` names them: the 56 templates of
+`levels/templates/` (a way in, the inside as left, a cellar, a find, a tunnel's mouth), laid by
+`stamp.loft` as the deal lays them.  24 carry their `solution`; the review plays it as the deal
+does (`rules::play`, the moves turned as the template lies) and the hero must end where the
+template gives: inside, or in the cellar.
+
+What the review adds to the deal's own check is the house round the puzzle:
+
+- the same element in the house at each turn and mirrored, seen in 3D while it is played;
+- a thing pushed or pulled across a door, from tiles onto hexes and back
+  (`gridroom::push_on_ground`);
+- the same on a ground that is not flat: a thing pushed out of a door onto a slope meets
+  formal/rolling-and-water.md.  ◇ Likely the richest corner: the deal checks its houses on
+  Orbury's terraces only;
+- an element against a person or a creature standing in the room (INTERACTIONS.md).
+
+Seen in the window, a walk and a solution are played at the game's pace with a key to step them;
+in the measured report they run without one.
+
 ## Measured beside it: what needs no eye
 
 The walk finds what looks wrong.  Some things are wrong whatever they look like, and are measured
@@ -229,9 +291,40 @@ once, so a fix made while looking at one house is checked against all of them.
   indoors is as high as a storey outside.
 - **Who and what is in it.**  Each person and thing stands on a floor, inside the walls, clear of
   them.
+- **Its walks and its puzzle elements** (§ Moving and playing in it): each walk arrives, each
+  solution ends where its template gives.
 
 A number here is judged against a rule in `formal/`.  Where there is no rule to judge it against,
 that is the finding: a rule is missing, and the owner rules it.
+
+## Approved: what is kept beside a house
+
+The set is a set of **approved** houses.  A house is approved by the owner, on a ground at a turn,
+after walking it; `./house.sh <name> approve` ◇ then writes beside it what the routines made:
+
+```
+levels/houses/wing_and_attic.approved/
+  hillside-turn1.hex.json     the hex data: the cells, the heights, the house as the view reads it
+  hillside-turn1.faces        the mesh, every face (as `checks/hexmesh.loft dump` writes them)
+  hillside-turn1.walks        each walk's way, a line a step, and where each solution ended
+  hillside-turn1.<view>.png   the picture from each named viewpoint
+  hillside-turn1.json         when, by whom, on which libraries (`loft.lock`), and the marks closed
+```
+
+- **A record, not a source.**  The house is always drawn from its operations.  The check makes it
+  again and compares: the hex data, the faces and the walks byte for byte (as
+  `levels/orbury.hex.json` is compared today), the pictures as `tools/fixedshot.loft` compares.
+- **A difference is shown, never settled by the one who made it.**  It is a break, or it is a
+  correction that changes an approved house.  The check prints what moved, in metres and by wall,
+  and a correction's commit names its finding.  ◇ The approved files are written only by
+  `approve`, on the owner's word; an agent's fix that changes one leaves the house **reopened**,
+  with the difference, for the owner to look at again.  This is the rule that keeps a wrong
+  measurement from being stored a second time.
+- **A house has a state** that `./house.sh` lists: unwalked, open (marks without a verdict),
+  approved (on which grounds and turns), reopened.
+- **Approved houses are the stable base.**  Fewer are worth more: an approved house is one whose
+  mesh, fit, walks and puzzle elements have all been looked at.  A new routine is shown on a new
+  house, and the old ones say whether it disturbed anything.
 
 ## From a finding to a test
 
@@ -286,10 +379,16 @@ shows the difference in Orbury as that rule already asks.
 - **R5. The mark and its picture.**  F4's longer line; `tools/reviewshot.loft`.
 - **R6. The first walks.**  The owner walks each house of the set on the grounds that matter for it, and marks.  Each mark gets its verdict
   (§ From a finding to a test).  This step is the purpose; R0 to R5 are what it needs.
-- **R7. What was approved is kept.**  ◇ Once a house has been walked on a ground and found right, the pictures
-  from its named viewpoints are kept and compared after each change, as `tools/fixedshot.loft`
-  compares a frame with the same moment built fresh.  The owner's judgement is then asked once a
-  house, not once a change.
+- **R7. Approved, and kept.**  `approve`, the files beside the house, the check that makes each
+  approved house again and compares, the states.  The owner's judgement is then asked once a
+  house, and again only where a change reaches it.
+- **R8. Walks.**  The walks of a house's file, the hero's and the people's, measured and seen;
+  a hand-made walk kept from the play log.
+- **R9. Puzzle elements.**  Templates named in `inside`, their solutions played in the house at
+  every turn and on other grounds; things across a door, and onto a slope.
+
+◇ R8 and R9 need only R0 to R3 and can come before the cameras of R4, if movement is the more
+pressing question.
 
 R1's report and R2's first sight may each give findings enough to pause the later steps for; that
 is the plan working, not a delay.
@@ -298,6 +397,9 @@ is the plan working, not a delay.
 
 - Orbury's houses by reference, or copied so the review can ask more of a house than the town
   does.
+- Who may approve: the owner only, as proposed, or an agent for a difference below some bound.
+- Whether the pictures are kept in the repository beside the houses (they grow with every house,
+  ground and turn) or only the hex data, the faces and the walks.
 - Whether the file is read again by itself when it changes, or only at a key.
 - An even `slope` as a new ground routine and rule, or only what terraces and hills already make.
 - The bound on the step at a door.
