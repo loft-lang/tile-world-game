@@ -6,6 +6,7 @@
 #   ./house.sh              # house 8 of Orbury: two rooms, a door, four windows, a flat roof
 #   ./house.sh 4            # another of Orbury's houses (0 .. 20)
 #   ./house.sh 8 orbury     # a house of a place's hex version (levels/<place>.hex.json)
+#   ./house.sh 8 orbury flat   # on flat ground; the default is a hill rising behind the house
 #   TW_GPU=gl ./house.sh    # through OpenGL on a Mac (Metal otherwise); TW_FULL=1 the whole screen
 #   TW_EYE="70 -57 4.2 100" ./house.sh   # stand there (x y eye-height yaw), as a mark gives it
 #

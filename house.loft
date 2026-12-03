@@ -11,7 +11,8 @@
 // front door, rooms either side, each with its door on the hall), their walls clear of every
 // door and window (owner, 2026-12-03).  The body walks swept against every wall, frame and leaf.
 //
-//   ./house.sh [HOUSE] [PLACE]     # the house's number in the place's hex file (8), the place (orbury)
+//   ./house.sh [HOUSE] [PLACE] [GROUND]   # the house's number in the place's hex file (8), the place
+//                                          # (orbury), the ground: hill (the default) or flat
 //
 // The keys and the camera are the game's first-person view's (render3d.loft, roaming free): W or
 // the up arrow walks the way the eye looks and S or the down arrow back, A or the left arrow and D
@@ -21,7 +22,7 @@
 // what is seen (a line in house-marks.txt and on the terminal); Esc ends.
 //
 // Not yet (LIBRARY_MOVE.md § Order): the house from its intent's operations (R0 reads the house as
-// the port made it, levels/<place>.hex.json); ground other than flat (R1); rooms in a house that
+// the port made it, levels/<place>.hex.json); grounds but a hill behind the house and flat (R1); rooms in a house that
 // is not a rectangle (left one room); an attic's gables and a wing's roof meeting the house's
 // (each part has its own hip); stairs (an upper floor is seen and not reached); people and
 // furniture (R3).
@@ -37,6 +38,8 @@ use scene3d;
 use imaging;
 use hex_edge;
 use hex_roof;
+use hex_field;
+use hex_ground;
 use playlog;
 
 /// A picture spans this much of a face each way, in metres (as the game's 3D view lays them).
@@ -51,8 +54,19 @@ const WALK = 1.5 / 0.14;
 const TURN = 180.0;
 /// The field of view, the game's (render3d.loft FIELD): degrees high.
 const FIELD = 70.0;
-/// How far round the house the ground reaches, in metres.
-const GROUND = 24.0;
+/// The ground: a hex step (as the game's: 1.5 m), how far round the house it reaches, how far round
+/// a seated house it blends back to its own height (hexsizes.json's seat_blend).
+const STEP_M = 1.5;
+const REACH = 30.0;
+const SEAT_BLEND = 2.5;
+/// The hill the house stands into (owner, 2026-12-03: higher than the house's foot at the back,
+/// lower at the front): its top HILL_BEHIND behind the back wall, HILL_RADIUS from its top to its
+/// foot, the ground HILL_BACK over the walls' foot at the back wall and HILL_FRONT under it at
+/// the front wall, before the house is seated in it.
+const HILL_BEHIND = 6.0;
+const HILL_RADIUS = 30.0;
+const HILL_BACK = 1.2;
+const HILL_FRONT = 0.8;
 /// How high a door and a window are, and how high a window's sill stands, over its storey's floor.
 const DOOR_HIGH = 2.1;
 const SILL = 0.9;
@@ -127,7 +141,9 @@ struct Built {
   ground: float,
   start: (float, float, float),
   cx: float,
-  cy: float
+  cy: float,
+  /// The ground round the house, hex_ground's: walked on outside the walls.
+  gr: hex_ground::Ground
 }
 
 // --- Laying the house out from its record ---
@@ -402,7 +418,131 @@ fn split_at(deep: float, side: const vector<(float, float)>, ht: float) -> float
 // terrace, which are walked on (owner, 2026-12-03: a proper roof).
 fn hipped(kind: integer) -> boolean { kind != 1 && kind != 4 }
 
-fn build(s: const hexscene::Scene, h: const hexscene::House) -> Built {
+// How far (x, y) lies from the nearest side of the outline.
+fn outline_distance(xs: const vector<float>, ys: const vector<float>, x: float, y: float) -> float {
+  n = len(xs);
+  best = 1000000.0;
+  for i in 0..n {
+    j = (i + n - 1) % n ?? 0;
+    ax = xs[j] ?? 0.0; ay = ys[j] ?? 0.0;
+    dx = (xs[i] ?? 0.0) - ax;
+    dy = (ys[i] ?? 0.0) - ay;
+    l2 = dx * dx + dy * dy;
+    t = ((x - ax) * dx + (y - ay) * dy) / l2 ?? 0.0;
+    if t < 0.0 { t = 0.0; }
+    if t > 1.0 { t = 1.0; }
+    ex = x - ax - dx * t;
+    ey = y - ay - dy * t;
+    d = sqrt(ex * ex + ey * ey) ?? 0.0;
+    if d < best { best = d; }
+  }
+  best
+}
+
+// How high a round hill of height 1 stands `d` from its top, HILL_RADIUS to its foot (hex_ground's
+// ground_hill: a cosine).
+fn hill_at(d: float) -> float {
+  if d >= HILL_RADIUS { return 0.0; }
+  0.5 * (1.0 + cos(PI * d / HILL_RADIUS))
+}
+
+// The ground round the house, hex_ground's, and the house seated in it (@FR-HG-Seat): `name` "flat"
+// is level at the walls' foot; "hill" (the default) a round hill behind the house, made as high
+// as puts the ground HILL_BACK over the walls' foot at the middle of the back wall and HILL_FRONT
+// under it at the front's.  `outer` is the outline's outer corners, `front` the door's wall.
+fn ground_for(h: const hexscene::House, outer: const vector<(float, float)>, ns: const vector<(float, float)>,
+              front: integer, name: text, storey: float) -> hex_ground::Ground {
+  xs: vector<float> = [for p in outer { p.0 }];
+  ys: vector<float> = [for p in outer { p.1 }];
+  lo_x = xs[0] ?? 0.0; hi_x = lo_x; lo_y = ys[0] ?? 0.0; hi_y = lo_y;
+  cx = 0.0;
+  cy = 0.0;
+  for p in outer {
+    if p.0 < lo_x { lo_x = p.0; }
+    if p.0 > hi_x { hi_x = p.0; }
+    if p.1 < lo_y { lo_y = p.1; }
+    if p.1 > hi_y { hi_y = p.1; }
+    cx += p.0 / (len(outer) as float) ?? 0.0;
+    cy += p.1 / (len(outer) as float) ?? 0.0;
+  }
+  c0 = hex_ground::ground_cell_near(STEP_M, lo_x - REACH, lo_y - REACH);
+  c1 = hex_ground::ground_cell_near(STEP_M, hi_x + REACH, hi_y + REACH);
+  q0 = c0.0 - 1;
+  r0 = c0.1 - 1;
+  w = c1.0 - q0 + 2;
+  hh = c1.1 - r0 + 2;
+  g = hex_ground::ground_new(q0, r0, w, hh, STEP_M, 0);
+  level = h.base;
+  rise = 0.0;
+  top = (cx, cy);
+  if name != "flat" {
+    // the hill's top behind the back wall, along the way from the front wall inward
+    nf = ns[if front >= 0 { front } else { 0 }] ?? (0.0, -1.0);
+    back = 0.0;
+    fore = 0.0;
+    for p in outer {
+      d = (p.0 - cx) * (0.0 - nf.0) + (p.1 - cy) * (0.0 - nf.1);
+      if d > back { back = d; }
+      if 0.0 - d > fore { fore = 0.0 - d; }
+    }
+    top = (cx - nf.0 * (back + HILL_BEHIND), cy - nf.1 * (back + HILL_BEHIND));
+    at_back = hill_at(HILL_BEHIND);
+    at_front = hill_at(HILL_BEHIND + back + fore);
+    rise = (HILL_BACK + HILL_FRONT) / (at_back - at_front) ?? 0.0;
+    level = h.base + HILL_BACK - rise * at_back;
+  }
+  for r in r0..r0 + hh { for q in q0..q0 + w { hex_field::height_set(g.gr_heights, q, r, level); } }
+  if rise > 0.0 { hex_ground::ground_hill(g, top.0, top.1, HILL_RADIUS, rise); }
+  // the house seated: its cells — those inside its outline and those its walls stand on, within half
+  // a step of their outer faces — at its walls' foot, the ground blended back round it.  Only the
+  // cells inside left the walls' outer half on blending ground: 0.56 m under the threshold at the
+  // front door on the hill, a step no one takes
+  cells = hex_field::hexset_chunk(q0, r0, w, hh);
+  for r in r0..r0 + hh {
+    for q in q0..q0 + w {
+      cc = hex_ground::ground_centre(STEP_M, q, r);
+      if inside(xs, ys, cc.0, cc.1) || outline_distance(xs, ys, cc.0, cc.1) < STEP_M * 0.5 {
+        hex_field::hexset_set(cells, q, r, true);
+      }
+    }
+  }
+  _ = hex_ground::ground_seat(g, cells, h.base, hex_ground::ground_measures(storey, 6.0, 2.5, SEAT_BLEND));
+  g
+}
+
+// The ground as quads: each cell a fan of six triangles from its centre to its corners, at
+// hex_ground's heights (a triangle a quad with its last corner twice).
+fn ground_quads(q: hex_edge::Quads, g: const hex_ground::Ground) {
+  kx = g.gr_step * 0.5;
+  my = g.gr_step * 0.28867513459481287;
+  for r in g.gr_r0..g.gr_r0 + g.gr_h {
+    for qq in g.gr_q0..g.gr_q0 + g.gr_w {
+      c = hex_ground::ground_centre(g.gr_step, qq, r);
+      z = hex_field::height_get(g.gr_heights, qq, r);
+      k = hex_field::lattice_k(qq, r);
+      m = hex_field::lattice_m(qq, r);
+      for j in 0..6 {
+        j1 = (j + 1) % 6 ?? 0;
+        ak = hex_field::corner_k(j);
+        am = hex_field::corner_m(j);
+        bk = hex_field::corner_k(j1);
+        bm = hex_field::corner_m(j1);
+        ax = c.0 + (ak as float) * kx;
+        ay = c.1 + (am as float) * my;
+        az = hex_ground::ground_corner_height(g, k + ak, m + am);
+        bx = c.0 + (bk as float) * kx;
+        by = c.1 + (bm as float) * my;
+        bz = hex_ground::ground_corner_height(g, k + bk, m + bm);
+        q.qd_xyz += [c.0, c.1, z, ax, ay, az, bx, by, bz, bx, by, bz];
+        q.qd_mat += [M_GRASS];
+        q.qd_part += [hex_edge::PART_TOP];
+        q.qd_n += 1;
+      }
+    }
+  }
+}
+
+fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) -> Built {
   q = hex_edge::quads_new();
   sf = hex_edge::surfaces_new();
   f = hex_edge::features_new();
@@ -474,8 +614,11 @@ fn build(s: const hexscene::Scene, h: const hexscene::House) -> Built {
       }
     }
   }
-  // the outer walls: stone from their foot to the floor, then their own up to the eaves (and, under
-  // a roof that is walked on, the low wall carried past them)
+  // the ground, and the house seated in it
+  gr = ground_for(h, outer, ns, door_wall, ground_name, s.storey);
+  // the outer walls: stone from their foot to the floor — their foot as low as the lowest ground
+  // along them (@FR-HG-Seat), under the walls' foot where the ground falls away — then their own up
+  // to the eaves (and, under a roof that is walked on, the low wall carried past them)
   pitched = if len(h.parts) > 0 { hipped((h.parts[0] ?? hexscene::Part { xs: [], ys: [], top: 0.0, roof: 0 }).roof) } else { h.roof == 0 };
   for i in 0..n {
     id = ids[i] ?? 0;
@@ -490,7 +633,16 @@ fn build(s: const hexscene::Scene, h: const hexscene::House) -> Built {
       (ia, ib) = (ib, ia);
     }
     top = (h.tops[i] ?? h.top) + (if pitched { 0.0 } else { h.rims[i] ?? 0.0 });
-    _ = hex_edge::wall_quads(q, sf, f, id, oa, ob, ia, ib, h.base, h.floor, t, M_STONE);
+    foot = h.base;
+    oj = outer[j] ?? (0.0, 0.0);
+    oi = outer[i] ?? (0.0, 0.0);
+    nw = ns[i] ?? (0.0, 0.0);
+    for k in 0..21 {
+      fk = (k as float) / 20.0 ?? 0.0;
+      gz = hex_ground::ground_height_at(gr, oj.0 + (oi.0 - oj.0) * fk + nw.0 * 0.05, oj.1 + (oi.1 - oj.1) * fk + nw.1 * 0.05);
+      if gz - 0.1 < foot { foot = gz - 0.1; }
+    }
+    _ = hex_edge::wall_quads(q, sf, f, id, oa, ob, ia, ib, foot, h.floor, t, M_STONE);
     _ = hex_edge::wall_quads(q, sf, f, id, oa, ob, ia, ib, h.floor, top, t, M_WALL);
   }
   for i in 0..f.fe_n { _ = hex_edge::feature_quads(q, sf, f, i, t, M_FRAME, 1.0); }
@@ -555,18 +707,17 @@ fn build(s: const hexscene::Scene, h: const hexscene::House) -> Built {
   }
   // a ceiling under the top floor's roof
   flat(q, ixs, iys, [for _ in ixs { h.top }], M_CEILING, hex_edge::PART_TOP);
-  // the ground: flat at the walls' foot, round the house
+  // the ground, drawn
+  ground_quads(q, gr);
   cx = 0.0;
   cy = 0.0;
   for i in 0..n {
     cx += (h.xs[i] ?? 0.0) / (n as float) ?? 0.0;
     cy += (h.ys[i] ?? 0.0) / (n as float) ?? 0.0;
   }
-  r = GROUND;
-  flat(q, [cx - r, cx + r, cx + r, cx - r], [cy - r, cy - r, cy + r, cy + r], [h.base, h.base, h.base, h.base], M_GRASS, hex_edge::PART_TOP);
   if !have_door { start = (cx, cy - 10.0, 0.0); }
   Built { q: q, blocks: blocks, inner_xs: ixs, inner_ys: iys, floor: h.floor, ground: h.base,
-          start: start, cx: cx, cy: cy }
+          start: start, cx: cx, cy: cy, gr: gr }
 }
 
 // --- Pictures and faces for the scene ---
@@ -760,7 +911,7 @@ fn push_out(b: const Built, x: float, y: float, feet: float) -> (float, float) {
 
 // The height the feet stand at: the floor inside the walls, the ground outside.
 fn feet_at(b: const Built, x: float, y: float) -> float {
-  if inside(b.inner_xs, b.inner_ys, x, y) { b.floor } else { b.ground }
+  if inside(b.inner_xs, b.inner_ys, x, y) { b.floor } else { hex_ground::ground_height_at(b.gr, x, y) }
 }
 
 // --- Pointing: what F4 marks ---
@@ -894,7 +1045,9 @@ fn main(args: vector<text>) {
     return;
   }
   h = s.houses[which]!;
-  b = build(s, h);
+  // the ground the house stands in: "hill" (the default) or "flat"
+  ground_name = args[2] ?? "hill";
+  b = build(s, h, ground_name);
   storeys = round((h.top - h.floor) / s.storey ?? 1.0) as integer;
   // the window: through Metal on a Mac (TW_GPU=gl for OpenGL), the whole screen with TW_FULL=1
   on_gpu = env_variable("TW_GPU") ?? "";
