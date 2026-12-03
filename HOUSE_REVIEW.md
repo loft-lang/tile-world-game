@@ -302,9 +302,12 @@ that is the finding: a rule is missing, and the owner rules it.
 
 ## Approved: a house in git, with its data beside it
 
-**There is no approving step.**  A house in git is an approved house; the owner commits a house
-when he has walked it and found it right, and no one else commits one.  Nothing is marked, no
-command is run, no state is kept beside git's own.
+**There is no approving step.**  A house in git is an approved house: it is committed on the
+owner's order, when he has walked it and found it right, and never otherwise.  Nothing is marked,
+no command is run, no state is kept beside git's own.  "The approvals will be visible in git
+because I will order the commits and changes to the libs and game will show up as git diffs on
+older houses when they are verified" (owner).  So `git log -- levels/houses` is the history of
+what was approved and when, and a commit there says in its first line which house on which ground.
 
 **The data is free.**  Each time the game builds a house from its file (at start, and again after
 an edit) it writes beside it what it built, the very data the scene on the screen is made from:
@@ -340,14 +343,17 @@ keeping on a second ground is a second file (`wing_and_attic_hollow.json`, its `
 | committed, the data unchanged | approved |
 | committed, the data changed | a routine now makes it otherwise: `git diff` is what moved, for the owner to look at |
 
-- **A record, not a source.**  The house is always drawn from its operations.  The check
-  (`checks/houses.loft`) makes every committed house again and compares its data byte for byte,
-  as `levels/orbury.hex.json` is compared today; it prints what moved, in metres and by wall.
-- **The one rule for an agent** ◇: it never commits a file under `levels/houses/`.  A fix that
-  changes an approved house's data fails the check and leaves the difference in the working tree;
-  the fix's commit names its finding and says which houses it moves, and the owner starts those
-  houses, looks, and commits their data himself.  This is what keeps a wrong measurement from
-  being stored a second time, and it costs the owner one look at each house a correction reaches.
+- **A record, not a source.**  The house is always drawn from its operations.
+- **Verifying writes; git shows.**  `checks/houses.loft` builds every committed house again and
+  writes its data where it lies, as starting the house does.  A change to a library or to the game
+  that reaches an older house is then a `git diff` on that house's data, and nothing else is: no
+  report to read beside it.  The check also prints what moved in metres and by wall, and fails
+  while any committed house differs, so a change cannot pass unseen.
+- **A difference is committed on the owner's order, like a house** ◇.  An agent that fixes a
+  routine runs the check, leaves the differences in the working tree, and says in its fix which
+  houses moved and for which finding; it does not commit them on its own.  The owner looks at
+  those houses and orders the commit, or orders the fix undone.  This is what keeps a wrong
+  measurement from being stored a second time.
 - **Approved houses are the stable base.**  An approved house is one whose mesh, fit, walks and
   puzzle elements have all been looked at.  A new routine is shown on a new house, and the old
   ones say whether it disturbed anything.
