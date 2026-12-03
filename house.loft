@@ -599,7 +599,7 @@ fn tex_add(tex: vector<Tex>, q: hex_edge::Quads, mat: integer, pick: integer, pt
 // (`doors`, their middles) a small gable stands out of the roof's slope; a chimney stands a cell and
 // a half in from the roof's first end, on the slope the first door is under, just below the ridge.
 fn gable_roof(q: hex_edge::Quads, tex: vector<Tex>, pt: const hexscene::Part, half: float, storey: float,
-              doors: const vector<(float, float)>) {
+              floor_z: float, doors: const vector<(float, float)>) {
   e0 = ((pt.xs[1] ?? 0.0) - (pt.xs[0] ?? 0.0), (pt.ys[1] ?? 0.0) - (pt.ys[0] ?? 0.0));
   e1 = ((pt.xs[2] ?? 0.0) - (pt.xs[1] ?? 0.0), (pt.ys[2] ?? 0.0) - (pt.ys[1] ?? 0.0));
   l0 = sqrt(e0.0 * e0.0 + e0.1 * e0.1) ?? 0.0;
@@ -625,25 +625,68 @@ fn gable_roof(q: hex_edge::Quads, tex: vector<Tex>, pt: const hexscene::Part, ha
     y = cy + uy * a + vy * b;
     (x, y, hex_roof::roof_eval(fit, x, y))
   };
-  // the slopes, a tile a cell along and a cell out from the ridge: the cap row at the ridge
+  // the doors in a long wall, each with a small gable over it: (along, the side it is on)
+  gables: vector<(float, float)> = [];
+  front_side = 1.0;
+  for dm in doors {
+    da = (dm.0 - cx) * ux + (dm.1 - cy) * uy;
+    db = (dm.0 - cx) * vx + (dm.1 - cy) * vy;
+    if (if db < 0.0 { 0.0 - db } else { db }) < short * 0.5 - 0.2 { continue; }
+    sd = if db > 0.0 { 1.0 } else { -1.0 };
+    if len(gables) == 0 { front_side = sd; }
+    gables += [(da, sd)];
+  }
+  // a gable's half width on the wall, and its roof's past the wall's face: the gap its roof makes in
+  // the main roof's eaves (owner, 2026-12-03: a gap of the same size, nothing of the roof in front)
+  gw = TILE * 0.5;
+  gout = gw + ROOF_OVER;
+  // the slopes, tiles a cell along and a cell out from the ridge (the cap row at the ridge), cut where
+  // the walls' faces run and where a gable's roof stands, a tile's picture kept where it is cut
   na = ceil(2.0 * span_a / TILE ?? 1.0) as integer;
-  nb = ceil(span_b / TILE ?? 1.0) as integer;
+  acut: vector<float> = [];
+  for i in 0..na + 1 {
+    av = 0.0 - span_a + (i as float) * TILE;
+    acut += [if av < span_a { av } else { span_a }];
+  }
+  for gb in gables {
+    for av in [gb.0 - gout, gb.0 + gout] { if av > 0.0 - span_a && av < span_a { acut += [av]; } }
+  }
+  acut.sort();
+  rcut: vector<float> = [wall_b, span_b];
+  rk = 0.0;
+  while rk < span_b - 0.0001 {
+    if rk < wall_b - 0.0001 || rk > wall_b + 0.0001 { rcut += [rk]; }
+    rk += TILE;
+  }
+  rcut.sort();
   for side in [1.0, -1.0] {
-    for i in 0..na {
-      a0 = 0.0 - span_a + (i as float) * TILE;
-      a1 = if a0 + TILE < span_a { a0 + TILE } else { span_a };
-      col = if i == 0 { 0 } else if i == na - 1 { 2 } else { 1 };
-      for j in 0..nb {
-        r0 = (j as float) * TILE;
-        r1 = if r0 + TILE < span_b { r0 + TILE } else { span_b };
+    for i in 0..len(acut) - 1 {
+      a0 = acut[i] ?? 0.0;
+      a1 = acut[i + 1] ?? a0;
+      if a1 - a0 < 0.0001 { continue; }
+      am = (a0 + a1) * 0.5;
+      cell = floor((am + span_a) / TILE ?? 0.0);
+      ci = cell as integer;
+      col = if ci == 0 { 0 } else if ci >= na - 1 { 2 } else { 1 };
+      ua0 = (a0 + span_a) / TILE - cell ?? 0.0;
+      ua1 = (a1 + span_a) / TILE - cell ?? 1.0;
+      in_gap = false;
+      for gb in gables { if gb.1 == side && am > gb.0 - gout && am < gb.0 + gout { in_gap = true; } }
+      for j in 0..len(rcut) - 1 {
+        r0 = rcut[j] ?? 0.0;
+        r1 = rcut[j + 1] ?? r0;
+        if r1 - r0 < 0.0001 { continue; }
+        // in front of the wall's face, inside a gable's roof: the gap
+        if in_gap && r0 >= wall_b - 0.0001 { continue; }
+        row = floor(((r0 + r1) * 0.5) / TILE ?? 0.0);
+        va0 = r0 / TILE - row ?? 0.0;
+        va1 = r1 / TILE - row ?? 1.0;
         p0 = at(a0, side * r0);
         p1 = at(a1, side * r0);
         p2 = at(a1, side * r1);
         p3 = at(a0, side * r1);
-        uw = (a1 - a0) / TILE ?? 1.0;
-        vw = (r1 - r0) / TILE ?? 1.0;
-        tex_add(tex, q, (if j == 0 { M_CAP } else { M_SHINGLE }) + col, M_ROOF,
-                [p0.0, p0.1, p0.2, 0.0, 0.0, p1.0, p1.1, p1.2, uw, 0.0, p2.0, p2.1, p2.2, uw, vw, p3.0, p3.1, p3.2, 0.0, vw], 1.0);
+        tex_add(tex, q, (if row < 0.5 { M_CAP } else { M_SHINGLE }) + col, M_ROOF,
+                [p0.0, p0.1, p0.2, ua0, va0, p1.0, p1.1, p1.2, ua1, va0, p2.0, p2.1, p2.2, ua1, va1, p3.0, p3.1, p3.2, ua0, va1], 1.0);
       }
     }
   }
@@ -663,28 +706,71 @@ fn gable_roof(q: hex_edge::Quads, tex: vector<Tex>, pt: const hexscene::Part, ha
                t0.0, t0.1, t0.2, 0.0, 1.0 - (t0.2 - pt.top) / storey ?? 0.0], 0.8);
     }
   }
-  // over a door in a long wall, a small gable standing out of the roof's slope: its front over the
-  // roof's edge, a cell wide, its two slopes running back level at its peak to where the roof has
-  // risen as high, so its valleys lie on the roof
-  front_side = 1.0;
-  have_front = false;
-  for d in doors {
-    da = (d.0 - cx) * ux + (d.1 - cy) * uy;
-    db = (d.0 - cx) * vx + (d.1 - cy) * vy;
-    if (if db < 0.0 { 0.0 - db } else { db }) < short * 0.5 - 0.2 { continue; }
-    sd = if db > 0.0 { 1.0 } else { -1.0 };
-    if !have_front {
-      front_side = sd;
-      have_front = true;
+  // over each door in a long wall a small gable (owner, 2026-12-03): the house's wall carried on up
+  // from the door to the gable's peak, smooth, in the wall's own plane and picture; the gable's roof
+  // a ridge level at its peak from ROOF_OVER in front of the wall back to where the main roof has
+  // risen as high, its two slopes running down to its eaves in front of the wall and, behind the
+  // wall's face, to valleys on the main roof — where in front of the wall the main roof has its gap
+  peak_up = DOOR_GABLE;
+  sg = peak_up / gw ?? 1.0;
+  for gb in gables {
+    da = gb.0;
+    sd = gb.1;
+    top = pt.top;
+    peak = top + peak_up;
+    rb = wall_b - peak_up / slope ?? 0.0;
+    pp = fn(a: float, r: float, z: float) -> (float, float, float) { (cx + ux * a + vx * sd * r, cy + uy * a + vy * sd * r, z) };
+    // the wall: pieces cut on the wall's picture grid (a cell along it, as wall_faces lays the wall
+    // below) and at the peak, each from the wall's top up to the gable's two edges
+    nxw = vx * sd;
+    nyw = vy * sd;
+    rx = 0.0 - nyw;
+    ry = nxw;
+    sdir = ux * rx + uy * ry;
+    s_of = fn(a: float) -> float { (cx + ux * a) * rx + (cy + uy * a) * ry };
+    cuts: vector<float> = [da - gw, da, da + gw];
+    s_lo = s_of(da - gw);
+    s_hi = s_of(da + gw);
+    if s_lo > s_hi { (s_lo, s_hi) = (s_hi, s_lo); }
+    kk = ceil(s_lo / TILE ?? 0.0);
+    while kk * TILE < s_hi - 0.0001 {
+      if kk * TILE > s_lo + 0.0001 { cuts += [da + (kk * TILE - s_of(da)) * sdir]; }
+      kk += 1.0;
     }
-    f0 = at(da - TILE * 0.5, sd * span_b);
-    f1 = at(da + TILE * 0.5, sd * span_b);
-    tip = at(da, sd * span_b);
-    peak = f0.2 + DOOR_GABLE;
-    back = at(da, sd * (span_b - DOOR_GABLE / slope ?? 0.0));
-    tex_add(tex, q, M_DOOR_GABLE, M_DOOR_GABLE, [f0.0, f0.1, f0.2, 0.0, 0.78, tip.0, tip.1, peak, 0.5, 0.45, f1.0, f1.1, f1.2, 1.0, 0.78], 0.9);
-    tex_add(tex, q, M_SHINGLE + 1, M_ROOF, [f0.0, f0.1, f0.2, 0.0, 1.0, tip.0, tip.1, peak, 0.5, 0.0, back.0, back.1, peak, 1.0, 0.0], 1.0);
-    tex_add(tex, q, M_SHINGLE + 1, M_ROOF, [f1.0, f1.1, f1.2, 1.0, 1.0, back.0, back.1, peak, 0.0, 0.0, tip.0, tip.1, peak, 0.5, 0.0], 0.85);
+    cuts.sort();
+    for i in 0..len(cuts) - 1 {
+      aa = cuts[i] ?? da;
+      ab = cuts[i + 1] ?? da;
+      if ab - aa < 0.0001 { continue; }
+      // the corners in the wall's own order (along its picture's grid), so the face looks out
+      if sdir < 0.0 { (aa, ab) = (ab, aa); }
+      ha = peak - sg * (if aa > da { aa - da } else { da - aa });
+      hb = peak - sg * (if ab > da { ab - da } else { da - ab });
+      cell = floor(((s_of(aa) + s_of(ab)) * 0.5) / TILE ?? 0.0);
+      ua = s_of(aa) / TILE - cell ?? 0.0;
+      ub = s_of(ab) / TILE - cell ?? 1.0;
+      band = floor_z + (floor((top + 0.01 - floor_z) / storey ?? 0.0) + 1.0) * storey;
+      w0 = pp(aa, wall_b, top);
+      w1 = pp(ab, wall_b, top);
+      tex_add(tex, q, M_GABLE_END, M_DOOR_GABLE,
+              [w0.0, w0.1, top, ua, (band - top) / storey ?? 1.0, w1.0, w1.1, top, ub, (band - top) / storey ?? 1.0,
+               w1.0, w1.1, hb, ub, (band - hb) / storey ?? 0.0, w0.0, w0.1, ha, ua, (band - ha) / storey ?? 0.0], 1.0);
+    }
+    // its roof, each side: in front of the wall from the ridge out to its eave, behind the wall's
+    // face from the ridge down to the valley on the main roof
+    for e in [-1.0, 1.0] {
+      f0 = pp(da, wall_b + ROOF_OVER, peak);
+      f1 = pp(da + e * gout, wall_b + ROOF_OVER, peak - sg * gout);
+      f2 = pp(da + e * gout, wall_b, peak - sg * gout);
+      f3 = pp(da, wall_b, peak);
+      tex_add(tex, q, M_SHINGLE + 1, M_ROOF,
+              [f0.0, f0.1, f0.2, 0.0, 0.0, f1.0, f1.1, f1.2, 1.0, 0.0, f2.0, f2.1, f2.2, 1.0, 0.25, f3.0, f3.1, f3.2, 0.0, 0.25], if e > 0.0 { 1.0 } else { 0.85 });
+      v0 = pp(da, wall_b, peak);
+      v1 = pp(da + e * gw, wall_b, top);
+      v2 = pp(da, rb, peak);
+      tex_add(tex, q, M_SHINGLE + 1, M_ROOF,
+              [v0.0, v0.1, v0.2, 0.0, 0.25, v1.0, v1.1, v1.2, 0.67, 0.25, v2.0, v2.1, v2.2, 0.0, 1.0], if e > 0.0 { 1.0 } else { 0.85 });
+    }
   }
   // a chimney, a cell and a half in from the roof's first end, just under the ridge on the front's slope
   if long >= 2.0 * TILE {
@@ -852,7 +938,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   parts = if len(h.parts) > 0 { h.parts } else { [hexscene::Part { xs: h.xs, ys: h.ys, top: h.top, roof: h.roof }] };
   for pt in parts {
     if len(pt.xs) == 4 && hipped(pt.roof) {
-      gable_roof(q, tex, pt, half, s.storey, door_mids);
+      gable_roof(q, tex, pt, half, s.storey, h.floor, door_mids);
     } else {
       rz = pt.top + (if pt.roof == 4 { 0.05 } else { 0.3 });
       fit = hex_roof::RoofFit { rf_kind: hex_roof::ROOF_PLANE, rf_x: 0.0, rf_y: 0.0, rf_z: rz, rf_slope: 0.0, rf_res: 0.0 };
@@ -1028,11 +1114,19 @@ fn ground_faces(out: vector<single>, b: const Built, pic: integer) {
 fn tex_faces(out: vector<single>, t: const Tex, b: const Built, pic: integer) {
   n = len(t.pts) / 5;
   if n < 3 { return; }
-  ux = (t.pts[5] ?? 0.0) - (t.pts[0] ?? 0.0); uy = (t.pts[6] ?? 0.0) - (t.pts[1] ?? 0.0); uz = (t.pts[7] ?? 0.0) - (t.pts[2] ?? 0.0);
-  vx = (t.pts[10] ?? 0.0) - (t.pts[0] ?? 0.0); vy = (t.pts[11] ?? 0.0) - (t.pts[1] ?? 0.0); vz = (t.pts[12] ?? 0.0) - (t.pts[2] ?? 0.0);
-  nx = uy * vz - uz * vy;
-  ny = uz * vx - ux * vz;
-  nz = ux * vy - uy * vx;
+  // its normal over all its corners (Newell's): a face with two corners in one place (a triangle
+  // given as a quad) has no normal from its first three, and was dropped
+  nx = 0.0;
+  ny = 0.0;
+  nz = 0.0;
+  for k in 0..n {
+    m = (k + 1) % n ?? 0;
+    x0 = t.pts[k * 5] ?? 0.0; y0 = t.pts[k * 5 + 1] ?? 0.0; z0 = t.pts[k * 5 + 2] ?? 0.0;
+    x1 = t.pts[m * 5] ?? 0.0; y1 = t.pts[m * 5 + 1] ?? 0.0; z1 = t.pts[m * 5 + 2] ?? 0.0;
+    nx += (y0 - y1) * (z0 + z1);
+    ny += (z0 - z1) * (x0 + x1);
+    nz += (x0 - x1) * (y0 + y1);
+  }
   nl = sqrt(nx * nx + ny * ny + nz * nz) ?? 0.0;
   if nl < 0.0000001 { return; }
   if nz < 0.0 { nx = 0.0 - nx; ny = 0.0 - ny; nz = 0.0 - nz; }
