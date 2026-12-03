@@ -315,7 +315,16 @@ levels/houses/wing_and_attic.data/
   hex.json     the hex data: the cells, the heights, the house as the view reads it
   faces        the mesh, every face (as `checks/hexmesh.loft dump` writes them)
   walks        each walk's way, a line a step, and where each solution ended
+  front.png    from outside, at the door's side
+  back.png     from outside, the opposite quarter
+  inside.png   in the room behind the door
 ```
+
+**Few pictures** (owner: "I do not want too many pictures, one or two from the outside and perhaps
+one from inside").  At most three a house, from named viewpoints, so the house can be recognised
+in git without starting it.  ◇ These three by default; a house's file may name others, or fewer
+(`"pictures": ["front"]`).  They are for the eye only: the check compares the hex data, the faces
+and the walks, never a picture, since two machines do not draw the same bytes.
 
 So what is committed with the house is exactly the in-engine version the owner looked at, with no
 step between seeing and storing in which it could differ.  A ground or a turn given on the command
@@ -415,8 +424,6 @@ is the plan working, not a delay.
 
 - Orbury's houses by reference, or copied so the review can ask more of a house than the town
   does.
-- Whether pictures from the named viewpoints are written into the data too.  They are as free as
-  the rest, but they are large and do not compare byte for byte across machines.
 - Whether the file is read again by itself when it changes, or only at a key.
 - An even `slope` as a new ground routine and rule, or only what terraces and hills already make.
 - The bound on the step at a door.
