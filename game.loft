@@ -362,7 +362,7 @@ fn sound_events() -> vector<text> {
 // The play keys (owner, 2026-11-07; DESIGN.md @GM-Combat, *The keys*): WASD walk (the arrows too);
 // Q takes a small item or puts the held one down, and held while stepping pulls; E uses (swings,
 // shoots, throws, drinks); Tab aims; Esc quits; F1 the first-person view (render3d.loft), F2 the
-// editor, F3 free roaming, F4 a mark in the play log, F5 the fixed 3D view on the CPU (fixedview.loft).  Shift is the built guard (held: block, pressed: parry) until the clash
+// editor, F3 free roaming, F4 a mark in the play log, F5 the fixed 3D view on the CPU (fixedview.loft), F6 the sound off and on again.  Shift is the built guard (held: block, pressed: parry) until the clash
 // replaces it (BUILD.md B1c step 4).  The editor's keys are read only while editing.
 fn bindings() -> input::Bindings {
   b = input::Bindings {
@@ -383,6 +383,7 @@ fn bindings() -> input::Bindings {
       input::ActionBinding { ab_name: "edit", ab_keys: [136] },
       input::ActionBinding { ab_name: "free", ab_keys: [137] },
       input::ActionBinding { ab_name: "mark", ab_keys: [138] },
+      input::ActionBinding { ab_name: "mute", ab_keys: [140] },
       input::ActionBinding { ab_name: "layer_up", ab_keys: [151] },
       input::ActionBinding { ab_name: "layer_down", ab_keys: [152] },
       input::ActionBinding { ab_name: "palette", ab_keys: [9] },
@@ -2613,6 +2614,13 @@ fn update_play(g: Game, ms: integer, now: integer) -> boolean {
     g.marks += 1;
     g.log += ["clock {g.world.now}  MARK {g.marks}  {hero_state(g)} height {g.world.hero_h}"];
     g.note = "MARK {g.marks}";
+    return true;
+  }
+  // F6: the sound off, and on again (owner, 2026-12-03); TW_SOUND=0 starts with it off.
+  if g.keys.is_action_just_pressed("mute") {
+    g.quiet = !g.quiet;
+    if g.quiet { audio::stop_all(); } else { _ = audio::start(); }
+    g.note = if g.quiet { "SOUND OFF" } else { "SOUND ON" };
     return true;
   }
   if g.keys.is_action_just_pressed("edit") {
