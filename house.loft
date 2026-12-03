@@ -22,6 +22,7 @@
 // degrees and a walk of a tile (1.5 m) in 140 ms a second.  The review's own: Space lifts off and
 // lands again (off the ground the eye goes through walls, Q and E take it up and down); F4 marks
 // what is seen (a line in house-marks.txt and on the terminal); Esc ends.
+// TW_DETAILS=1 lists what each detail answered: its faces, how high they run, what it stands on.
 //
 // Not yet (LIBRARY_MOVE.md § Order): the house from its intent's operations (R0 reads the house as
 // the port made it, levels/<place>.hex.json); grounds but a hill behind the house and flat (R1); rooms in a house that
@@ -1012,19 +1013,19 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   track = if roof != null { roof!.t } else { hex_way::track_new() };
   peak = if roof != null { roof!.peak } else { 0.0 };
   slope = if roof != null { roof!.slope } else { 0.0 };
-  under = fn(x: float, y: float) -> hex_draw::Surface { surface_under(gr, rxs, rys, track, peak, slope, x, y) };
+  // the routine is given values only it holds — its own ground and its own copy of the roof's outline
+  // and ridge — because a closure releases what it captures when it ends, and these are read past it
+  // (the ground by the walk, the roof by its faces)
+  gr_u = ground_for(h, outer, ns, door_wall, ground_name, s.storey);
+  rxs_u: vector<float> = [for v in rxs { v }];
+  rys_u: vector<float> = [for v in rys { v }];
+  track_u = hex_way::track_new();
+  if roof != null { hex_way::track_straight(track_u, roof!.cx - roof!.ux * 1000.0, roof!.cy - roof!.uy * 1000.0, roof!.cx + roof!.ux * 1000.0, roof!.cy + roof!.uy * 1000.0); }
+  under = fn(x: float, y: float) -> hex_draw::Surface { surface_under(gr_u, rxs_u, rys_u, track_u, peak, slope, x, y) };
   ctx = hex_draw::DetailCtx { dc_surfaces: sf, dc_walls: walls, dc_track: track, dc_peak: peak, dc_slope: slope, dc_anchors: [] };
   out = hex_draw::detail_out_new();
   ks = kinds();
-  if (env_variable("TW_DETAILS") ?? "") == "1" {
-    u0 = under(70.12, -56.38);
-    println("probe before cut: under {u0.su_z:.2} host {u0.su_host}  want 7.50 host 2");
-  }
   hex_draw::details_cut(ks, ctx, under, ds, out);
-  if (env_variable("TW_DETAILS") ?? "") == "1" {
-    u1 = under(70.12, -56.38);
-    println("probe after cut: under {u1.su_z:.2} host {u1.su_host}  want 7.50 host 2");
-  }
   // the outer walls: stone from their foot to the floor — their foot as low as the lowest ground
   // along them (@FR-HG-Seat), under the walls' foot where the ground falls away — then their own up
   // to the eaves (and, under a roof that is walked on, the low wall carried past them); every opening
@@ -1074,6 +1075,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   // every detail's faces: the doors in their frames standing open, the windows, the gables, the
   // chimney, the arches, the trees
   hex_draw::details_add(ks, ctx, under, ds, out);
+  // TW_DETAILS=1: what each detail answered — its faces, how high they run, what it stands on
   if (env_variable("TW_DETAILS") ?? "") == "1" {
     for i in 0..len(ds) {
       p = ds[i]!;
@@ -1082,8 +1084,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
       lo = 1000.0; hi = -1000.0;
       for k in from * 4..to * 4 { z = out.do_quads.qd_xyz[k * 3 + 2] ?? 0.0; if z < lo { lo = z; } if z > hi { hi = z; } }
       u = under(p.pd_x, p.pd_y);
-      d = surface_under(gr, rxs, rys, track, peak, slope, p.pd_x, p.pd_y);
-      println("detail {i} {(ks[p.pd_kind] ?? ks[0]).dk_name} at ({p.pd_x:.2}, {p.pd_y:.2}) faces {to - from} z {lo:.2}..{hi:.2} under {u.su_z:.2} host {u.su_host} direct {d.su_z:.2} host {d.su_host} ground {hex_ground::ground_height_at(gr, p.pd_x, p.pd_y):.2} roof pts {len(rxs)} peak {peak:.2}");
+      println("detail {i} {(ks[p.pd_kind] ?? ks[0]).dk_name} at ({p.pd_x:.2}, {p.pd_y:.2}): {to - from} faces from {lo:.2} to {hi:.2}, on {if u.su_host == hex_draw::HOST_ROOF { "the roof" } else { "the ground" }} at {u.su_z:.2}");
     }
   }
   tex: vector<Tex> = [];
