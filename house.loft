@@ -86,6 +86,10 @@ const DOOR_WIDE = 0.9;
 /// The most the body moves in one step of a walk: less than its half width, so no wall is passed
 /// between two looks at it.
 const SUB = 0.05;
+/// The walls' thickness (owner, 2026-12-03): outer walls about a third of the town's 0.75 m, inner
+/// walls half that.  The game's hexsizes.json takes them when the game moves onto the libraries.
+const OUTER_WALL = 0.25;
+const INNER_WALL = 0.125;
 
 // The materials the house is built of: the numbers `hex_edge` writes on its quads.
 const M_WALL = 1;
@@ -797,7 +801,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   sf = hex_edge::surfaces_new();
   f = hex_edge::features_new();
   n = len(h.xs);
-  t = s.wall;
+  t = OUTER_WALL;
   half = t * 0.5;
   area = 0.0;
   for i in 0..n {
@@ -819,8 +823,10 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
     nx = o * (by - ay) / l ?? 0.0;
     ny = o * (ax - bx) / l ?? 0.0;
     ns += [(nx, ny)];
-    cs += [nx * ax + ny * ay];
-    ids += [hex_edge::surf_straight(sf, nx, ny, nx * ax + ny * ay)];
+    // the wall's middle half its thickness inside the outline: the outline (the boundary of the
+    // house's hexes) is its outer face, its thickness inside it (owner, 2026-12-03)
+    cs += [nx * ax + ny * ay - half];
+    ids += [hex_edge::surf_straight(sf, nx, ny, nx * ax + ny * ay - half)];
   }
   // each corner's outer and inner point: where the two walls' sides meet
   outer: vector<(float, float)> = [];
@@ -899,7 +905,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   }
   for i in 0..f.fe_n { _ = hex_edge::feature_quads(q, sf, f, i, t, M_FRAME, 1.0); }
   // the rooms: the plan's walls, a storey high on every floor, each door standing open in its frame
-  plans = plan(h, ns, inner, door_wall, door_mid, s.inner_wall);
+  plans = plan(h, ns, inner, door_wall, door_mid, INNER_WALL);
   for st in 0..storeys {
     z0 = h.floor + (st as float) * s.storey;
     for pw in plans {
@@ -918,8 +924,8 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
       }
       lo = if ta < tb { ta } else { tb };
       hi = if ta < tb { tb } else { ta };
-      _ = hex_edge::wall_quads(q, sf, f, id, lo, hi, lo, hi, z0, z0 + s.storey, s.inner_wall, M_INNER);
-      for fd in doors { _ = hex_edge::feature_quads(q, sf, f, fd, s.inner_wall, M_FRAME, 1.0); }
+      _ = hex_edge::wall_quads(q, sf, f, id, lo, hi, lo, hi, z0, z0 + s.storey, INNER_WALL, M_INNER);
+      for fd in doors { _ = hex_edge::feature_quads(q, sf, f, fd, INNER_WALL, M_FRAME, 1.0); }
     }
   }
   blocks = blocks_of(q, 0);
@@ -938,7 +944,8 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   parts = if len(h.parts) > 0 { h.parts } else { [hexscene::Part { xs: h.xs, ys: h.ys, top: h.top, roof: h.roof }] };
   for pt in parts {
     if len(pt.xs) == 4 && hipped(pt.roof) {
-      gable_roof(q, tex, pt, half, s.storey, h.floor, door_mids);
+      // the outline is the walls' outer face: no half thickness past it
+      gable_roof(q, tex, pt, 0.0, s.storey, h.floor, door_mids);
     } else {
       rz = pt.top + (if pt.roof == 4 { 0.05 } else { 0.3 });
       fit = hex_roof::RoofFit { rf_kind: hex_roof::ROOF_PLANE, rf_x: 0.0, rf_y: 0.0, rf_z: rz, rf_slope: 0.0, rf_res: 0.0 };
