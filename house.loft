@@ -10,9 +10,11 @@
 //
 //   ./house.sh [HOUSE] [PLACE]     # the house's number in the place's hex file (8), the place (orbury)
 //
-// The keys: W and S walk, A and D step aside, the left and right arrows turn, the up and down
-// arrows look up and down (or drag with the mouse), Shift hurries.  Space lifts off and lands
-// again: off the ground the eye goes through walls, and Q and E take it up and down.  F4 marks
+// The keys and the camera are the game's first-person view's (render3d.loft, roaming free): W or
+// the up arrow walks the way the eye looks and S or the down arrow back, A or the left arrow and D
+// or the right arrow turn it; the eye level, 1.6 m over the feet, 70 degrees high; a turn of 180
+// degrees and a walk of a tile (1.5 m) in 140 ms a second.  The review's own: Space lifts off and
+// lands again (off the ground the eye goes through walls, Q and E take it up and down); F4 marks
 // what is seen (a line in house-marks.txt and on the terminal); Esc ends.
 //
 // Not yet (LIBRARY_MOVE.md § Order): the house from its intent's operations (R0 reads the house as
@@ -39,9 +41,12 @@ const TILE = 1.5;
 const EYE = 1.6;
 const BODY = 0.2;
 const STEP_UP = 0.45;
-/// Walking and turning speeds: metres and degrees a second.
-const WALK = 1.6;
-const TURN = 90.0;
+/// Walking and turning speeds, the game's first-person view's: a tile (1.5 m) in FREE_CELL_MS
+/// (game.loft) and FREE_TURN degrees a millisecond (render3d.loft) — metres and degrees a second.
+const WALK = 1.5 / 0.14;
+const TURN = 180.0;
+/// The field of view, the game's (render3d.loft FIELD): degrees high.
+const FIELD = 70.0;
 /// How far round the house the ground reaches, in metres.
 const GROUND = 24.0;
 /// How high a door and a window are, and how high a window's sill stands, over its storey's floor.
@@ -595,22 +600,20 @@ fn main(args: vector<text>) {
   gs.set_tile(dev!, 0, ground);
   gs.set_tile(dev!, 1, faces);
   println("house {which} of {place}: {b.q.qd_n} quads from hex_edge and hex_roof, {len(b.blocks)} stretches that stop the body");
-  println("W/S walk, A/D step aside, arrows turn and look (or drag), Shift hurries, Space flies (Q/E up and down), F4 marks, Esc ends");
-  // where the eye stands: TW_EYE="x y z yaw pitch" (the plan's metres, as a mark gives them), else at the door
+  println("W/S (or up/down) walk, A/D (or left/right) turn, as in the game's first-person view; Space flies (Q/E up and down), F4 marks, Esc ends");
+  // where the eye stands: TW_EYE="x y z yaw" (the plan's metres, as a mark gives them), else at the door
   x = b.start.0;
   y = b.start.1;
   yaw = b.start.2;
-  pitch = -5.0;
   flying = false;
   feet = feet_at(b, x, y);
   ez = feet + EYE;
   eye_asked = (env_variable("TW_EYE") ?? "").split(' ');
-  if len(eye_asked) == 5 {
+  if len(eye_asked) >= 4 {
     x = eye_asked[0] as float ?? x;
     y = eye_asked[1] as float ?? y;
     ez = eye_asked[2] as float ?? ez;
     yaw = eye_asked[3] as float ?? yaw;
-    pitch = eye_asked[4] as float ?? pitch;
     flying = ez > feet_at(b, x, y) + EYE + 0.5;
   }
   shot = env_variable("TW_HOUSESHOT") ?? "";
@@ -619,8 +622,6 @@ fn main(args: vector<text>) {
   was_space = false;
   was_mark = false;
   last = ticks();
-  mouse_x = dev!.pointer_x();
-  mouse_y = dev!.pointer_y();
   while dev!.poll() {
     now = ticks();
     dt = ((now - last) as float) / 1000000.0 ?? 0.0;
@@ -628,40 +629,29 @@ fn main(args: vector<text>) {
     last = now;
     d = dev!;
     if d.key_down(27) { break; }
-    hurry = if d.key_down(132) { 2.5 } else { 1.0 };
-    if d.key_down(130) { yaw -= TURN * dt; }
-    if d.key_down(131) { yaw += TURN * dt; }
-    if d.key_down(128) { pitch += TURN * 0.6 * dt; }
-    if d.key_down(129) { pitch -= TURN * 0.6 * dt; }
-    mx = d.pointer_x();
-    my = d.pointer_y();
-    if (d.buttons() & 1) != 0 {
-      yaw += ((mx - mouse_x) as float) * 0.25;
-      pitch -= ((my - mouse_y) as float) * 0.25;
-    }
-    mouse_x = mx;
-    mouse_y = my;
-    if pitch > 80.0 { pitch = 80.0; }
-    if pitch < -80.0 { pitch = -80.0; }
+    // the game's first-person keys: forward and back walk the way the eye looks, left and right turn it
+    fwd = d.key_down(119) || d.key_down(128);
+    back = d.key_down(115) || d.key_down(129);
+    left = d.key_down(97) || d.key_down(130);
+    right = d.key_down(100) || d.key_down(131);
+    if left { yaw -= TURN * dt; }
+    if right { yaw += TURN * dt; }
+    while yaw > 180.0 { yaw -= 360.0; }
+    while yaw < -180.0 { yaw += 360.0; }
     space = d.key_down(32);
     if space && !was_space { flying = !flying; }
     was_space = space;
     fx = sin(yaw * PI / 180.0);
     fy = cos(yaw * PI / 180.0);
-    go = 0.0;
-    side = 0.0;
-    if d.key_down(119) { go += 1.0; }
-    if d.key_down(115) { go -= 1.0; }
-    if d.key_down(100) { side += 1.0; }
-    if d.key_down(97) { side -= 1.0; }
-    step = WALK * hurry * dt;
-    nx = x + (fx * go + fy * side) * step;
-    ny = y + (fy * go - fx * side) * step;
+    go = if fwd { 1.0 } else if back { -1.0 } else { 0.0 };
+    step = WALK * dt;
+    nx = x + fx * go * step;
+    ny = y + fy * go * step;
     if flying {
       x = nx;
       y = ny;
-      if d.key_down(113) { ez += WALK * hurry * dt; }
-      if d.key_down(101) { ez -= WALK * hurry * dt; }
+      if d.key_down(113) { ez += WALK * 0.3 * dt; }
+      if d.key_down(101) { ez -= WALK * 0.3 * dt; }
     } else {
       fe = feet_at(b, nx, ny);
       if fe - feet > STEP_UP { fe = feet; nx = x; ny = y; }
@@ -672,16 +662,13 @@ fn main(args: vector<text>) {
     mark = d.key_down(138);
     if mark && !was_mark {
       marks += 1;
-      line = "MARK {marks}: house {which} of {place}  TW_EYE=\"{x:.2} {y:.2} {ez:.2} {yaw:.0} {pitch:.0}\"";
+      line = "MARK {marks}: house {which} of {place}  TW_EYE=\"{x:.2} {y:.2} {ez:.2} {yaw:.0}\"";
       println(line);
       _ = file("house-marks.txt").write("{line}\n");
     }
     was_mark = mark;
-    cp = cos(pitch * PI / 180.0);
-    at_x = x + fx * cp;
-    at_y = y + fy * cp;
-    at_z = ez + sin(pitch * PI / 180.0);
-    gs.free_camera((x - b.cx, ez - b.ground, b.cy - y), (at_x - b.cx, at_z - b.ground, b.cy - at_y), 70.0);
+    // the eye level, as the game's first-person view holds it
+    gs.free_camera((x - b.cx, ez - b.ground, b.cy - y), (x + fx - b.cx, ez - b.ground, b.cy - y - fy), FIELD);
     gs.draw(d);
     frames += 1;
     if shot != "" && frames == 20 {

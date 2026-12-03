@@ -73,8 +73,8 @@ a desktop window needs X11 — on macOS, XQuartz).  The way there is checked by 
 in the loft checkout.
 **The house review** (`./house.sh [HOUSE] [PLACE]`, LIBRARY_MOVE.md § The house review): one house of
 Orbury's hex version on flat ground, its walls, doors and windows built by `hex_edge` alone, walked
-through in first person — W/S walk, A/D step aside, the arrows turn and look, Space flies, F4 marks
-into `house-marks.txt`.  Its pitched roofs are shown flat until `hex_roof` has a hip.
+through with the first-person view's keys (W/S or up/down walk, A/D or left/right turn), Space flies,
+F4 marks into `house-marks.txt`.  Its pitched roofs are shown flat until `hex_roof` has a hip.
 The hearts at the bottom right are the hero's health: a fall of a layer or more costs some.
 Walking into a well or a fountain saves the situation and writes the game to `saves/`: starting
 the game again carries on from there (`TW_NEW=1` starts afresh).  Losing all health brings the
