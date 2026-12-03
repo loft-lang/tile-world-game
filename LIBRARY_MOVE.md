@@ -899,11 +899,26 @@ own the hosts: `hex_edge` (a wall's), `hex_roof` (a roof's), `hex_ground` (the g
   over a door (cutting the roof's eaves, adding its slopes and valleys), a chimney (an item on the
   surface under it).  By hand: each kind's faces and cuts as 1c, 1f and the roof's details have them;
   a game's routine composed beside them.
-- **1l — the review on 1k (stage 2).**  Its doors, windows, gable and chimney placed as details; and
+- **1l — the review on 1k (stage 2) — built (game branch `house-review`, unpushed).**  Its doors, windows, gable and chimney placed as details; and
   two of its own, as a game writes them: a tree, an item on the hill, its foot fitted to the slope;
   an arch over a window.  The review's own placing code goes.
 - The game's own details (stairs with rails, a pillar under a beam, a well) follow on the interface,
   each with its test, as the game needs them.
+
+**What building 1k and 1l found in loft** (each with its matrix in the session's probes):
+
+- loft#2749 — a capturing closure written into a struct declared in another file loses its
+  captures (native `null`, interpreter panic).  So the surface routine is an argument of the
+  composition, not a field of `DetailCtx`.
+- A closure's drop releases every reference it captured, a captured VIEW included: the review's
+  routine capturing `roof!.xs` freed the roof's store a second time at the end of `build`
+  (native; seen in the emitted C, `t_17__closure_build_0_OpDropAll`).  Small programs show the
+  same drop code but do not fault; not filed until one does.  The review gives the routine
+  values only it holds.
+- Open, not diagnosed: the review on `--interpret` panics in `OpStaticCall` at its call of
+  `hex_roof::roof_ridge_profile`; a false `view-copied` advice on `details_cut` (it says a
+  `const` vector is modified); `_ = c` refused as `copy-of-droppable` when `c`'s struct holds a
+  closure capturing a vector.
 
 **Where it leads (owner, 2026-12-04):** "a full engine with neat interactions, like ladders added to
 walls, cute sloped chimneys and even possibly deformations to create believable ruined versions of
