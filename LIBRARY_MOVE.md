@@ -679,6 +679,79 @@ with parts that move (later, and not waited for); the ground itself (Move 6).
   `hex_roof` and `hex_edge`, verified on committed houses; a check in the game fails when wall or
   roof geometry is worked out in it again.
 
+#### A building read from its hex data (owner, 2026-12-03)
+
+"Figure out how we can make this part of the hex libraries itself so they draw the correct meshes
+via their inspections of the hexes" (owner).  The review's first house drew its walls through
+`hex_edge` but laid out its roof, its gable over the door, the gap in the eaves and the chimney in
+its own code: it judged the review, not the libraries.  This takes that code into them.
+
+**The invariant.**  A building's every face is a function of its hex data: the libraries read the
+building from its cells, its marked edges and its labels and answer the faces; the review and the
+game lay pictures on them and walk among them, and draw no geometry of their own.
+
+**What the hex data stores, and what reads it back:**
+
+| Part | Stored | Read back by | State |
+|---|---|---|---|
+| Footprint, walls | cells; edges marked with a wall's material | `hex_draw::cells_outlines`: straight walls, mitred | There |
+| Doors, windows | an edge's material | `hex_draw::cells_openings`, as `hex_edge` features | There |
+| Rooms, inner walls | room labels; marked inner edges | `hex_draw::cells_inner_walls` | There |
+| A roof | heights per cell, a label per roof part | `hex_roof::roof_match` on each part's cells: one exact surface | There, once parts are labelled |
+| A gable over a door, a chimney | **a roof feature**: on the door's outline edges, or on a roof cell, as a door is a feature on wall edges | read as features | **To add** |
+
+Measured, by a probe on the libraries' `main` (10 x 7 cells): a gable roof drawn into the cells'
+heights (`roof_ridge`) comes back from `roof_match` as a ridge, exactly (residual 0, the height and
+slope it was drawn with); with a cross gable a cell wide over its front the cells read as no one
+surface (`ROOF_UNKNOWN`, residual 0.83); and the cross gable's own cells, fitted alone, are two —
+which "fit" a cone exactly, as two points fit anything.  A feature a cell wide is below what a
+height field on a 1.5 m step holds: it is stored as a feature, not as heights.
+
+**Two rules make every face:**
+
+1. **A wall rises to the roof over it.**  Its top follows the roof at its outer face: along the
+   eaves that is the eaves' height; at the ends it is the roof's line — the gable ends; over a door
+   with a gable it is the gable's roof — one smooth wall from the door to the peak (owner).  One
+   rule, no case of its own.
+2. **A roof is the highest of its parts, but where a feature owns its footprint.**  Behind the walls
+   the higher of the main roof and a gable's gives the valleys exactly.  In front of the wall a
+   gable's footprint is its own: the gap in the main roof's eaves, as wide as the gable's roof
+   (owner).  The exception is measured, not assumed: by the highest alone, 0.1 m in front of the
+   wall and 1.0 m beside the door's middle, the main roof stands 0.2 m over the gable's overhang —
+   the piece of roof the owner saw sticking out.
+
+**Walls follow the outside of the hexes** (owner, 2026-12-03).  A building's outline — the
+boundary of its cells — is its outer walls' outer face; a wall's thickness lies inside it.  Outer
+walls about a third of the town's 0.75 m: **0.25 m**; inner walls half that: **0.125 m**.  The
+review takes these now; the game's `hexsizes.json` takes them when the game moves onto the
+libraries (stage 3).
+
+**Steps:**
+
+- **1f — `hex_roof`: a building's roof as faces (M, stage 1).**  A gable roof (a ridge running
+  past both ends) as faces, beside the hip; roof features — a gable on an outline's edge span, a
+  box (a chimney) on a cell; one call answering a building's roof faces from its parts and
+  features: the slopes, the gable ends' lines, a gable's roof and its valleys, the gap, a
+  chimney.  By hand: a box house's two slopes and their eaves; a cross gable's ridge, its two
+  valleys meeting the main roof at its back point and the wall's top at its sides; the gap's
+  width; a chimney's foot on the slope.  Goes red when: a face's corner is not on its surface; the
+  gap is wider or narrower than the gable's roof; a valley's ends are not where worked out.
+- **1g — `hex_edge`: a wall under a roof (S, stage 1).**  `wall_quads` takes a top that follows a
+  profile along the surface instead of one height; the profile is the caller's (the roof's), so
+  `hex_edge` stays free of `hex_roof`.  By hand: a gable end's top through the ridge; a front wall
+  rising over a door to a gable's peak.
+- **1h — `hex_draw`: a building's faces from its hex data (M, stage 1).**  One call reads the cells,
+  edges, labels and roof features and answers every face through 1f and 1g, walls on the outside
+  of the hexes.  `hex_draw` depends on `hex_roof` already; `hex_edge` adds no cycle.  By hand: a box
+  house round trip — drawn into the field, read back, its faces: the corners closed, the door's
+  opening, the gable ends at the ridge, the gap in the eaves.
+- **1i — the review on 1h (stage 2).**  The review builds its house as hex data — the cells inside
+  its outline, its wall and door edges, its room labels, a gable feature over each door — and draws
+  what 1h answers; its own roof, gable, gap and chimney code goes.  Assumed, and 1i's first check:
+  the review can make a house's cells and edges from its outline in `levels/<place>.hex.json` (the
+  port has the cells, and does not write them).
+- **1j — the game on 1h (stage 3)**, once the owner has committed the review's houses.
+
 #### What the primitives needed
 
 Filled as the steps run: the primitive, what the game's case showed, what was changed.
@@ -692,6 +765,8 @@ Filled as the steps run: the primitive, what the game's case showed, what was ch
 | `hex_edge::Surfaces` | A surface is a whole line; where a wall begins and ends is the caller's.  Nothing answers where two surfaces meet (`hex_draw::surface_meet` does, for its own kind of surface) | To add with 1c |
 | `hex_edge::Surfaces`, `Materials` | Nothing answers a surface as something drawn | To add (1c) |
 | `hex_edge::Materials` | A height, and nothing about how it looks: the picture is the game's, by the material's number | As meant |
+| `hex_roof::roof_match` | A feature a cell wide (a gable over a door) is two cells of heights, which fit anything: it cannot be recovered from a height field on a 1.5 m step | To add (1f): roof features, stored as features |
+| `hex_edge::wall_quads` | A wall's top is one height; a gable end and a wall rising over a door to a gable follow the roof | To add (1g): a top along a profile |
 
 #### The first house (2026-11-17)
 
