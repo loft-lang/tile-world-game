@@ -33,6 +33,9 @@ Everything here that is not the owner's is **proposed** (◇), for the owner to 
   of approved houses where we can store the mesh result & hex data beside of.  And we can validate
   both the character and NPC movements through it.  Even the puzzle elements as defined in the
   game can be present to validate interactions."
+- **In git is approved.**  "The approval is automatic, I only want houses in git that are approved
+  by me.  And when approved the data part beside it is free because that is what is used to create
+  the in-engine version of it I tested."
 - **A fix becomes a test.**  "Fixes to the model have to become tests when we find discrepancies
   especially if current tests lock in the wrong measurements."
 - **Pointing is already there.**  The game tracks the hero's actions and position, and a keystroke
@@ -106,8 +109,8 @@ operations only.
 ```
 levels/houses/<name>.json         one house: its intent entry, its inside, its people, its ground,
                                   its walks
-levels/houses/<name>.approved/    what came out when the owner approved it (§ Approved): results,
-                                  never read to draw the house
+levels/houses/<name>.data/        what the routines made of it, written by the game as it builds
+                                  the house (§ Approved): results, never read to draw the house
 levels/grounds/<name>.json        a kind of ground with a name: a list of ground operations
 ```
 
@@ -179,8 +182,8 @@ with the line of the file.  A key does the same by hand.
 **What keeps the files honest.**  A check (`checks/houses.loft` ◇) refuses a house or ground file
 that holds cells: `chunks`, `tiles`, `rows`, heights.  A definition is operations and nothing
 else.  What the routines made of it is drawn from memory, so a change to a routine shows the next
-time the house is started; the copy kept at approval (below) is a record to compare with and is
-never the source of what is drawn.
+time the house is started; the data written beside the house (§ Approved) is a record to compare with and
+is never the source of what is drawn.
 
 ## What the review draws
 
@@ -297,34 +300,48 @@ once, so a fix made while looking at one house is checked against all of them.
 A number here is judged against a rule in `formal/`.  Where there is no rule to judge it against,
 that is the finding: a rule is missing, and the owner rules it.
 
-## Approved: what is kept beside a house
+## Approved: a house in git, with its data beside it
 
-The set is a set of **approved** houses.  A house is approved by the owner, on a ground at a turn,
-after walking it; `./house.sh <name> approve` ◇ then writes beside it what the routines made:
+**There is no approving step.**  A house in git is an approved house; the owner commits a house
+when he has walked it and found it right, and no one else commits one.  Nothing is marked, no
+command is run, no state is kept beside git's own.
+
+**The data is free.**  Each time the game builds a house from its file (at start, and again after
+an edit) it writes beside it what it built, the very data the scene on the screen is made from:
 
 ```
-levels/houses/wing_and_attic.approved/
-  hillside-turn1.hex.json     the hex data: the cells, the heights, the house as the view reads it
-  hillside-turn1.faces        the mesh, every face (as `checks/hexmesh.loft dump` writes them)
-  hillside-turn1.walks        each walk's way, a line a step, and where each solution ended
-  hillside-turn1.<view>.png   the picture from each named viewpoint
-  hillside-turn1.json         when, by whom, on which libraries (`loft.lock`), and the marks closed
+levels/houses/wing_and_attic.json
+levels/houses/wing_and_attic.data/
+  hex.json     the hex data: the cells, the heights, the house as the view reads it
+  faces        the mesh, every face (as `checks/hexmesh.loft dump` writes them)
+  walks        each walk's way, a line a step, and where each solution ended
 ```
 
-- **A record, not a source.**  The house is always drawn from its operations.  The check makes it
-  again and compares: the hex data, the faces and the walks byte for byte (as
-  `levels/orbury.hex.json` is compared today), the pictures as `tools/fixedshot.loft` compares.
-- **A difference is shown, never settled by the one who made it.**  It is a break, or it is a
-  correction that changes an approved house.  The check prints what moved, in metres and by wall,
-  and a correction's commit names its finding.  ◇ The approved files are written only by
-  `approve`, on the owner's word; an agent's fix that changes one leaves the house **reopened**,
-  with the difference, for the owner to look at again.  This is the rule that keeps a wrong
-  measurement from being stored a second time.
-- **A house has a state** that `./house.sh` lists: unwalked, open (marks without a verdict),
-  approved (on which grounds and turns), reopened.
-- **Approved houses are the stable base.**  Fewer are worth more: an approved house is one whose
-  mesh, fit, walks and puzzle elements have all been looked at.  A new routine is shown on a new
-  house, and the old ones say whether it disturbed anything.
+So what is committed with the house is exactly the in-engine version the owner looked at, with no
+step between seeing and storing in which it could differ.  A ground or a turn given on the command
+line for one run writes nothing: the data is that of the file as it stands.  ◇ A house worth
+keeping on a second ground is a second file (`wing_and_attic_hollow.json`, its `house` taken
+`from` the first), so one file is one approved thing.
+
+**Git says where a house stands**, and `./house.sh` lists it so:
+
+| In git | Means |
+|---|---|
+| not there (untracked) | in work: being built, or not yet walked |
+| committed, the data unchanged | approved |
+| committed, the data changed | a routine now makes it otherwise: `git diff` is what moved, for the owner to look at |
+
+- **A record, not a source.**  The house is always drawn from its operations.  The check
+  (`checks/houses.loft`) makes every committed house again and compares its data byte for byte,
+  as `levels/orbury.hex.json` is compared today; it prints what moved, in metres and by wall.
+- **The one rule for an agent** ◇: it never commits a file under `levels/houses/`.  A fix that
+  changes an approved house's data fails the check and leaves the difference in the working tree;
+  the fix's commit names its finding and says which houses it moves, and the owner starts those
+  houses, looks, and commits their data himself.  This is what keeps a wrong measurement from
+  being stored a second time, and it costs the owner one look at each house a correction reaches.
+- **Approved houses are the stable base.**  An approved house is one whose mesh, fit, walks and
+  puzzle elements have all been looked at.  A new routine is shown on a new house, and the old
+  ones say whether it disturbed anything.
 
 ## From a finding to a test
 
@@ -351,8 +368,8 @@ The rules of the work:
 5. **One wrong figure is looked for everywhere.**  A corner's height or an offset misread once is
    probably in the worked values of other tests, in other `hex_*` packages.  Each finding ends
    with that search and what it found.
-6. **The house and ground that showed it stay**: the ground as it was edited is given a name and
-   kept in `levels/grounds/`, and the house in the set, so the measured report keeps watching it.
+6. **The house and ground that showed it stay**, once right: the owner commits the house on that
+   ground with its data (§ Approved), so the check keeps watching it.
 
 **Two standing rules this meets.**  HEX_LIBRARIES.md § What must hold throughout says every
 library change is an addition and no routine changes what it answers, and that the game's output
@@ -379,9 +396,10 @@ shows the difference in Orbury as that rule already asks.
 - **R5. The mark and its picture.**  F4's longer line; `tools/reviewshot.loft`.
 - **R6. The first walks.**  The owner walks each house of the set on the grounds that matter for it, and marks.  Each mark gets its verdict
   (§ From a finding to a test).  This step is the purpose; R0 to R5 are what it needs.
-- **R7. Approved, and kept.**  `approve`, the files beside the house, the check that makes each
-  approved house again and compares, the states.  The owner's judgement is then asked once a
-  house, and again only where a change reaches it.
+- **R7. The data beside the house.**  The game writes a house's data as it builds it; the check
+  makes every committed house again and compares; `./house.sh` lists each house as git has it.
+  ◇ Small, and worth having early: it can follow R1, so the first houses the owner commits
+  already carry their data.
 - **R8. Walks.**  The walks of a house's file, the hero's and the people's, measured and seen;
   a hand-made walk kept from the play log.
 - **R9. Puzzle elements.**  Templates named in `inside`, their solutions played in the house at
@@ -397,9 +415,8 @@ is the plan working, not a delay.
 
 - Orbury's houses by reference, or copied so the review can ask more of a house than the town
   does.
-- Who may approve: the owner only, as proposed, or an agent for a difference below some bound.
-- Whether the pictures are kept in the repository beside the houses (they grow with every house,
-  ground and turn) or only the hex data, the faces and the walks.
+- Whether pictures from the named viewpoints are written into the data too.  They are as free as
+  the rest, but they are large and do not compare byte for byte across machines.
 - Whether the file is read again by itself when it changes, or only at a key.
 - An even `slope` as a new ground routine and rule, or only what terraces and hills already make.
 - The bound on the step at a door.
