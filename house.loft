@@ -1107,6 +1107,7 @@ fn main(args: vector<text>) {
   hold_frames = if len(hold) == 2 { (hold[1] as integer ?? 0) * 60 / 1000 } else { 0 };
   frames = 0;
   marks = 0;
+  ended = false;
   was_space = false;
   was_mark = false;
   last = ticks();
@@ -1126,6 +1127,7 @@ fn main(args: vector<text>) {
     if d.key_down(27) {
       playlog::write(plog, "clock {clock}  quit");
       playlog::send(plog);
+      ended = true;
       break;
     }
     // the game's first-person keys: forward and back walk the way the eye looks, left and right turn it
@@ -1212,5 +1214,10 @@ fn main(args: vector<text>) {
       break;
     }
     d.present();
+  }
+  // the window closed by its own button (no Esc): said too, so a short log says how it ended
+  if !ended && hold_key == "" && shot == "" {
+    playlog::write(plog, "clock {ticks() / 1000 - started}  window closed");
+    playlog::send(plog);
   }
 }
