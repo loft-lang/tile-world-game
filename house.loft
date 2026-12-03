@@ -1,0 +1,693 @@
+// Copyright (c) 2026 Jurjen Stellingwerff
+// SPDX-License-Identifier: LGPL-3.0-or-later
+//
+// The house review (LIBRARY_MOVE.md § The house review): one house of a place's hex version, on
+// flat ground, built by the libraries' code alone and walked through in first person, to judge
+// what the libraries answer.  Its walls, their doors and windows and the reveals through them
+// are `hex_edge`'s (`wall_quads`, `feature_quads`), its roof's heights `hex_roof`'s; this file
+// only lays them out from the house's record, gives them pictures and walks among them.  The
+// game's own builder (`render3d::house_faces`) is not used.
+//
+//   ./house.sh [HOUSE] [PLACE]     # the house's number in the place's hex file (8), the place (orbury)
+//
+// The keys: W and S walk, A and D step aside, the left and right arrows turn, the up and down
+// arrows look up and down (or drag with the mouse), Shift hurries.  Space lifts off and lands
+// again: off the ground the eye goes through walls, and Q and E take it up and down.  F4 marks
+// what is seen (a line in house-marks.txt and on the terminal); Esc ends.
+//
+// Not yet (LIBRARY_MOVE.md § Order): the house from its intent's operations (R0 reads the house as
+// the port made it, levels/<place>.hex.json); ground other than flat (R1); a pitched roof (Move 1
+// step 1b: `hex_roof` has no hip yet, so a pitched house is shown with its roof flat); stairs
+// (the hex house records have none, so an upper floor is seen and not reached); people and
+// furniture (R3).
+use game;
+use theme;
+use tiles;
+use materials;
+use hexscene;
+use gpu;
+use gpu_gl;
+use gpu_metal;
+use scene3d;
+use imaging;
+use hex_edge;
+use hex_roof;
+
+/// A picture spans this much of a face each way, in metres (as the game's 3D view lays them).
+const TILE = 1.5;
+/// The eye over the feet, a body's half width, the highest step taken in a stride, in metres.
+const EYE = 1.6;
+const BODY = 0.2;
+const STEP_UP = 0.45;
+/// Walking and turning speeds: metres and degrees a second.
+const WALK = 1.6;
+const TURN = 90.0;
+/// How far round the house the ground reaches, in metres.
+const GROUND = 24.0;
+/// How high a door and a window are, and how high a window's sill stands, over its storey's floor.
+const DOOR_HIGH = 2.1;
+const SILL = 0.9;
+const WINDOW_HIGH = 2.0;
+const SKY = 0xFF94BFE6;
+
+// The materials the house is built of: the numbers `hex_edge` writes on its quads.
+const M_WALL = 1;
+const M_STONE = 2;
+const M_INNER = 3;
+const M_FRAME = 4;
+const M_LEAF = 5;
+const M_GLASS = 6;
+const M_FLOOR = 7;
+const M_ROOF = 8;
+const M_GRASS = 9;
+const M_CEILING = 10;
+
+/// The pictures, by material: indexes into the scene's pictures.
+struct Pics {
+  wall: integer,
+  stone: integer,
+  frame: integer,
+  leaf: integer,
+  glass: integer,
+  floor: integer,
+  roof: integer,
+  grass: integer
+}
+
+/// A stretch of something the body cannot pass, on the plan: from a to b, from z0 up to z1.
+struct Block {
+  ax: float,
+  ay: float,
+  bx: float,
+  by: float,
+  z0: float,
+  z1: float
+}
+
+/// The house as built: its quads, where the body is stopped, the floor's outline inside its
+/// walls and its height, the ground's, and where to stand at its door.
+struct Built {
+  q: hex_edge::Quads,
+  blocks: vector<Block>,
+  inner_xs: vector<float>,
+  inner_ys: vector<float>,
+  floor: float,
+  ground: float,
+  start: (float, float, float),
+  cx: float,
+  cy: float
+}
+
+// --- Laying the house out from its record ---
+
+// Where the + sides (`side` 1) or - sides (-1) of two straight walls meet: the walls' normals
+// and offsets, half a thickness `h`; `at` for walls that run on in one line.
+fn meet(n1: (float, float), c1: float, n2: (float, float), c2: float, h: float, side: float, at: (float, float)) -> (float, float) {
+  d1 = c1 + h * side;
+  d2 = c2 + h * side;
+  det = n1.0 * n2.1 - n1.1 * n2.0;
+  if det < 0.000001 && det > -0.000001 { return (at.0 + n1.0 * h * side, at.1 + n1.1 * h * side); }
+  ((d1 * n2.1 - n1.1 * d2) / det ?? at.0, (n1.0 * d2 - d1 * n2.0) / det ?? at.1)
+}
+
+// Whether (x, y) lies inside the outline.
+fn inside(xs: const vector<float>, ys: const vector<float>, x: float, y: float) -> boolean {
+  n = len(xs);
+  hit = false;
+  for i in 0..n {
+    j = (i + n - 1) % n ?? 0;
+    yi = ys[i] ?? 0.0;
+    yj = ys[j] ?? 0.0;
+    if (yi > y) != (yj > y) {
+      xi = xs[i] ?? 0.0;
+      xj = xs[j] ?? 0.0;
+      if x < (xj - xi) * (y - yi) / (yj - yi) + xi ?? x { hit = !hit; }
+    }
+  }
+  hit
+}
+
+// The outline cut into triangles, by its ears (an outline of a few corners, not crossing itself):
+// three corner numbers a triangle.
+fn triangles(xs: const vector<float>, ys: const vector<float>) -> vector<integer> {
+  idx: vector<integer> = [for i in 0..len(xs) { i }];
+  area = 0.0;
+  for i in 0..len(xs) {
+    j = (i + 1) % len(xs) ?? 0;
+    area += (xs[i] ?? 0.0) * (ys[j] ?? 0.0) - (xs[j] ?? 0.0) * (ys[i] ?? 0.0);
+  }
+  turn = if area > 0.0 { 1.0 } else { -1.0 };
+  out: vector<integer> = [];
+  guard = 0;
+  while len(idx) > 3 && guard < 1000 {
+    guard += 1;
+    n = len(idx);
+    cut = -1;
+    for k in 0..n {
+      if cut >= 0 { break; }
+      a = idx[(k + n - 1) % n ?? 0] ?? 0;
+      b = idx[k] ?? 0;
+      c = idx[(k + 1) % n ?? 0] ?? 0;
+      ax = xs[a] ?? 0.0; ay = ys[a] ?? 0.0;
+      bx = xs[b] ?? 0.0; by = ys[b] ?? 0.0;
+      cx = xs[c] ?? 0.0; cy = ys[c] ?? 0.0;
+      if ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) * turn <= 0.0 { continue; }
+      clear = true;
+      for m in idx {
+        if m == a || m == b || m == c { continue; }
+        px = xs[m] ?? 0.0; py = ys[m] ?? 0.0;
+        d1 = ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) * turn;
+        d2 = ((cx - bx) * (py - by) - (cy - by) * (px - bx)) * turn;
+        d3 = ((ax - cx) * (py - cy) - (ay - cy) * (px - cx)) * turn;
+        if d1 >= 0.0 && d2 >= 0.0 && d3 >= 0.0 { clear = false; }
+      }
+      if clear { cut = k; }
+    }
+    if cut < 0 { cut = 0; }
+    out += [idx[(cut + n - 1) % n ?? 0] ?? 0, idx[cut] ?? 0, idx[(cut + 1) % n ?? 0] ?? 0];
+    idx = [for k in 0..n if k != cut { idx[k]! }];
+  }
+  if len(idx) == 3 { out += [idx[0], idx[1], idx[2]]; }
+  out
+}
+
+// A flat polygon at height z as quads (a triangle a quad with its last corner twice), facing up.
+fn flat(q: hex_edge::Quads, xs: const vector<float>, ys: const vector<float>, zs: const vector<float>, mat: integer, part: integer) {
+  if len(xs) == 4 {
+    // four corners: one quad, so its pictures are laid a tile at a time like a wall's
+    for k in 0..4 { q.qd_xyz += [xs[k] ?? 0.0, ys[k] ?? 0.0, zs[k] ?? 0.0]; }
+    q.qd_mat += [mat];
+    q.qd_part += [part];
+    q.qd_n += 1;
+    return;
+  }
+  t = triangles(xs, ys);
+  for k in 0..len(t) / 3 {
+    a = t[k * 3] ?? 0;
+    b = t[k * 3 + 1] ?? 0;
+    c = t[k * 3 + 2] ?? 0;
+    q.qd_xyz += [xs[a] ?? 0.0, ys[a] ?? 0.0, zs[a] ?? 0.0, xs[b] ?? 0.0, ys[b] ?? 0.0, zs[b] ?? 0.0,
+                 xs[c] ?? 0.0, ys[c] ?? 0.0, zs[c] ?? 0.0, xs[c] ?? 0.0, ys[c] ?? 0.0, zs[c] ?? 0.0];
+    q.qd_mat += [mat];
+    q.qd_part += [part];
+    q.qd_n += 1;
+  }
+}
+
+// The vertical quads added since `from`, as stretches the body is stopped by.
+fn blocks_of(q: const hex_edge::Quads, from: integer) -> vector<Block> {
+  out: vector<Block> = [];
+  for i in from..q.qd_n {
+    p = (q.qd_part[i] ?? 0);
+    if p == hex_edge::PART_TOP || p == hex_edge::PART_GLASS { continue; }
+    k = i * 12;
+    zs = [q.qd_xyz[k + 2] ?? 0.0, q.qd_xyz[k + 5] ?? 0.0, q.qd_xyz[k + 8] ?? 0.0, q.qd_xyz[k + 11] ?? 0.0];
+    lo = zs[0];
+    hi = zs[0];
+    for z in zs {
+      if z < lo { lo = z; }
+      if z > hi { hi = z; }
+    }
+    if hi - lo < 0.3 { continue; }
+    // its foot: the two corners furthest apart on the plan
+    best = 0.0;
+    a = (0.0, 0.0);
+    b = (0.0, 0.0);
+    for m in 0..4 {
+      for n in m + 1..4 {
+        dx = (q.qd_xyz[k + m * 3] ?? 0.0) - (q.qd_xyz[k + n * 3] ?? 0.0);
+        dy = (q.qd_xyz[k + m * 3 + 1] ?? 0.0) - (q.qd_xyz[k + n * 3 + 1] ?? 0.0);
+        if dx * dx + dy * dy > best {
+          best = dx * dx + dy * dy;
+          a = (q.qd_xyz[k + m * 3] ?? 0.0, q.qd_xyz[k + m * 3 + 1] ?? 0.0);
+          b = (q.qd_xyz[k + n * 3] ?? 0.0, q.qd_xyz[k + n * 3 + 1] ?? 0.0);
+        }
+      }
+    }
+    if best < 0.0001 { continue; }
+    out += [Block { ax: a.0, ay: a.1, bx: b.0, by: b.1, z0: lo, z1: hi }];
+  }
+  out
+}
+
+fn build(s: const hexscene::Scene, h: const hexscene::House) -> Built {
+  q = hex_edge::quads_new();
+  sf = hex_edge::surfaces_new();
+  f = hex_edge::features_new();
+  n = len(h.xs);
+  t = s.wall;
+  half = t * 0.5;
+  area = 0.0;
+  for i in 0..n {
+    j = (i + 1) % n ?? 0;
+    area += (h.xs[i] ?? 0.0) * (h.ys[j] ?? 0.0) - (h.xs[j] ?? 0.0) * (h.ys[i] ?? 0.0);
+  }
+  // outside is to the right of a wall taken corner to corner round an anticlockwise outline
+  o = if area > 0.0 { 1.0 } else { -1.0 };
+  // wall i runs from corner i - 1 to corner i: its outward normal, its offset, its surface
+  ns: vector<(float, float)> = [];
+  cs: vector<float> = [];
+  ids: vector<integer> = [];
+  for i in 0..n {
+    ax = h.xs[(i + n - 1) % n ?? 0] ?? 0.0;
+    ay = h.ys[(i + n - 1) % n ?? 0] ?? 0.0;
+    bx = h.xs[i] ?? 0.0;
+    by = h.ys[i] ?? 0.0;
+    l = sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) ?? 1.0;
+    nx = o * (by - ay) / l ?? 0.0;
+    ny = o * (ax - bx) / l ?? 0.0;
+    ns += [(nx, ny)];
+    cs += [nx * ax + ny * ay];
+    ids += [hex_edge::surf_straight(sf, nx, ny, nx * ax + ny * ay)];
+  }
+  // each corner's outer and inner point: where the two walls' sides meet
+  outer: vector<(float, float)> = [];
+  inner: vector<(float, float)> = [];
+  for i in 0..n {
+    k = (i + 1) % n ?? 0;
+    at = (h.xs[i] ?? 0.0, h.ys[i] ?? 0.0);
+    outer += [meet(ns[i] ?? (1.0, 0.0), cs[i] ?? 0.0, ns[k] ?? (1.0, 0.0), cs[k] ?? 0.0, half, 1.0, at)];
+    inner += [meet(ns[i] ?? (1.0, 0.0), cs[i] ?? 0.0, ns[k] ?? (1.0, 0.0), cs[k] ?? 0.0, half, -1.0, at)];
+  }
+  storeys = round((h.top - h.floor) / s.storey ?? 1.0) as integer;
+  if storeys < 1 { storeys = 1; }
+  // the doors and windows, on their walls, a window on every storey and a door on the ground's
+  start = (h.xs[0] ?? 0.0, h.ys[0] ?? 0.0, 0.0);
+  have_door = false;
+  for gp in h.gaps {
+    id = ids[gp.wall] ?? 0;
+    t0 = hex_edge::surf_param(sf, id, gp.ax, gp.ay);
+    t1 = hex_edge::surf_param(sf, id, gp.bx, gp.by);
+    wst = round(((h.tops[gp.wall] ?? h.top) - h.floor) / s.storey ?? 1.0) as integer;
+    if wst < 1 { wst = 1; }
+    for st in 0..wst {
+      z0 = h.floor + (st as float) * s.storey;
+      if gp.kind == 1 {
+        if st > 0 { continue; }
+        _ = hex_edge::feature_add(f, id, t0, t1, z0, z0 + DOOR_HIGH, hex_edge::FEAT_DOOR, M_LEAF);
+        if !have_door {
+          // stand 4 m out from the door, looking at it
+          nm = ns[gp.wall] ?? (0.0, -1.0);
+          mx = (gp.ax + gp.bx) * 0.5;
+          my = (gp.ay + gp.by) * 0.5;
+          start = (mx + nm.0 * 4.0, my + nm.1 * 4.0, atan2(0.0 - nm.0, 0.0 - nm.1) * 180.0 / PI);
+          have_door = true;
+        }
+      } else {
+        _ = hex_edge::feature_add(f, id, t0, t1, z0 + SILL, z0 + WINDOW_HIGH, hex_edge::FEAT_WINDOW, M_GLASS);
+      }
+    }
+  }
+  // the outer walls: stone from their foot to the floor, then their own up to the eaves (and the
+  // low wall carried past them)
+  for i in 0..n {
+    id = ids[i] ?? 0;
+    j = (i + n - 1) % n ?? 0;
+    // its ends: at corner i - 1 (outer[j], inner[j]) and corner i
+    oa = hex_edge::surf_param(sf, id, (outer[j] ?? (0.0, 0.0)).0, (outer[j] ?? (0.0, 0.0)).1);
+    ia = hex_edge::surf_param(sf, id, (inner[j] ?? (0.0, 0.0)).0, (inner[j] ?? (0.0, 0.0)).1);
+    ob = hex_edge::surf_param(sf, id, (outer[i] ?? (0.0, 0.0)).0, (outer[i] ?? (0.0, 0.0)).1);
+    ib = hex_edge::surf_param(sf, id, (inner[i] ?? (0.0, 0.0)).0, (inner[i] ?? (0.0, 0.0)).1);
+    if ob < oa {
+      (oa, ob) = (ob, oa);
+      (ia, ib) = (ib, ia);
+    }
+    top = (h.tops[i] ?? h.top) + (h.rims[i] ?? 0.0);
+    _ = hex_edge::wall_quads(q, sf, f, id, oa, ob, ia, ib, h.base, h.floor, t, M_STONE);
+    _ = hex_edge::wall_quads(q, sf, f, id, oa, ob, ia, ib, h.floor, top, t, M_WALL);
+  }
+  for i in 0..f.fe_n { _ = hex_edge::feature_quads(q, sf, f, i, t, M_FRAME, 1.0); }
+  // the inner walls, a storey high on their floor; a doorway a door standing open in its frame
+  for iw in h.inner {
+    il = sqrt((iw.bx - iw.ax) * (iw.bx - iw.ax) + (iw.by - iw.ay) * (iw.by - iw.ay)) ?? 0.0;
+    if il < 0.05 { continue; }
+    ux = (iw.bx - iw.ax) / il ?? 0.0;
+    uy = (iw.by - iw.ay) / il ?? 0.0;
+    id = hex_edge::surf_straight(sf, uy, 0.0 - ux, uy * iw.ax - ux * iw.ay);
+    ta = hex_edge::surf_param(sf, id, iw.ax, iw.ay);
+    tb = ta + il;
+    up = iw.z0 + s.storey;
+    if iw.z1 < 0.5 {
+      _ = hex_edge::wall_quads(q, sf, f, id, ta, tb, ta, tb, iw.z0, up, s.inner_wall, M_INNER);
+    } else {
+      fd = hex_edge::feature_add(f, id, ta, tb, iw.z0, iw.z0 + DOOR_HIGH, hex_edge::FEAT_DOOR, M_LEAF);
+      _ = hex_edge::wall_quads(q, sf, f, id, ta, tb, ta, tb, iw.z0, up, s.inner_wall, M_INNER);
+      _ = hex_edge::feature_quads(q, sf, f, fd, s.inner_wall, M_FRAME, 1.0);
+    }
+  }
+  walls_end = q.qd_n;
+  blocks = blocks_of(q, 0);
+  // the floors inside the walls: the ground's, and one between each two storeys
+  ixs: vector<float> = [for p in inner { p.0 }];
+  iys: vector<float> = [for p in inner { p.1 }];
+  for st in 0..storeys {
+    z = h.floor + (st as float) * s.storey;
+    flat(q, ixs, iys, [for _ in ixs { z }], M_FLOOR, hex_edge::PART_TOP);
+    if st > 0 { flat(q, ixs, iys, [for _ in ixs { z - 0.02 }], M_CEILING, hex_edge::PART_TOP); }
+  }
+  // the roof, its heights hex_roof's: flat, at its kind's height over the eaves, a ceiling under it
+  rz = h.top + (if (h.parts[0] ?? hexscene::Part { xs: [], ys: [], top: 0.0, roof: 0 }).roof == 4 { 0.05 } else { 0.3 });
+  fit = hex_roof::RoofFit { rf_kind: hex_roof::ROOF_PLANE, rf_x: 0.0, rf_y: 0.0, rf_z: rz, rf_slope: 0.0, rf_res: 0.0 };
+  flat(q, ixs, iys, [for k in 0..len(ixs) { hex_roof::roof_eval(fit, ixs[k] ?? 0.0, iys[k] ?? 0.0) }], M_ROOF, hex_edge::PART_TOP);
+  flat(q, ixs, iys, [for _ in ixs { h.top }], M_CEILING, hex_edge::PART_TOP);
+  _ = walls_end;
+  // the ground: flat at the walls' foot, round the house
+  cx = 0.0;
+  cy = 0.0;
+  for i in 0..n {
+    cx += (h.xs[i] ?? 0.0) / (n as float) ?? 0.0;
+    cy += (h.ys[i] ?? 0.0) / (n as float) ?? 0.0;
+  }
+  r = GROUND;
+  flat(q, [cx - r, cx + r, cx + r, cx - r], [cy - r, cy - r, cy + r, cy + r], [h.base, h.base, h.base, h.base], M_GRASS, hex_edge::PART_TOP);
+  if !have_door { start = (cx, cy - 10.0, 0.0); }
+  Built { q: q, blocks: blocks, inner_xs: ixs, inner_ys: iys, floor: h.floor, ground: h.base,
+          start: start, cx: cx, cy: cy }
+}
+
+// --- Pictures and faces for the scene ---
+
+// A tile set's picture as the scene takes it.
+fn picture_of(g: const game::Game, gs: scene3d::Scene, scratch: integer, sprite: integer) -> integer {
+  ts = g.look.tile_size;
+  tiles::rect(scratch, 0, 0, ts, ts, scene3d::NONE);
+  theme::put(scratch, sprite, 0, 0, 0);
+  gs.add_picture(tiles::pixels(scratch, ts, ts))
+}
+
+// The tile set's picture of a material by name: its plain tile, or its middle autotile piece;
+// with `what` "window" or "leaf", that one of a wall.
+fn sprite_of(g: const game::Game, name: text, what: text) -> integer {
+  i = materials::named(g.mats, name);
+  if i < 0 { return -1; }
+  m = g.mats.list[i]!;
+  t = if what == "leaf" { m.leaf } else if m.tile > 0 { m.tile } else { m.pieces[4] ?? 0 };
+  theme::tile_sprite(g.look, t)
+}
+
+// A picture of one colour, `grain` a darker one in every few texels (wood); RGB565.
+fn plain(gs: scene3d::Scene, colour: integer, grain: integer) -> integer {
+  px: vector<i32> = [];
+  for y in 0..16 {
+    for x in 0..16 { px += [(if (y * 7 + x * 3) % 11 == 0 { grain } else { colour }) as i32 ?? 0]; }
+  }
+  gs.add_picture(px)
+}
+
+// Glass: clear, with a few pale streaks so it is seen.
+fn glass(gs: scene3d::Scene) -> integer {
+  px: vector<i32> = [];
+  for y in 0..16 {
+    for x in 0..16 {
+      streak = (x + y) % 9 == 0 || (x + y) % 9 == 1 && x > 4 && x < 12;
+      px += [(if streak { 0xCF3F } else { scene3d::NONE }) as i32 ?? 0];
+    }
+  }
+  gs.add_picture(px)
+}
+
+fn pics(g: const game::Game, gs: scene3d::Scene, storeys: integer) -> Pics {
+  ts = g.look.tile_size;
+  scratch = tiles::surface(ts, ts) ?? 0;
+  wall_name = if storeys > 1 { "stone_wall" } else { "wood_wall" };
+  Pics {
+    wall: picture_of(g, gs, scratch, sprite_of(g, wall_name, "")),
+    stone: picture_of(g, gs, scratch, sprite_of(g, "stone_wall", "")),
+    frame: plain(gs, 0x7A87, 0x5A05),
+    leaf: picture_of(g, gs, scratch, sprite_of(g, wall_name, "leaf")),
+    glass: glass(gs),
+    floor: picture_of(g, gs, scratch, sprite_of(g, "bridge", "")),
+    roof: picture_of(g, gs, scratch, sprite_of(g, "paving", "")),
+    grass: picture_of(g, gs, scratch, sprite_of(g, "grass", ""))
+  }
+}
+
+fn pic_for(p: const Pics, mat: integer) -> integer {
+  if mat == M_WALL || mat == M_INNER { return p.wall; }
+  if mat == M_STONE { return p.stone; }
+  if mat == M_FRAME { return p.frame; }
+  if mat == M_LEAF { return p.leaf; }
+  if mat == M_GLASS { return p.glass; }
+  if mat == M_FLOOR || mat == M_CEILING { return p.floor; }
+  if mat == M_ROOF { return p.roof; }
+  p.grass
+}
+
+// How a face facing (nx, ny, nz) (unit) is lit: by a sun from the south-east, high.
+fn light(nx: float, ny: float, nz: float) -> float {
+  d = nx * 0.35 + ny * -0.45 + nz * 0.82;
+  if d < 0.0 { d = 0.0; }
+  0.62 + 0.38 * d
+}
+
+// Quad i as the scene's faces, a picture's width TILE: the plan's x east, y north, z up become
+// the scene's x east, y up, z south, about the house's middle and with the ground at 0.
+fn faces_of(out: vector<single>, q: const hex_edge::Quads, i: integer, b: const Built, pic: integer) {
+  k = i * 12;
+  p: vector<(float, float, float)> = [for m in 0..4 { (q.qd_xyz[k + m * 3] ?? 0.0, q.qd_xyz[k + m * 3 + 1] ?? 0.0, q.qd_xyz[k + m * 3 + 2] ?? 0.0) }];
+  a = p[0];
+  bb = p[1];
+  c = p[2];
+  d = p[3];
+  // its normal, from the first three corners (a triangle's fourth corner is its third)
+  ux = bb.0 - a.0; uy = bb.1 - a.1; uz = bb.2 - a.2;
+  vx = c.0 - a.0; vy = c.1 - a.1; vz = c.2 - a.2;
+  nx = uy * vz - uz * vy;
+  ny = uz * vx - ux * vz;
+  nz = ux * vy - uy * vx;
+  nl = sqrt(nx * nx + ny * ny + nz * nz) ?? 0.0;
+  if nl < 0.0000001 { return; }
+  lit = light(nx / nl ?? 0.0, ny / nl ?? 0.0, nz / nl ?? 0.0);
+  if (q.qd_mat[i] ?? 0) == M_CEILING || (q.qd_mat[i] ?? 0) == M_INNER { lit = lit * 0.9; }
+  if (q.qd_mat[i] ?? 0) == M_GLASS { lit = 1.0; }
+  // the picture upright on a wall: across from the corner at its lowest left, up from its foot
+  vertical = (nz / nl ?? 0.0) < 0.5 && (nz / nl ?? 0.0) > -0.5;
+  n_u = 1;
+  n_v = 1;
+  du = sqrt((bb.0 - a.0) * (bb.0 - a.0) + (bb.1 - a.1) * (bb.1 - a.1) + (bb.2 - a.2) * (bb.2 - a.2)) ?? 0.0;
+  dv = sqrt((d.0 - a.0) * (d.0 - a.0) + (d.1 - a.1) * (d.1 - a.1) + (d.2 - a.2) * (d.2 - a.2)) ?? 0.0;
+  triangle = d.0 == c.0 && d.1 == c.1 && d.2 == c.2;
+  // a door's leaf is one picture of a door, whatever its size
+  if !triangle && (q.qd_part[i] ?? 0) != hex_edge::PART_LEAF {
+    n_u = ceil(du / TILE ?? 1.0) as integer;
+    n_v = ceil(dv / TILE ?? 1.0) as integer;
+    if n_u < 1 { n_u = 1; }
+    if n_v < 1 { n_v = 1; }
+  }
+  for iu in 0..n_u {
+    for iv in 0..n_v {
+      cell: vector<(float, float, float, float, float)> = [];
+      for e in [(iu, iv), (iu + 1, iv), (iu + 1, iv + 1), (iu, iv + 1)] {
+        s = (e.0 as float) / (n_u as float) ?? 0.0;
+        t = (e.1 as float) / (n_v as float) ?? 0.0;
+        x = (a.0 * (1.0 - s) + bb.0 * s) * (1.0 - t) + (d.0 * (1.0 - s) + c.0 * s) * t;
+        y = (a.1 * (1.0 - s) + bb.1 * s) * (1.0 - t) + (d.1 * (1.0 - s) + c.1 * s) * t;
+        z = (a.2 * (1.0 - s) + bb.2 * s) * (1.0 - t) + (d.2 * (1.0 - s) + c.2 * s) * t;
+        cell += [(x, y, z, if e.0 == iu { 0.0 } else { 1.0 }, if e.1 == iv { 0.0 } else { 1.0 })];
+      }
+      if vertical {
+        // u across, v down from the top: from the corners' own place, so every face reads upright
+        hi = cell[0]!.2;
+        for e in cell { if e.2 > hi { hi = e.2; } }
+        rx = 0.0 - ny / nl ?? 0.0;
+        ry = nx / nl ?? 0.0;
+        lo_s = cell[0]!.0 * rx + cell[0]!.1 * ry;
+        hi_s = lo_s;
+        lo_z = cell[0]!.2;
+        for e in cell {
+          sv = e.0 * rx + e.1 * ry;
+          if sv < lo_s { lo_s = sv; }
+          if sv > hi_s { hi_s = sv; }
+          if e.2 < lo_z { lo_z = e.2; }
+        }
+        cell = [for e in cell { (e.0, e.1, e.2, ((e.0 * rx + e.1 * ry - lo_s) / (hi_s - lo_s)) ?? 0.0, ((hi - e.2) / (hi - lo_z)) ?? 0.0) }];
+      }
+      out += [pic as single, -1.0f, 4.0f, 0.0f, 0.0f, scene3d::NO_LIGHT as single, 1.0f];
+      for e in cell {
+        out += [(e.0 - b.cx) as single, (e.2 - b.ground) as single, (b.cy - e.1) as single, e.3 as single, e.4 as single, lit as single];
+      }
+    }
+  }
+}
+
+// --- Walking ---
+
+// The body at (x, y) with its feet at `feet`, pushed out of every stretch it stands in.
+fn push_out(b: const Built, x: float, y: float, feet: float) -> (float, float) {
+  px = x;
+  py = y;
+  for _ in 0..3 {
+    for k in b.blocks {
+      if k.z1 <= feet + STEP_UP || k.z0 >= feet + EYE { continue; }
+      dx = k.bx - k.ax;
+      dy = k.by - k.ay;
+      l2 = dx * dx + dy * dy;
+      s = ((px - k.ax) * dx + (py - k.ay) * dy) / l2 ?? 0.0;
+      if s < 0.0 { s = 0.0; }
+      if s > 1.0 { s = 1.0; }
+      qx = k.ax + dx * s;
+      qy = k.ay + dy * s;
+      ex = px - qx;
+      ey = py - qy;
+      dl = sqrt(ex * ex + ey * ey) ?? 0.0;
+      if dl >= BODY { continue; }
+      if dl < 0.00001 {
+        // on the line: out along its normal
+        ll = sqrt(l2) ?? 1.0;
+        ex = dy / ll ?? 0.0;
+        ey = (0.0 - dx) / ll ?? 0.0;
+        dl = 0.0;
+        px += ex * BODY;
+        py += ey * BODY;
+        continue;
+      }
+      px += ex / dl * (BODY - dl) ?? 0.0;
+      py += ey / dl * (BODY - dl) ?? 0.0;
+    }
+  }
+  (px, py)
+}
+
+// The height the feet stand at: the floor inside the walls, the ground outside.
+fn feet_at(b: const Built, x: float, y: float) -> float {
+  if inside(b.inner_xs, b.inner_ys, x, y) { b.floor } else { b.ground }
+}
+
+fn save_frame(dev: const gpu::Device, path: text) -> boolean {
+  img = imaging::Image { name: "frame", width: dev.width(), height: dev.height(), data: [] };
+  for c in dev.capture() {
+    p = c as i64;
+    img.data += [imaging::Pixel { r: (p >> 16) & 255, g: (p >> 8) & 255, b: p & 255, a: 255 }];
+  }
+  img.save_png(path)
+}
+
+fn main(args: vector<text>) {
+  which = (args[0] ?? "8") as integer ?? 8;
+  place = args[1] ?? "orbury";
+  g = game::new_game(".") ?? return;
+  s = hexscene::load(file("levels/{place}.hex.json").content() ?? "") ?? return;
+  if which < 0 || which >= len(s.houses) {
+    println("{place} has houses 0 .. {len(s.houses) - 1}");
+    return;
+  }
+  h = s.houses[which]!;
+  b = build(s, h);
+  storeys = round((h.top - h.floor) / s.storey ?? 1.0) as integer;
+  // the window: through Metal on a Mac (TW_GPU=gl for OpenGL), the whole screen with TW_FULL=1
+  on_gpu = env_variable("TW_GPU") ?? "";
+  table = if gpu_metal::table() != 0 && on_gpu != "gl" { gpu_metal::table() } else { gpu_gl::table() };
+  title = "house {which} of {place}";
+  dev = if (env_variable("TW_FULL") ?? "") == "1" { gpu::open_fullscreen(table, title) } else { null };
+  if !dev { dev = gpu::open(table, 1600, 960, title); }
+  if !dev {
+    println("no window opens here: the review needs a GPU");
+    return;
+  }
+  gs = scene3d::new_scene(dev!, gpu::INTO_WINDOW, SKY) ?? return;
+  p = pics(g, gs, storeys);
+  faces: vector<single> = [];
+  ground: vector<single> = [];
+  for i in 0..b.q.qd_n {
+    if (b.q.qd_mat[i] ?? 0) == M_GRASS { faces_of(ground, b.q, i, b, pic_for(p, M_GRASS)); }
+    else { faces_of(faces, b.q, i, b, pic_for(p, b.q.qd_mat[i] ?? 0)); }
+  }
+  gs.set_tile(dev!, 0, ground);
+  gs.set_tile(dev!, 1, faces);
+  println("house {which} of {place}: {b.q.qd_n} quads from hex_edge and hex_roof, {len(b.blocks)} stretches that stop the body");
+  println("W/S walk, A/D step aside, arrows turn and look (or drag), Shift hurries, Space flies (Q/E up and down), F4 marks, Esc ends");
+  // where the eye stands: TW_EYE="x y z yaw pitch" (the plan's metres, as a mark gives them), else at the door
+  x = b.start.0;
+  y = b.start.1;
+  yaw = b.start.2;
+  pitch = -5.0;
+  flying = false;
+  feet = feet_at(b, x, y);
+  ez = feet + EYE;
+  eye_asked = (env_variable("TW_EYE") ?? "").split(' ');
+  if len(eye_asked) == 5 {
+    x = eye_asked[0] as float ?? x;
+    y = eye_asked[1] as float ?? y;
+    ez = eye_asked[2] as float ?? ez;
+    yaw = eye_asked[3] as float ?? yaw;
+    pitch = eye_asked[4] as float ?? pitch;
+    flying = ez > feet_at(b, x, y) + EYE + 0.5;
+  }
+  shot = env_variable("TW_HOUSESHOT") ?? "";
+  frames = 0;
+  marks = 0;
+  was_space = false;
+  was_mark = false;
+  last = ticks();
+  mouse_x = dev!.pointer_x();
+  mouse_y = dev!.pointer_y();
+  while dev!.poll() {
+    now = ticks();
+    dt = ((now - last) as float) / 1000000.0 ?? 0.0;
+    if dt > 0.1 { dt = 0.1; }
+    last = now;
+    d = dev!;
+    if d.key_down(27) { break; }
+    hurry = if d.key_down(132) { 2.5 } else { 1.0 };
+    if d.key_down(130) { yaw -= TURN * dt; }
+    if d.key_down(131) { yaw += TURN * dt; }
+    if d.key_down(128) { pitch += TURN * 0.6 * dt; }
+    if d.key_down(129) { pitch -= TURN * 0.6 * dt; }
+    mx = d.pointer_x();
+    my = d.pointer_y();
+    if (d.buttons() & 1) != 0 {
+      yaw += ((mx - mouse_x) as float) * 0.25;
+      pitch -= ((my - mouse_y) as float) * 0.25;
+    }
+    mouse_x = mx;
+    mouse_y = my;
+    if pitch > 80.0 { pitch = 80.0; }
+    if pitch < -80.0 { pitch = -80.0; }
+    space = d.key_down(32);
+    if space && !was_space { flying = !flying; }
+    was_space = space;
+    fx = sin(yaw * PI / 180.0);
+    fy = cos(yaw * PI / 180.0);
+    go = 0.0;
+    side = 0.0;
+    if d.key_down(119) { go += 1.0; }
+    if d.key_down(115) { go -= 1.0; }
+    if d.key_down(100) { side += 1.0; }
+    if d.key_down(97) { side -= 1.0; }
+    step = WALK * hurry * dt;
+    nx = x + (fx * go + fy * side) * step;
+    ny = y + (fy * go - fx * side) * step;
+    if flying {
+      x = nx;
+      y = ny;
+      if d.key_down(113) { ez += WALK * hurry * dt; }
+      if d.key_down(101) { ez -= WALK * hurry * dt; }
+    } else {
+      fe = feet_at(b, nx, ny);
+      if fe - feet > STEP_UP { fe = feet; nx = x; ny = y; }
+      (x, y) = push_out(b, nx, ny, fe);
+      feet = feet_at(b, x, y);
+      ez = feet + EYE;
+    }
+    mark = d.key_down(138);
+    if mark && !was_mark {
+      marks += 1;
+      line = "MARK {marks}: house {which} of {place}  TW_EYE=\"{x:.2} {y:.2} {ez:.2} {yaw:.0} {pitch:.0}\"";
+      println(line);
+      _ = file("house-marks.txt").write("{line}\n");
+    }
+    was_mark = mark;
+    cp = cos(pitch * PI / 180.0);
+    at_x = x + fx * cp;
+    at_y = y + fy * cp;
+    at_z = ez + sin(pitch * PI / 180.0);
+    gs.free_camera((x - b.cx, ez - b.ground, b.cy - y), (at_x - b.cx, at_z - b.ground, b.cy - at_y), 70.0);
+    gs.draw(d);
+    frames += 1;
+    if shot != "" && frames == 20 {
+      println("@houseshot {shot}: written {save_frame(d, shot)}");
+      break;
+    }
+    d.present();
+  }
+}

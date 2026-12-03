@@ -32,8 +32,8 @@ the game:
 |---|---|---|
 | `hex_field`, `hex_form`, `hex_shape`, `hex_ground`, `hex_place` | The hex town: cells, plans, boxes, the ground, turning and templates | `hex_place`'s `Pose` (a posed body against the world) |
 | `hex_draw` | Walls from cells, rooms and inner walls, openings, outlines | The building drawn in one call (`housedraw`) |
-| `hex_roof` | The village's block houses: a `RoofFit` ridge, `roof_eval` for every height of the roof, the door's gable and the chimney's foot (`faces3d.loft` `lib_house`) | The hex town's and the walk-in houses' roofs, still by hand; cone, dome, hip |
-| `hex_edge` | The village's block houses: a surface a wall, a material's height, a door and windows as features | Junctions, arcs, collision; the hex town's walls |
+| `hex_roof` | The village's block houses: a `RoofFit` ridge, `roof_eval` for every height of the roof, the door's gable and the chimney's foot (`faces3d.loft` `lib_house`); the house review's flat roofs (`house.loft`) | The hex town's and the walk-in houses' roofs, still by hand; cone, dome, hip |
+| `hex_edge` | The village's block houses: a surface a wall, a material's height, a door and windows as features; the house review (`house.loft`): every wall, door and window as quads (`wall_quads`, `feature_quads`, 0.2.10) | Junctions, arcs, collision; the hex town's walls |
 | `hex_body` | Not used | Rigs, joints, poses, wheels: the lift and the raft (owner) |
 | `hex_fit`, `hex_recover`, `hex_terrain`, `hex_world` | Not fetched | Authoring checks, a model rebuilt from the field, the overland, chunks saved |
 

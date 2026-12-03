@@ -20,3 +20,5 @@ last-mark.txt
 # The program ./README.md builds, and loft's network component beside it
 /tile-world
 /libloft_net.dylib
+# Marks set in the house review (house.loft)
+house-marks.txt
