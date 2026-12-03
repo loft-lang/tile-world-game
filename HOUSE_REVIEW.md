@@ -347,8 +347,10 @@ keeping on a second ground is a second file (`wing_and_attic_hollow.json`, its `
 - **Verifying writes; git shows.**  `checks/houses.loft` builds every committed house again and
   writes its data where it lies, as starting the house does.  A change to a library or to the game
   that reaches an older house is then a `git diff` on that house's data, and nothing else is: no
-  report to read beside it.  The check also prints what moved in metres and by wall, and fails
-  while any committed house differs, so a change cannot pass unseen.
+  report to read beside it.  What the difference says is not read (owner: "a diff is a diff so I
+  have to verify the changes and approve them later again"): it says which houses to start and
+  look at again, which is quick with one house drawn at a time.  The check fails while any
+  committed house differs, so a change cannot pass unseen.
 - **A difference is committed on the owner's order, like a house** ◇.  An agent that fixes a
   routine runs the check, leaves the differences in the working tree, and says in its fix which
   houses moved and for which finding; it does not commit them on its own.  The owner looks at
