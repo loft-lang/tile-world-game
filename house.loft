@@ -977,6 +977,52 @@ fn light(nx: float, ny: float, nz: float) -> float {
 
 // Quad i as the scene's faces, a picture's width TILE: the plan's x east, y north, z up become
 // the scene's x east, y up, z south, about the house's middle and with the ground at 0.
+// The ground as the scene's faces: each cell's fan of six triangles at hex_ground's heights, a
+// grass picture across the cell, and each corner lit by the ground's normal there
+// (`ground_normal_at`), so the faces of a fan and its neighbours take one light where they meet
+// and the ground reads as one surface (owner, 2026-12-03: normals, not a picture, prevent the
+// triangles).  A corner is lit once for every face it is a corner of.
+fn ground_faces(out: vector<single>, b: const Built, pic: integer) {
+  g = b.gr;
+  kx = g.gr_step * 0.5;
+  my = g.gr_step * 0.28867513459481287;
+  // the picture across a cell: its width the cell's (a step), its height the cell's (two corners' rows apart)
+  uw = g.gr_step;
+  vh = 4.0 * my;
+  lit_at = fn(x: float, y: float) -> float {
+    n = hex_ground::ground_normal_at(g, x, y);
+    light(n.0, n.1, n.2)
+  };
+  for r in g.gr_r0..g.gr_r0 + g.gr_h {
+    for qq in g.gr_q0..g.gr_q0 + g.gr_w {
+      c = hex_ground::ground_centre(g.gr_step, qq, r);
+      z = hex_field::height_get(g.gr_heights, qq, r);
+      k = hex_field::lattice_k(qq, r);
+      m = hex_field::lattice_m(qq, r);
+      lc = lit_at(c.0, c.1);
+      for j in 0..6 {
+        j1 = (j + 1) % 6 ?? 0;
+        ak = hex_field::corner_k(j);
+        am = hex_field::corner_m(j);
+        bk = hex_field::corner_k(j1);
+        bm = hex_field::corner_m(j1);
+        ax = c.0 + (ak as float) * kx;
+        ay = c.1 + (am as float) * my;
+        bx = c.0 + (bk as float) * kx;
+        by = c.1 + (bm as float) * my;
+        az = hex_ground::ground_corner_height(g, k + ak, m + am);
+        bz = hex_ground::ground_corner_height(g, k + bk, m + bm);
+        out += [pic as single, -1.0f, 3.0f, 0.0f, 0.0f, scene3d::NO_LIGHT as single, 1.0f];
+        for e in [(c.0, c.1, z, lc), (ax, ay, az, lit_at(ax, ay)), (bx, by, bz, lit_at(bx, by))] {
+          u = 0.5 + (e.0 - c.0) / uw ?? 0.5;
+          v = 0.5 - (e.1 - c.1) / vh ?? 0.5;
+          out += [(e.0 - b.cx) as single, (e.2 - b.ground) as single, (b.cy - e.1) as single, u as single, v as single, e.3 as single];
+        }
+      }
+    }
+  }
+}
+
 // A face of `tex` as the scene's: its corners with their own pictures' places, lit by the way it
 // faces (up, whichever way its corners run), times its shade.
 fn tex_faces(out: vector<single>, t: const Tex, b: const Built, pic: integer) {
@@ -1336,9 +1382,11 @@ fn main(args: vector<text>) {
     m = b.q.qd_mat[i] ?? 0;
     // a roof's faces are drawn from `tex`, their pictures laid as the demo's; their shapes in `q` are to point at
     if m == M_ROOF || m == M_GABLE_END || m == M_DOOR_GABLE || m == M_CHIMNEY { continue; }
-    if m == M_GRASS { faces_of(ground, b.q, i, b, pic_for(p, M_GRASS)); }
-    else { faces_of(faces, b.q, i, b, pic_for(p, m)); }
+    // the ground is drawn whole below, its corners lit by its normals; its quads are to point at
+    if m == M_GRASS { continue; }
+    faces_of(faces, b.q, i, b, pic_for(p, m));
   }
+  ground_faces(ground, b, pic_for(p, M_GRASS));
   for t in b.tex { tex_faces(faces, t, b, pic_for(p, t.mat)); }
   gs.set_tile(dev!, 0, ground);
   gs.set_tile(dev!, 1, faces);
