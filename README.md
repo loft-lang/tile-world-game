@@ -74,7 +74,8 @@ in the loft checkout.
 **The house review** (`./house.sh [HOUSE] [PLACE]`, LIBRARY_MOVE.md § The house review): one house of
 Orbury's hex version on flat ground, its walls, doors and windows built by `hex_edge` alone, walked
 through with the first-person view's keys (W/S or up/down walk, A/D or left/right turn), Space flies,
-It stands into a hill rising behind it (`hex_ground`'s hill, the house seated in it, its floor flat;
+Its roof and pictures follow the demo village's houses (a gable roof a storey high, a gable over each
+door, a chimney, a wall's picture floor to floor).  It stands into a hill rising behind it (`hex_ground`'s hill, the house seated in it, its floor flat;
 `./house.sh 8 orbury flat` for level ground).  F4 marks the spot under the mouse pointer (or the cross in the middle) with a red pin and a MARK line
 saying what is there, in the play log (`logs/house-<date>.log`, as `./play-log.sh` keeps the game's) and
 `house-marks.txt`.  A hipped roof (`hex_roof`), rooms of its own plan (a hall from the
