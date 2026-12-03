@@ -356,6 +356,11 @@ keeping on a second ground is a second file (`wing_and_attic_hollow.json`, its `
   houses moved and for which finding; it does not commit them on its own.  The owner looks at
   those houses and orders the commit, or orders the fix undone.  This is what keeps a wrong
   measurement from being stored a second time.
+- **Later, if it is needed: a text of the data to diff.**  Owner: "we can create a text output
+  from the binaries later to create a diff against (so we can do minimal change detection on it)
+  but that is only needed after we have a big set of houses already."  Not built now.  With a big
+  set, a broad change reopens many houses; a text of each house's data would then tell the houses
+  a change barely touched from those it reshaped, and say which to look at first.
 - **Approved houses are the stable base.**  An approved house is one whose mesh, fit, walks and
   puzzle elements have all been looked at.  A new routine is shown on a new house, and the old
   ones say whether it disturbed anything.
