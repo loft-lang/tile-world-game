@@ -74,7 +74,8 @@ in the loft checkout.
 **The house review** (`./house.sh [HOUSE] [PLACE]`, LIBRARY_MOVE.md § The house review): one house of
 Orbury's hex version on flat ground, its walls, doors and windows built by `hex_edge` alone, walked
 through with the first-person view's keys (W/S or up/down walk, A/D or left/right turn), Space flies,
-F4 marks into `house-marks.txt`.  Its pitched roofs are shown flat until `hex_roof` has a hip.
+F4 marks into `house-marks.txt`.  A hipped roof (`hex_roof`), rooms of its own plan (a hall from the
+front door, a room each side with its door on the hall), and the body stopped by every wall, frame and leaf.
 The hearts at the bottom right are the hero's health: a fall of a layer or more costs some.
 Walking into a well or a fountain saves the situation and writes the game to `saves/`: starting
 the game again carries on from there (`TW_NEW=1` starts afresh).  Losing all health brings the
