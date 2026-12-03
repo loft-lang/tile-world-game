@@ -752,6 +752,69 @@ libraries (stage 3).
   port has the cells, and does not write them).
 - **1j — the game on 1h (stage 3)**, once the owner has committed the review's houses.
 
+#### A building read from its hex data, on the routines the libraries have (owner, 2026-12-03)
+
+"Figure out how we can make this part of the hex libraries itself so they draw the correct meshes
+via their inspections of the hexes … but stick to the routines that are already inside the
+libraries as close as possible" (owner).  The review's first house drew its walls through
+`hex_edge` but laid out its roof, its gable over the door, the gap in the eaves and the chimney in
+its own code: it judged the review, not the libraries.
+
+**The invariant.**  A building's every face is a function of its hex data, read by the routines the
+libraries already have; the review and the game lay pictures on the faces and walk among them, and
+draw no geometry of their own.
+
+**What already reads it** (measured on the libraries' `main`):
+
+| Part | Read by (there) |
+|---|---|
+| Walls: straight, mitred, along the boundary of the cells — the outside of the hexes | `hex_draw::cells_outlines` |
+| Doors, windows: an edge's material | `hex_draw::cells_openings`, as `hex_edge` features |
+| Rooms, inner walls | `hex_draw::cells_inner_walls` |
+| A wall and its openings as faces | `hex_edge::wall_quads`, `feature_quads` (1c) |
+| A roof: `peak - slope x` the distance to a track of ridges | `hex_roof::roof_ridge`, as `hex_draw::draw_roof` uses it: a ridge running past both ends is a gable |
+| **A gable over a door**: one more segment of that track, from the main ridge out past the door's wall | `hex_roof::roof_ridge`: `track_distance` is the nearest of a track's segments, so the two ridges meet in valleys and in front of the wall the gable's roof is the roof — the gap in the eaves, with nothing cut |
+
+The gable over a door is the probe's finding: with a main ridge and a branch over the door in one
+track, `peak - slope x track_distance` read at five points answers the values worked out by hand
+(3.0, 5.0, 4.5, the valley's 3.5, and 5.0 in front of the wall), and the cells `roof_ridge` writes
+are that surface exactly.  Its consequence: one track has one peak, so the gable's ridge is as high
+as the main ridge — a cross gable as wide as the house is deep, not the demo's small one.  A small
+gable needs a segment with a peak of its own: an extension of `roof_ridge`, the owner's call, not
+taken here.  (The review's own small gable, its gap cut by hand, goes with 1i.)
+
+**What is new — only what the libraries do not have:**
+
+- **1f — `hex_roof`: `roof_ridge`'s surface as faces (S, stage 1).**  The faces of
+  `peak - slope x track_distance` over an outline (grown by the overhang): for straight segments the
+  surface is the highest of each segment's two side planes, so its faces are those planes clipped to
+  the outline and to each other — exact, as `roof_hip_faces` is for the hip.  By hand: a gable's two
+  slopes and their eaves; a T-shaped track's valleys meeting at the main ridge; the gap's edges in
+  front of the branch's wall.  Goes red when: a corner is not on the surface; a valley is not where
+  the two distances are equal.
+- **1g — `hex_edge`: a wall under a roof (S, stage 1).**  `wall_quads` takes a top that follows a
+  profile along its surface instead of one height; the caller gives the roof's heights, so
+  `hex_edge` stays free of `hex_roof`.  A wall rises to the roof over it: along the eaves that is the
+  eaves; at the ends the roof's line (the gable ends); over a door with a gable, the gable's roof —
+  one smooth wall from the door to the peak (owner).  By hand: a gable end's top through the ridge.
+- **1h — `hex_draw`: a building's faces (S, stage 1).**  One call composing what is there:
+  `cells_outlines`, `cells_openings` and `cells_inner_walls` read the building; `wall_quads` (with
+  1g) and 1f answer its faces; the walls' outer faces on the outline, their thickness inside it.
+  `hex_draw` depends on `hex_roof` already; `hex_edge` adds no cycle.  By hand: a box house drawn
+  into the field (`draw_walls`, `place_opening`, `draw_roof`), read back, its faces: the corners
+  closed, the door's opening, the gable ends at the ridge.
+- **1i — the review on 1h (stage 2).**  The review builds its house as hex data — the cells inside its
+  outline, wall and door edges, room labels, a track with a branch over each door — and draws what 1h
+  answers; its own roof, gable, gap and chimney code goes.  Assumed, and 1i's first check: a house's
+  cells and edges can be made from its outline in `levels/<place>.hex.json` (the port has the cells,
+  and does not write them).  The chimney waits: no library routine places a thing on a roof.
+- **1j — the game on 1h (stage 3)**, once the owner has committed the review's houses.
+
+**Walls follow the outside of the hexes** (owner, 2026-12-03): a building's outline is its outer
+walls' outer face, their thickness inside it — outer walls about a third of the town's 0.75 m,
+**0.25 m**, inner walls half that, **0.125 m**.  The review takes them now; the game's
+`hexsizes.json` takes them at 1j.
+
 #### What the primitives needed
 
 Filled as the steps run: the primitive, what the game's case showed, what was changed.
@@ -765,6 +828,9 @@ Filled as the steps run: the primitive, what the game's case showed, what was ch
 | `hex_edge::Surfaces` | A surface is a whole line; where a wall begins and ends is the caller's.  Nothing answers where two surfaces meet (`hex_draw::surface_meet` does, for its own kind of surface) | To add with 1c |
 | `hex_edge::Surfaces`, `Materials` | Nothing answers a surface as something drawn | To add (1c) |
 | `hex_edge::Materials` | A height, and nothing about how it looks: the picture is the game's, by the material's number | As meant |
+| `hex_roof::roof_ridge` | Its surface (a track of ridges) is the roof, a cross gable included, but nothing answers it as faces | To add (1f) |
+| `hex_roof::roof_ridge` | One peak for a whole track: a gable over a door is as high as the main ridge | **Open, the owner's:** a segment with a peak of its own, for the demo's small gable |
+| `hex_edge::wall_quads` | A wall's top is one height; a gable end and a wall rising over a door to a gable follow the roof | To add (1g): a top along a profile |
 | `hex_roof::roof_match` | A feature a cell wide (a gable over a door) is two cells of heights, which fit anything: it cannot be recovered from a height field on a 1.5 m step | To add (1f): roof features, stored as features |
 | `hex_edge::wall_quads` | A wall's top is one height; a gable end and a wall rising over a door to a gable follow the roof | To add (1g): a top along a profile |
 
