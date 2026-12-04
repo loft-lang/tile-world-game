@@ -71,6 +71,7 @@ use hex_body;
 use hex_walk;
 use playlog;
 use faces3d;
+use castle;
 
 /// A picture spans this much of a face each way, in metres (as the game's 3D view lays them).
 const TILE = 1.5;
@@ -224,6 +225,8 @@ const SECOND_SLOPE = 1.1;
 const SECOND_GABLE = 4.3;
 const SECOND_GABLE_HIGH = 3.3;
 const M_COPING = 41;
+/// The castle's stone (CASTLE.md): plain until its standard PNG is drawn.
+const M_CASTLE = 42;
 /// A tile stood as a solid (`TW_TILES`): M_TILE + its number in the row, its picture its own.
 const M_TILE = 100;
 /// Its openings on the street, by the middle of each along the front from the left and its width: the
@@ -252,6 +255,7 @@ struct Pics {
   roof: integer,
   terrace: integer,
   pin: integer,
+  castle: integer,
   grass: integer,
   /// the roof's ridge caps and shingles, west end, middle, east end; a door's gable; a chimney
   caps: vector<integer>,
@@ -1427,6 +1431,32 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, 
           ladders: [for p in ds if p.pd_kind == D_LADDER { p }], doors: doors, ground_tris: gtris }
 }
 
+// The castle (CASTLE.md): its file laid out by `castle::castle_add`, on flat ground reaching
+// CASTLE_REACH lattice units round it, the review's walk on that ground.
+const CASTLE_REACH = 30.0;
+
+fn build_castle(storey: float) -> Built? {
+  q = hex_edge::quads_new();
+  sf = hex_edge::surfaces_new();
+  m = castle::CastleMats { cm_stone: M_CASTLE, cm_floor: M_FLOOR, cm_ceiling: M_CEILING, cm_edge: M_FLOOR_EDGE, cm_roof: M_CASTLE };
+  cb = castle::castle_add(q, sf, file("levels/houses/castle.json").content() ?? "", m);
+  if cb.cb_why != "" {
+    println("castle: {cb.cb_why}");
+    return null;
+  }
+  gr = hex_ground::ground_around(STEP_M, cb.cb_xs, cb.cb_ys, CASTLE_REACH, 0.0);
+  gtris = hex_ground::ground_triangles(gr, [], []);
+  hex_ground::ground_quads(q, gtris, M_GRASS);
+  blocks = hex_walk::walk_stretches(q, 0, [hex_edge::PART_TOP, hex_edge::PART_GLASS, hex_draw::PART_ITEM_CLIMB, hex_draw::PART_ITEM_UNDER, hex_draw::PART_ITEM_GUARD]);
+  q = hex_edge::quads_compose(q);
+  if (env_variable("TW_OVERLAPS") ?? "") == "1" { overlaps_report(q, []); }
+  Built { q: q, blocks: blocks, inner_xs: [], inner_ys: [], floor: 0.0, ground: 0.0,
+          start: cb.cb_start, cx: cb.cb_start.0, cy: cb.cb_start.1, gr: gr, storey: storey, tex: [], trees: [],
+          outer_xs: [], outer_ys: [], cellar: 0.0, storeys: 0, attic: 0.0,
+          holes: hex_roof::RoofFaces { rfc_n: [], rfc_xyz: [], rfc_seg: [], rfc_side: [] },
+          stairs: [], ladders: [], doors: [], ground_tris: gtris }
+}
+
 // --- Pictures and faces for the scene ---
 
 // The trees' cards for an eye looking `yaw` degrees from north towards the east: the game's own
@@ -1513,6 +1543,7 @@ fn pics(g: const game::Game, gs: scene3d::Scene, storeys: integer) -> Pics {
     roof: picture_of(g, gs, scratch, sprite_of(g, if storeys > 1 { "house_slate" } else { "house_roof" }, "")),
     terrace: picture_of(g, gs, scratch, sprite_of(g, "paving", "")),
     pin: plain(gs, 0xF800, 0xC800),
+    castle: plain(gs, 0x83CD, 0x62EA),
     grass: picture_of(g, gs, scratch, sprite_of(g, "grass", "")),
     caps: [for col in 0..3 { picture_of(g, gs, scratch, piece_of(g, roof_name, col)) }],
     shingles: [for col in 0..3 { picture_of(g, gs, scratch, piece_of(g, roof_name, 3 + col)) }],
@@ -1550,6 +1581,7 @@ fn pic_for(p: const Pics, mat: integer) -> integer {
   if mat == M_ROOF { return p.roof; }
   if mat == M_TERRACE { return p.terrace; }
   if mat == M_PIN { return p.pin; }
+  if mat == M_CASTLE { return p.castle; }
   if mat >= M_CAP && mat < M_CAP + 3 { return p.caps[mat - M_CAP] ?? p.roof; }
   if mat >= M_SHINGLE && mat < M_SHINGLE + 3 { return p.shingles[mat - M_SHINGLE] ?? p.roof; }
   if mat == M_DOOR_GABLE { return p.door_gable; }
@@ -1953,6 +1985,7 @@ fn what(mat: integer, part: integer) -> text {
           else if part == hex_edge::PART_END { "end" } else if part == hex_edge::PART_REVEAL { "reveal" } else { "" };
   if mat == M_WALL { return "outer wall, its {piece}"; }
   if mat == M_STONE { return "outer wall's stone footing, its {piece}"; }
+  if mat == M_CASTLE { return "the castle's stone, its {piece}"; }
   if mat == M_INNER { return "inner wall, its {piece}"; }
   if mat == M_PLASTER { return "outer wall, its inner face"; }
   if mat == M_FRAME {
@@ -2024,23 +2057,29 @@ fn save_frame(dev: const gpu::Device, path: text) -> boolean {
 fn main(args: vector<text>) {
   // `second`: the second house, the review's own (its storeys the place's)
   second = (args[0] ?? "") == "second";
-  which = if second { -1 } else { (args[0] ?? "8") as integer ?? 8 };
+  // `castle`: the castle (CASTLE.md), from levels/houses/castle.json
+  is_castle = (args[0] ?? "") == "castle";
+  which = if second { -1 } else if is_castle { 8 } else { (args[0] ?? "8") as integer ?? 8 };
   place = args[1] ?? "orbury";
   g = game::new_game(".") ?? return;
   s = hexscene::load(file("levels/{place}.hex.json").content() ?? "") ?? return;
   if !second && (which < 0 || which >= len(s.houses)) {
-    println("{place} has houses 0 .. {len(s.houses) - 1}, and the second house (second)");
+    println("{place} has houses 0 .. {len(s.houses) - 1}, the second house (second) and the castle (castle)");
     return;
   }
   h = if second { second_house(s) } else { s.houses[which]! };
   // the ground the house stands in: "hill" (the default) or "flat"
   ground_name = args[2] ?? "hill";
-  b = build(s, h, ground_name, second);
+  // the castle's nullable kept out of the `if`: bound from `?? return` inside it, the closure over `b`
+  // below and the `??` would both free it (loft#2756)
+  got: Built? = if is_castle { build_castle(s.storey) } else { null };
+  if is_castle && got == null { return; }
+  b = if is_castle { got! } else { build(s, h, ground_name, second) };
   storeys = round((h.top - h.floor) / s.storey ?? 1.0) as integer;
   // the window: through Metal on a Mac (TW_GPU=gl for OpenGL), the whole screen with TW_FULL=1
   on_gpu = env_variable("TW_GPU") ?? "";
   table = if gpu_metal::table() != 0 && on_gpu != "gl" { gpu_metal::table() } else { gpu_gl::table() };
-  title = "{if second { "the second house" } else { "house {which} of {place}" }}";
+  title = "{if is_castle { "the castle" } else if second { "the second house" } else { "house {which} of {place}" }}";
   dev = if (env_variable("TW_FULL") ?? "") == "1" { gpu::open_fullscreen(table, title) } else { null };
   if !dev { dev = gpu::open(table, 1600, 960, title); }
   if !dev {
@@ -2082,7 +2121,7 @@ fn main(args: vector<text>) {
   for i in 0..lq.qd_n { faces_of(lf, lq, i, b, pic_for(p, M_LEAF)); }
   gs.set_tile(dev!, 4, lf);
   tile_row(g, gs, dev!, b);
-  println("{if second { "the second house" } else { "house {which} of {place}" }}: {b.q.qd_n} quads from hex_edge and hex_roof, {len(b.blocks)} stretches that stop the body");
+  println("{title}: {b.q.qd_n} quads from hex_edge and hex_roof, {len(b.blocks)} stretches that stop the body");
   println("W/S (or up/down) walk, A/D (or left/right) turn, as in the game's first-person view; the mouse looks round (the body turning past the neck); walk into a door to push it, Q looking at it to pull it; Space flies (Q/E up and down), F4 marks, Esc ends");
   // where the body stands: TW_EYE="x y z yaw [pitch]" (the plan's metres, as a mark gives them), else at the door
   me = hex_walk::body_new(b.start.0, b.start.1, 0.0, b.start.2);
