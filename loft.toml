@@ -32,7 +32,9 @@ gpu_vulkan = ">=0.2.4"
 gpu_record = ">=0.3.1"
 gpu_host = ">=0.1.1"
 gpu_paint = ">=0.2.1"
-scene3d = ">=0.6.2"
+# scene3d: declared here, the house review's newer copy in `libs/` (`--lib libs`, house.sh) loses
+# its methods to the pinned one, silently — a --lib directory INSIDE the package does (loft#2755).  Declare it again once scene3d 0.7.0 is in the registry.
+# scene3d = ">=0.6.2"
 mesh3d = ">=0.1.5"
 glb = ">=0.1.8"
 web = ">=0.5.0"

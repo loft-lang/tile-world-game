@@ -21,7 +21,7 @@ every change that touches a library call; each library's own API is in loft's
 | `gpu_host` | Opens a device on the backend the machine has, so a game names none | Not used: `main.loft` picks the backend itself | All of it: replaces the pick in `main.loft` |
 | `gpu_paint` | Rectangles, images and sprites at pixel positions, blended; sprite sheets, also in a scene with depth | The first-person view's overlay: one image over the frame | Rectangles, sprites, sheets |
 | `gpu_record` | A backend that draws nothing and writes down every call: a view's drawing tested with no display | Not used | A test of `render3d`'s frame on every machine |
-| `scene3d` | A scene given once — tiles of faces by key, the cells' light, torches lit smoothly, actors as cards, an overlay with see-through pixels — drawn by the fixed camera or a free one, cut away in front of the hero, fitted into any window | The fixed view (`fixedview.loft`): tiles, light, torches, actors, the cut-away, the overlay, the fit | The free camera |
+| `scene3d` | A scene given once — tiles of faces by key, the cells' light, torches lit smoothly, actors as cards, an overlay with see-through pixels — drawn by the fixed camera or a free one, cut away in front of the hero, fitted into any window; pictures of any size in full colour (`add_image`, 0.7.0) or 16 x 16 RGB565 (`add_picture`) | The fixed view (`fixedview.loft`): tiles, light, torches, actors, the cut-away, the overlay, the fit.  The house review (`house.loft`): `add_picture` for the tile sets' tiles, `add_image` for a PNG stood as a solid (`TW_TILES`) | The free camera |
 
 ## The world side (loft-libs-world)
 
@@ -33,7 +33,7 @@ the game:
 | `hex_field`, `hex_form`, `hex_shape`, `hex_ground`, `hex_place` | The hex town: cells, plans, boxes, the ground, turning and templates | `hex_place`'s `Pose` (a posed body against the world) |
 | `hex_draw` | Walls from cells, rooms and inner walls, openings, outlines | The building drawn in one call (`housedraw`) |
 | `hex_roof` | The village's block houses: a `RoofFit` ridge, `roof_eval` for every height of the roof, the door's gable and the chimney's foot (`faces3d.loft` `lib_house`); the house review's flat roofs (`house.loft`) | The hex town's and the walk-in houses' roofs, still by hand; cone, dome, hip |
-| `hex_edge` | The village's block houses: a surface a wall, a material's height, a door and windows as features; the house review (`house.loft`): every wall, door and window as quads (`wall_quads`, `feature_quads`, 0.2.10) | Junctions, arcs, collision; the hex town's walls |
+| `hex_edge` | The village's block houses: a surface a wall, a material's height, a door and windows as features; the house review (`house.loft`): every wall, door and window as quads (`wall_quads`, `feature_quads`, 0.2.10); a tile or a PNG stood as a solid from its alpha, a soft edge a slope (`tile_add`, `TW_TILES`) | Junctions, arcs, collision; the hex town's walls |
 | `hex_body` | Not used | Rigs, joints, poses, wheels: the lift and the raft (owner) |
 | `hex_fit`, `hex_recover`, `hex_terrain`, `hex_world` | Not fetched | Authoring checks, a model rebuilt from the field, the overland, chunks saved |
 

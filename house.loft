@@ -1756,42 +1756,70 @@ fn faces_of(out: vector<single>, q: const hex_edge::Quads, i: integer, b: const 
   }
 }
 
-// TW_TILES="sheet:tile:thick ...": each tile of the tile sets read as a solid (`hex_edge::tile_add`) —
-// what is clear in it open, what is drawn solid, pushed `thick` through — a cell (TILE) square, stood
-// in a row across the way 2 m ahead of the start, its front to it, on the ground there: scene tile 5.
+// TW_TILES="entry ...": each entry a picture stood as a solid (`hex_edge::tile_add`) — what is clear
+// in it open, what is drawn solid, pushed `thick` through — stood side by side across the way 2 m
+// ahead of the start, its front to it, on the ground there: scene tile 5.  An entry is
+//   sheet:tile:thick    a tile of the tile sets, a cell (TILE) square;
+//   file.png:thick:wide a PNG as it was drawn, of any size, `wide` cells across and as high as its
+//                       shape: its alpha the solid, a soft edge a slope, its colours the picture.
 fn tile_row(g: const game::Game, gs: scene3d::Scene, dev: const gpu::Device, b: const Built) {
-  row = (env_variable("TW_TILES") ?? "").split(' ');
   ts = g.look.tile_size;
   scratch = tiles::surface(ts, ts) ?? 0;
-  q = hex_edge::quads_new();
-  pics: vector<integer> = [];
-  yaw = b.start.2 * PI / 180.0;
-  (ax, ay) = (sin(yaw), cos(yaw));
-  (rx, ry) = (ay, 0.0 - ax);
-  n = 0;
-  for t in row { if t != "" { n += 1; } }
-  k = 0;
-  for t in row {
+  stands: vector<Stand> = [];
+  for t in (env_variable("TW_TILES") ?? "").split(' ') {
     parts = t.split(':');
     if len(parts) != 3 { continue; }
+    thick = (parts[if parts[0].ends_with(".png") { 1 } else { 2 }] as float?) ?? 0.1;
+    if parts[0].ends_with(".png") {
+      img = file(parts[0]).png() ?? continue;
+      wide = parts[2] as float ?? 1.0;
+      // the picture opaque wherever the solid is: the solid, not the picture, carries the shape
+      argb: vector<u32> = [];
+      for p in img.data { argb += [((if p.a > 0 { p.rgba() | 0xFF000000l } else { 0l }) & 4294967295l) as u32]; }
+      stands += [Stand { st_cover: hex_edge::tile_cover_alpha([for p in img.data { p.a }]), st_cols: img.width,
+                         st_size: (TILE * wide, TILE * wide * img.height as float / img.width as float, thick),
+                         st_pic: gs.add_image(argb, img.width) }];
+      continue;
+    }
     sp = theme::sprite(g.look, "{parts[0]}:{parts[1]}");
     if sp < 0 { continue; }
     tiles::rect(scratch, 0, 0, ts, ts, scene3d::NONE);
     theme::put(scratch, sp, 0, 0, 0);
     px = tiles::pixels(scratch, ts, ts);
-    pics += [gs.add_picture(px)];
-    // its left end: the row centred on the way, a cell and a hand's width a tile
-    off = ((k as float) - (n as float) * 0.5) * (TILE + 0.25);
+    stands += [Stand { st_cover: hex_edge::tile_cover(px, scene3d::NONE), st_cols: ts, st_size: (TILE, TILE, thick),
+                       st_pic: gs.add_picture(px) }];
+  }
+  if len(stands) == 0 { return; }
+  yaw = b.start.2 * PI / 180.0;
+  (ax, ay) = (sin(yaw), cos(yaw));
+  (rx, ry) = (ay, 0.0 - ax);
+  // the row centred on the way, a hand's width between two
+  gap = 0.25;
+  across = 0.0 - gap;
+  for st in stands { across += st.st_size.0 + gap; }
+  off = 0.0 - across * 0.5;
+  q = hex_edge::quads_new();
+  for k in 0..len(stands) {
+    st = stands[k];
     x = b.start.0 + ax * 2.0 + rx * off;
     y = b.start.1 + ay * 2.0 + ry * off;
     _f = hex_edge::tile_add(q, hex_edge::frame_new(x, y, hex_ground::ground_height_at(b.gr, x, y), rx, ry),
-                            hex_edge::tile_cover(px, scene3d::NONE), ts, (TILE, TILE, parts[2] as float ?? 0.1), M_TILE + k, hex_edge::PART_FACE);
-    k += 1;
+                            st.st_cover, st.st_cols, st.st_size, M_TILE + k, hex_edge::PART_FACE);
+    off += st.st_size.0 + gap;
   }
   out: vector<single> = [];
-  for i in 0..q.qd_n { faces_of(out, q, i, b, pics[(q.qd_mat[i] ?? M_TILE) - M_TILE] ?? 0); }
+  for i in 0..q.qd_n { faces_of(out, q, i, b, stands[(q.qd_mat[i] ?? M_TILE) - M_TILE].st_pic ?? 0); }
   gs.set_tile(dev, 5, out);
-  if k > 0 { println("{k} tiles stood as solids, {q.qd_n} faces, 2 m ahead of the start ({b.start.0:.1}, {b.start.1:.1}) looking {b.start.2:.0}"); }
+  println("{len(stands)} pictures stood as solids, {q.qd_n} faces, 2 m ahead of the start ({b.start.0:.1}, {b.start.1:.1}) looking {b.start.2:.0}");
+}
+
+// A picture to stand as a solid (`tile_row`): its cover, its texels a row, its size in the world
+// (wide, high, thick) and its picture's number.
+struct Stand {
+  st_cover: vector<float>,
+  st_cols: integer,
+  st_size: (float, float, float),
+  st_pic: integer,
 }
 
 // --- Walking ---
