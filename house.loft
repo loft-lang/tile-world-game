@@ -994,9 +994,8 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
         }
       } else {
         ds += [hex_draw::placed(D_WINDOW, hex_draw::ON_WALL, mx, my, z0 + SILL, nm.0, nm.1, wide, WINDOW_HIGH - SILL, 0.0, gp.wall, M_GLASS, M_FRAME)];
-        if st == 0 {
-          ds += [hex_draw::placed(D_ARCH, hex_draw::ON_WALL, mx, my, 0.0, nm.0, nm.1, wide, 0.0, (len(ds) - 1) as float, gp.wall, M_ARCH, 0)];
-        }
+        // no arch over it for now (owner, 2026-12-04: round heads come another way soon); `arch_kind`
+        // stays, a game's detail placed as `D_ARCH` over a window's detail number
       }
     }
   }
