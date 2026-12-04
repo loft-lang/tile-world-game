@@ -16,6 +16,8 @@
 // `roof_thickness_faces`): a cellar under the ground floor, down a stair — a slope in the ground layer
 // as a roof is one over it — along the back wall; an attic over the top storey, up a ladder standing in
 // the hall under a hatch on the ridge's line (owner, 2026-12-04: the ladder an item, the stair a slope).
+// The stair is hex_draw's `stair_kind`: whole steps, each one's front edge on that slope, which the walk
+// stays on (owner, 2026-12-04: show the stairs, keep the smooth walking).
 // Its doors start shut and open by the walk (owner, 2026-12-04): each leaf hangs on a `hex_body` joint
 // (a rig of the wall's direction and the leaf, shut to a quarter turn open, posed by `rig_world_seg`),
 // hung where `hex_edge::feature_leaf` says.  Walking into a leaf pushes it the way the walk turns it
@@ -159,12 +161,12 @@ const FLOOR_THICK = 0.2;
 const M_FLOOR_EDGE = 35;
 const M_CELLAR = 36;
 const M_ATTIC = 37;
-/// The cellar: its floor this far under the ground floor's.  Its stair a slope falling this much a
-/// metre, this wide with the wall on its open side; a rail's height and thickness.
+/// The cellar: its floor this far under the ground floor's.  Its stair (hex_draw's `stair_kind`) falls
+/// this much a metre, this wide, its right side against the back wall; the ladder's rails' height and
+/// thickness.
 const CELLAR = 2.4;
 const STAIR_FALL = 0.7;
 const STAIR_WIDE = 1.5;
-const STAIR_SIDE = 0.1;
 const RAIL = 0.9;
 const RAIL_THICK = 0.05;
 const M_STAIR = 38;
@@ -395,7 +397,7 @@ fn blocks_of(q: const hex_edge::Quads, from: integer) -> vector<Block> {
   out: vector<Block> = [];
   for i in from..q.qd_n {
     p = (q.qd_part[i] ?? 0);
-    if p == hex_edge::PART_TOP || p == hex_edge::PART_GLASS || p == PART_LADDER { continue; }
+    if p == hex_edge::PART_TOP || p == hex_edge::PART_GLASS || p == PART_LADDER || p == hex_draw::PART_ITEM_UNDER { continue; }
     k = i * 12;
     zs = [q.qd_xyz[k + 2] ?? 0.0, q.qd_xyz[k + 5] ?? 0.0, q.qd_xyz[k + 8] ?? 0.0, q.qd_xyz[k + 11] ?? 0.0];
     lo = zs[0];
@@ -1029,7 +1031,7 @@ fn arch_kind() -> hex_draw::DetailKind {
 
 fn kinds() -> vector<hex_draw::DetailKind> {
   [hex_draw::door_kind(), hex_draw::window_kind(), hex_draw::gable_kind(), hex_draw::chimney_kind(), tree_kind(), arch_kind(),
-   stair_kind(), ladder_kind()]
+   hex_draw::stair_kind(), ladder_kind()]
 }
 
 // A floor's opening: the rectangle t0 .. t1 along (ux, uy) from (x, y), s0 .. s1 to its left, at height z.
@@ -1066,44 +1068,6 @@ fn slab(q: hex_edge::Quads, fit: hex_roof::RoofFit, xs: const vector<float>, ys:
 
 fn level_at(z: float) -> hex_roof::RoofFit {
   hex_roof::RoofFit { rf_kind: hex_roof::ROOF_PLANE, rf_x: 0.0, rf_y: 0.0, rf_z: z, rf_slope: 0.0, rf_res: 0.0 }
-}
-
-/// A stair down to the cellar, the game's: a slope in the ground layer of the house, as a roof is one
-/// over it (owner, 2026-12-04) — `hex_roof`'s plane with a thickness.  Placed `ON_GROUND` at the middle
-/// of its top end (`pd_x`, `pd_y`) in the floor at `pd_z`, falling along (`pd_nx`, `pd_ny`) `pd_h` over
-/// `pd_d`, `pd_w` wide, the house's wall on its right.  It cuts its well from the floor; it adds its slope
-/// (`pd_mat`), a wall on its open left side from the cellar's floor to a rail's height over the floor, and
-/// a rail across the well's far end.
-fn stair_cut(_c: const hex_draw::DetailCtx, _under: fn(float, float) -> hex_draw::Surface, p: const hex_draw::Placed, _i: integer, out: hex_draw::DetailOut) {
-  hole_add(out.do_holes, p.pd_x, p.pd_y, p.pd_nx, p.pd_ny, 0.0, p.pd_d, 0.0 - p.pd_w * 0.5, p.pd_w * 0.5, p.pd_z);
-}
-
-fn stair_add(_c: const hex_draw::DetailCtx, _under: fn(float, float) -> hex_draw::Surface, p: const hex_draw::Placed, _i: integer, out: hex_draw::DetailOut) {
-  k = p.pd_h / p.pd_d ?? 0.0;
-  hw = p.pd_w * 0.5;
-  // the slope: the floor's height at its top end, falling k a metre along (pd_nx, pd_ny)
-  fit = hex_roof::RoofFit { rf_kind: hex_roof::ROOF_PLANE, rf_x: 0.0 - k * p.pd_nx, rf_y: 0.0 - k * p.pd_ny,
-                            rf_z: p.pd_z + k * (p.pd_x * p.pd_nx + p.pd_y * p.pd_ny), rf_slope: 0.0, rf_res: 0.0 };
-  lx = 0.0 - p.pd_ny;
-  ly = p.pd_nx;
-  xs: vector<float> = [];
-  ys: vector<float> = [];
-  for c in [(0.0, 0.0 - hw), (p.pd_d, 0.0 - hw), (p.pd_d, hw - STAIR_SIDE), (0.0, hw - STAIR_SIDE)] {
-    xs += [p.pd_x + p.pd_nx * c.0 + lx * c.1];
-    ys += [p.pd_y + p.pd_ny * c.0 + ly * c.1];
-  }
-  rf = hex_roof::roof_plane_faces(fit, xs, ys);
-  plane_quads(out.do_quads, rf, p.pd_mat, p.pd_mat, p.pd_mat, hex_edge::PART_TOP);
-  plane_quads(out.do_quads, hex_roof::roof_thickness_faces(rf, FLOOR_THICK * 0.75), p.pd_mat, p.pd_mat2, p.pd_mat2, hex_edge::PART_TOP);
-  // box_add's across runs to the right of its along: the left side is its negative
-  hex_edge::box_add(out.do_quads, p.pd_x, p.pd_y, p.pd_nx, p.pd_ny, 0.0, p.pd_d, 0.0 - hw, STAIR_SIDE - hw,
-                    p.pd_z - p.pd_h, p.pd_z + RAIL, M_INNER, hex_draw::PART_ITEM_SIDE);
-  hex_edge::box_add(out.do_quads, p.pd_x, p.pd_y, p.pd_nx, p.pd_ny, p.pd_d - STAIR_SIDE, p.pd_d, STAIR_SIDE - hw, hw,
-                    p.pd_z - FLOOR_THICK, p.pd_z + RAIL, M_INNER, hex_draw::PART_ITEM_SIDE);
-}
-
-fn stair_kind() -> hex_draw::DetailKind {
-  hex_draw::DetailKind { dk_name: "stair", dk_reach: 4.0, dk_cut: stair_cut, dk_add: stair_add }
 }
 
 /// A ladder to the attic, the game's: an item standing flat against a wall on the floor at `pd_z`
@@ -1371,7 +1335,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
     if top_at >= best.0 + 0.8 {
       sx = ba.0 + fall.0 * top_at - nb.0 * STAIR_WIDE * 0.5;
       sy = ba.1 + fall.1 * top_at - nb.1 * STAIR_WIDE * 0.5;
-      ds += [hex_draw::placed(D_STAIR, hex_draw::ON_GROUND, sx, sy, h.floor, fall.0, fall.1, STAIR_WIDE, CELLAR, run, -1, M_STAIR, M_FLOOR_EDGE)];
+      ds += [hex_draw::placed(D_STAIR, hex_draw::ON_GROUND, sx, sy, h.floor, fall.0, fall.1, STAIR_WIDE, CELLAR, run, -1, M_STAIR, M_INNER)];
     }
   }
   // the attic over the top storey, and its ladder: flat against the first wall of the plan the ridge's
@@ -2085,12 +2049,10 @@ fn feet_at(b: const Built, x: float, y: float, from: float) -> float {
     if !in_hole(b, x, y, z) { levels += [z]; }
   }
   if !in_hole(b, x, y, b.attic) { levels += [b.attic]; }
+  // a stair's slope through its steps' front edges (hex_draw's): the walk glides down the steps it sees
   for p in b.stairs {
-    t = (x - p.pd_x) * p.pd_nx + (y - p.pd_y) * p.pd_ny;
-    sl = (y - p.pd_y) * p.pd_nx - (x - p.pd_x) * p.pd_ny;
-    if t >= 0.0 && t <= p.pd_d && sl >= 0.0 - p.pd_w * 0.5 && sl <= p.pd_w * 0.5 - STAIR_SIDE {
-      levels += [p.pd_z - p.pd_h * t / p.pd_d ?? 0.0];
-    }
+    on = hex_draw::stair_height_at(p, x, y);
+    if on.0 { levels += [on.1]; }
   }
   best = -1000000.0;
   low = 1000000.0;
