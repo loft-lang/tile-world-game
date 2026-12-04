@@ -169,8 +169,6 @@ const M_ROOF_EDGE = 34;
 const ROOF_THICK = 0.15;
 /// A card's faces: drawn, pointed at, never a body's stop.
 const PART_CARD = 40;
-/// A ladder's rails and rungs: climbed, not walked into (`walk_stretches` is told to pass them).
-const PART_LADDER = 41;
 
 /// The floors, each a slab this thick (owner, 2026-12-04: the floors a thickness too), and what their
 /// faces are: the cellar's stone, the attic's boards, a slab's edge.
@@ -179,20 +177,15 @@ const M_FLOOR_EDGE = 35;
 const M_CELLAR = 36;
 const M_ATTIC = 37;
 /// The cellar: its floor this far under the ground floor's.  Its stair (hex_draw's `stair_kind`) falls
-/// this much a metre, this wide, its right side against the back wall; the ladder's rails' height and
-/// thickness.
+/// this much a metre, this wide, its right side against the back wall.
 const CELLAR = 2.4;
 const STAIR_FALL = 0.7;
 const STAIR_WIDE = 1.5;
-const RAIL = 0.9;
-const RAIL_THICK = 0.05;
 const M_STAIR = 38;
-/// The attic's hatch, its ladder's width and its rungs apart, how fast a ladder is climbed (metres a
-/// second), and the room kept over the eye where the attic is walked.
+/// The attic's hatch out from the wall (along it, hex_draw's `LADDER_HATCH`), its ladder's width, how
+/// fast a ladder is climbed (metres a second), and the room kept over the eye where the attic is walked.
 const HATCH_WIDE = 0.7;
-const HATCH_LONG = 1.0;
 const LADDER_WIDE = 0.45;
-const RUNG = 0.3;
 const CLIMB = 1.2;
 const HEAD_ROOM = 0.15;
 const M_LADDER = 39;
@@ -858,17 +851,7 @@ fn arch_kind() -> hex_draw::DetailKind {
 
 fn kinds() -> vector<hex_draw::DetailKind> {
   [hex_draw::door_kind(), hex_draw::window_kind(), hex_draw::gable_kind(), hex_draw::chimney_kind(), tree_kind(), arch_kind(),
-   hex_draw::stair_kind(), ladder_kind()]
-}
-
-// A floor's opening: the rectangle t0 .. t1 along (ux, uy) from (x, y), s0 .. s1 to its left, at height z.
-fn hole_add(h: hex_roof::RoofFaces, x: float, y: float, ux: float, uy: float, t0: float, t1: float, s0: float, s1: float, z: float) {
-  lx = 0.0 - uy;
-  ly = ux;
-  h.rfc_n += [4];
-  for c in [(t0, s0), (t1, s0), (t1, s1), (t0, s1)] { h.rfc_xyz += [x + ux * c.0 + lx * c.1, y + uy * c.0 + ly * c.1, z]; }
-  h.rfc_seg += [0];
-  h.rfc_side += [1];
+   hex_draw::stair_kind(), hex_draw::ladder_kind()]
 }
 
 // A plane's faces as quads (`flat`'s): its own faces of `mat`, a thickness's undersides of `under` and its
@@ -895,40 +878,6 @@ fn slab(q: hex_edge::Quads, fit: hex_roof::RoofFit, xs: const vector<float>, ys:
 
 fn level_at(z: float) -> hex_roof::RoofFit {
   hex_roof::RoofFit { rf_kind: hex_roof::ROOF_PLANE, rf_x: 0.0, rf_y: 0.0, rf_z: z, rf_slope: 0.0, rf_res: 0.0 }
-}
-
-/// A ladder to the attic, the game's: an item standing flat against a wall on the floor at `pd_z`
-/// (`pd_x`, `pd_y` the middle of its foot on the wall's face), climbed from the side (`pd_nx`,
-/// `pd_ny`) the wall faces, `pd_w` wide, up `pd_h` to the floor over it, whose hatch runs `pd_d` out
-/// from the wall over it, `HATCH_LONG` along it.  At its top the body steps on over the wall's top.  It
-/// cuts the hatch; it adds its two rails, standing a rail's height over the hatch to hold on by, its
-/// rungs (`pd_mat`), and a rail round the hatch's three open sides (`pd_mat2`).
-fn ladder_cut(_c: const hex_draw::DetailCtx, _under: fn(float, float) -> hex_draw::Surface, p: const hex_draw::Placed, _i: integer, out: hex_draw::DetailOut) {
-  hole_add(out.do_holes, p.pd_x, p.pd_y, p.pd_nx, p.pd_ny, 0.0, p.pd_d, 0.0 - HATCH_LONG * 0.5, HATCH_LONG * 0.5, p.pd_z + p.pd_h);
-}
-
-fn ladder_add(_c: const hex_draw::DetailCtx, _under: fn(float, float) -> hex_draw::Surface, p: const hex_draw::Placed, _i: integer, out: hex_draw::DetailOut) {
-  hw = p.pd_w * 0.5;
-  top = p.pd_z + p.pd_h;
-  for sd in [-1.0, 1.0] {
-    a = if sd < 0.0 { 0.0 - hw } else { hw - 0.05 };
-    hex_edge::box_add(out.do_quads, p.pd_x, p.pd_y, p.pd_nx, p.pd_ny, 0.0, 0.06, a, a + 0.05, p.pd_z, top + RAIL, p.pd_mat, PART_LADDER);
-  }
-  z = p.pd_z + RUNG;
-  while z < top + 0.01 {
-    hex_edge::box_add(out.do_quads, p.pd_x, p.pd_y, p.pd_nx, p.pd_ny, 0.01, 0.05, 0.05 - hw, hw - 0.05, z - 0.02, z + 0.02, p.pd_mat, PART_LADDER);
-    z += RUNG;
-  }
-  // the hatch's rail: along its two sides out from the wall and across its far end
-  hh = HATCH_LONG * 0.5;
-  far = p.pd_d;
-  hex_edge::box_add(out.do_quads, p.pd_x, p.pd_y, p.pd_nx, p.pd_ny, 0.0, far, 0.0 - hh - RAIL_THICK, 0.0 - hh, top, top + RAIL, p.pd_mat2, hex_draw::PART_ITEM_SIDE);
-  hex_edge::box_add(out.do_quads, p.pd_x, p.pd_y, p.pd_nx, p.pd_ny, 0.0, far, hh, hh + RAIL_THICK, top, top + RAIL, p.pd_mat2, hex_draw::PART_ITEM_SIDE);
-  hex_edge::box_add(out.do_quads, p.pd_x, p.pd_y, p.pd_nx, p.pd_ny, far, far + RAIL_THICK, 0.0 - hh - RAIL_THICK, hh + RAIL_THICK, top, top + RAIL, p.pd_mat2, hex_draw::PART_ITEM_SIDE);
-}
-
-fn ladder_kind() -> hex_draw::DetailKind {
-  hex_draw::DetailKind { dk_name: "ladder", dk_reach: 2.0, dk_cut: ladder_cut, dk_add: ladder_add }
 }
 
 // Where the line through p along d meets the line through o along e.
@@ -1189,7 +1138,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
       // the roof's head room
       c = (at.0 - pw.ax) * along.0 + (at.1 - pw.ay) * along.1;
       ridge_c = c;
-      half = HATCH_LONG * 0.5 + 0.1;
+      half = hex_draw::LADDER_HATCH * 0.5 + 0.1;
       for dr in pw.doors {
         if c + half > dr.0 && c - half < dr.1 {
           before = dr.0 - half;
@@ -1197,7 +1146,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
           c = if ridge_c - before < after - ridge_c { before } else { after };
         }
       }
-      if (if c > ridge_c { c - ridge_c } else { ridge_c - c }) + HATCH_LONG * 0.5 > room { continue; }
+      if (if c > ridge_c { c - ridge_c } else { ridge_c - c }) + hex_draw::LADDER_HATCH * 0.5 > room { continue; }
       fx = pw.ax + along.0 * c + nl.0 * INNER_WALL * 0.5;
       fy = pw.ay + along.1 * c + nl.1 * INNER_WALL * 0.5;
       ds += [hex_draw::placed(D_LADDER, hex_draw::ON_ITEM, fx, fy, top_floor, nl.0, nl.1, LADDER_WIDE, h.top - top_floor, HATCH_WIDE, -1, M_LADDER, M_FRAME)];
@@ -1330,7 +1279,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   if (env_variable("TW_DETAILS") ?? "") == "1" {
     for dd in doors { println("door: hinge ({dd.lf_hx:.2}, {dd.lf_hy:.2}), along {dd.lf_dir:.3} turns, {dd.lf_width:.2} wide, {dd.lf_z0:.2} to {dd.lf_z1:.2}"); }
   }
-  blocks = hex_walk::walk_stretches(q, 0, [hex_edge::PART_TOP, hex_edge::PART_GLASS, PART_LADDER, hex_draw::PART_ITEM_UNDER]);
+  blocks = hex_walk::walk_stretches(q, 0, [hex_edge::PART_TOP, hex_edge::PART_GLASS, hex_draw::PART_ITEM_CLIMB, hex_draw::PART_ITEM_UNDER]);
   // the attic's walls: where its roof comes down to the head, the body is stopped (`HEAD_ROOM` over the
   // eye), along the ridge either side, the gable ends' walls closing them
   if roof != null {
