@@ -1,12 +1,12 @@
 {
   "name": "the hoverbike",
-  "note": "metres at full size, forward +y, headings degrees anticlockwise from +x and every one a multiple of 30; an outline is a start and its sides, each a heading and a length, and closes; the rotors go round anticlockwise, and the body's rim between two of them is the line touching both rims, which must run at a multiple of 30",
+  "note": "metres at full size, forward +y, headings degrees anticlockwise from +x and every one a multiple of 30; an outline is a start and its sides, each a heading and a length, and closes; the rotors go round anticlockwise, and the body's rim between two of them is the line touching both rims, at the angle they give",
   "body": {"rim": 0.08, "duct": 0.03, "foot": 0.2, "top": 0.44, "skin": 0.03},
   "rotors": [
-    {"name": "front right", "at": [0.7, 0.95],    "radius": 0.32, "rim": 0.31, "blades": 3},
-    {"name": "front left",  "at": [-0.7, 0.95],   "radius": 0.32, "rim": 0.31, "blades": 3},
-    {"name": "back left",   "at": [-0.82, -0.95], "radius": 0.45, "rim": 0.06, "blades": 4},
-    {"name": "back right",  "at": [0.82, -0.95],  "radius": 0.45, "rim": 0.06, "blades": 4}
+    {"name": "front right", "at": [0.7, 0.95],    "radius": 0.32, "blades": 3},
+    {"name": "front left",  "at": [-0.7, 0.95],   "radius": 0.32, "blades": 3},
+    {"name": "back left",   "at": [-0.82, -0.95], "radius": 0.45, "blades": 4},
+    {"name": "back right",  "at": [0.82, -0.95],  "radius": 0.45, "blades": 4}
   ],
   "rotor": {
     "hub": [0.07, 0.22, 0.42],

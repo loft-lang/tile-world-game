@@ -28,11 +28,10 @@ Every heading in the file is a multiple of 30°, degrees anticlockwise from +x (
 - an **outline** (the cockpit, the cap) is a start and its sides, each `[heading, length]`; it must
   close (to a millionth of its length).  An inset outline (the cap's rings) keeps every side parallel,
   so the system holds inside it too;
-- the **rotors** go round anticlockwise, each a centre, a radius and its own `rim` (the body's
-  otherwise).  The body's rim is each rotor's circle, its rim wider, and between two of them the line
-  touching both from outside.  That line must run at a multiple of 30°: the sides stand at 90° when a
-  front rotor's centre plus its rim's radius reaches as far out as a back one's (0.70 + 0.63 against
-  0.82 + 0.51) — the smaller front rotors sit in a wider rim, closer to the cockpit;
+- the **rotors** go round anticlockwise, each a centre and a radius.  The body's rim is each rotor's
+  circle, `rim` wider, and between two of them the line touching both from outside, at whatever angle
+  the two give — as a wall between two towers, it adds no limit of its own.  So the body narrows round
+  the smaller front rotors;
 - the **struts** stand every `every` degrees from `from`, both multiples of 30°.
 
 A heading off the system, an outline that does not close or a rim that does not go once round the body
@@ -70,7 +69,11 @@ The routines meet it because nothing they judge is a length, and float noise cho
   corners of a piece that turn, and starts a piece at its least corner;
 - a hole off a plane, a piece of no area and a point on an edge are parts of the plane's size
   (`hex_roof` `ROOF_FLAT`, `ROOF_NONE`, `ROOF_NEAR`);
-- a face stops the walk when it stands up, however low (hex_walk @FR-HW-Stand).
+- a face stops the walk when it stands up, however low (hex_walk @FR-HW-Stand), and a floor's edge is
+  none only when it is no length against the face's size (hex_walk `floor_heights`, 0.1.3).
+
+A point checked exactly one seam off a floor's edge is decided by float noise at every scale alike,
+so the eight points lie off those boundaries.
 
 The walk's own measures — the body's width, step and height, the floors' seam and cells — are the
 walker's: a world drawn at scale s is walked by a walker s times as big, and `walk_floors` takes the

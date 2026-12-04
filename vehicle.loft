@@ -8,8 +8,9 @@
 // rotors' circles (`hex_edge::surf_arc` + `wall_quads`) joined by the lines touching both, its deck
 // and underside `hex_draw::slab_quads` less a hole round each duct, each duct a `wall_quads` ring, its
 // rotor's hub, struts and blades `hex_edge::prism_add` and `run_add`, the cap's glass `face_add`
-// bands posed by a `hex_body` hinge.  Every heading is a multiple of 30°: each outline's sides, and the
-// rim's lines between the rotors (VEHICLE.md § The 30° system).  No length is a constant here: each is
+// bands posed by a `hex_body` hinge.  Every heading in the file is a multiple of 30° (each outline's
+// sides, the struts); the rim's lines between the rotors run as the rotors give them, as a wall between
+// two towers does (VEHICLE.md § The 30° system).  No length is a constant here: each is
 // the file's, times the scale it is drawn at, so the vehicle drawn at any scale is the full-size one
 // scaled (VEHICLE.md § Drawn at any scale).
 use hex_edge;
@@ -240,7 +241,7 @@ fn paint_of(v: const JsonValue, name: text, mat: integer) -> (integer, integer) 
 /// four rotors — its rim the rotors' circles and the lines touching them, a hole through it for each
 /// rotor and the cockpit — the rotors in their holes, the seat and the console in the cockpit, the skids.  Its
 /// cap is not in `q` but in `vb_canopy`, shut, posed open or shut by `canopy_quads`.  Answers what is
-/// wrong with the file instead when an outline, a line of the rim or a strut's heading is off the 30°
+/// wrong with the file instead when an outline's or a strut's heading is off the 30°
 /// system, an outline does not close, or the rim does not go round the body.
 pub fn vehicle_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, mats: const VehicleMats, scale: float) -> VehicleBuilt {
   none = VehicleBuilt { vb_why: "", vb_start: (0.0, 0.0, 0.0), vb_xs: [], vb_ys: [], vb_canopy: hex_edge::quads_new(),
@@ -266,25 +267,12 @@ pub fn vehicle_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, mats:
     r = rv.item(i);
     rad = num(r.field("radius"), 0.4) * s;
     radii += [rad];
-    // its own rim, or the body's: the plastic round a rotor need not be as wide all round the body
-    rr = num(r.field("rim"), -1.0);
-    rims += [Rim { rm_x: num(r.field("at").item(0), 0.0) * s, rm_y: num(r.field("at").item(1), 0.0) * s, rm_r: rad + (if rr < 0.0 { rim } else { rr * s }) }];
+    rims += [Rim { rm_x: num(r.field("at").item(0), 0.0) * s, rm_y: num(r.field("at").item(1), 0.0) * s, rm_r: rad + rim }];
   }
-  // the body's rim, light plastic (a real quadcopter's is foam, holding the rotors' air down): from each rotor's circle to the next's along the line touching both, which runs at a
-  // multiple of 30°; on each circle the arc from where the line in leaves it to where the line out does
-  outs: vector<(float, float)> = [];
-  for i in 0..n {
-    a = rims[i]!;
-    b = rims[(i + 1) % n ?? 0]!;
-    (nx, ny) = touching(a, b);
-    hd = atan2((b.rm_y + b.rm_r * ny) - (a.rm_y + a.rm_r * ny), (b.rm_x + b.rm_r * nx) - (a.rm_x + a.rm_r * nx)) * 180.0 / PI;
-    if hd < 0.0 { hd += 360.0; }
-    if !on_30(hd) {
-      none.vb_why = "the rim from rotor {rv.item(i).field("name").as_text()} to {rv.item((i + 1) % n ?? 0).field("name").as_text()} runs at {hd:.3}°, not a multiple of 30°";
-      return none;
-    }
-    outs += [(nx, ny)];
-  }
+  // the body's rim, light plastic (a real quadcopter's is foam, holding the rotors' air down): from each
+  // rotor's circle to the next's along the line touching both, at whatever angle the two give — a wall
+  // between two towers; on each circle the arc from where the line in leaves it to where the line out does
+  outs: vector<(float, float)> = [for i in 0..n { touching(rims[i]!, rims[(i + 1) % n ?? 0]!) }];
   outline: vector<(float, float)> = [];
   inner: vector<(float, float)> = [];
   turned = 0.0;
