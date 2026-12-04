@@ -19,7 +19,9 @@ in the game; a real quadcopter of this kind has foam there, holding the rotors' 
 sits low in a cockpit sunk into the body — the feet reaching to the front rotors, the seat's back
 between the back two — under a cap that swings open to climb in and out.  The cap is low
 over the feet and high over the head, falling to a tail behind the seat: a streamlined form, straight
-from over the head down to the nose, the feet needing little room (owner).
+from over the head down to the nose, the feet needing little room (owner).  It is highest just behind
+the seat, where the driver's head is, 0.92 m over the deck, and rises to there from 0.24 m at the nose:
+a windscreen of about 20° (owner).
 What it must be:
 
 - **Drawn with the hex routines as they are**: the circles of a round wall for the body's rim round
