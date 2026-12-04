@@ -225,7 +225,7 @@ const SECOND_SLOPE = 1.1;
 const SECOND_GABLE = 4.3;
 const SECOND_GABLE_HIGH = 3.3;
 const M_COPING = 41;
-/// The castle's stone (CASTLE.md): plain until its standard PNG is drawn.
+/// The castle's stone (CASTLE.md): its faces and its tops each the tile its file names.
 const M_CASTLE = 42;
 /// A tile stood as a solid (`TW_TILES`): M_TILE + its number in the row, its picture its own.
 const M_TILE = 100;
@@ -256,6 +256,8 @@ struct Pics {
   terrace: integer,
   pin: integer,
   castle: integer,
+  castle_top: integer,
+  hero: integer,
   grass: integer,
   /// the roof's ridge caps and shingles, west end, middle, east end; a door's gable; a chimney
   caps: vector<integer>,
@@ -314,7 +316,15 @@ struct Built {
   /// The doors' leaves, each on its hinge: turned by the walk, drawn and met where they stand.
   doors: vector<hex_walk::Leaf>,
   /// The ground's triangles, cut where the walls stand (`hex_ground::ground_triangles`): eleven numbers each.
-  ground_tris: vector<float>
+  ground_tris: vector<float>,
+  /// The floors drawn (`hex_walk::walk_floors`: every face facing up) and the spiral stairs' slopes:
+  /// what the walk stands on where `walk_drawn` (the castle).
+  walk_drawn: boolean,
+  floors: hex_walk::Floors,
+  spirals: vector<hex_draw::Spiral>,
+  /// The tiles ("sheet:tile") the castle's file names for its stone's faces and its tops.
+  wall_tile: text,
+  top_tile: text
 }
 
 // --- Laying the house out from its record ---
@@ -1428,12 +1438,16 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, 
           holes: hex_roof::RoofFaces { rfc_n: [for v in out.do_holes.rfc_n { v }], rfc_xyz: [for v in out.do_holes.rfc_xyz { v }],
                                        rfc_seg: [for v in out.do_holes.rfc_seg { v }], rfc_side: [for v in out.do_holes.rfc_side { v }] },
           stairs: [for p in ds if p.pd_kind == D_STAIR { p }],
-          ladders: [for p in ds if p.pd_kind == D_LADDER { p }], doors: doors, ground_tris: gtris }
+          ladders: [for p in ds if p.pd_kind == D_LADDER { p }], doors: doors, ground_tris: gtris,
+          walk_drawn: false, floors: hex_walk::walk_floors(hex_edge::quads_new(), 0, FLOOR_CELL), spirals: [],
+          wall_tile: "", top_tile: "" }
 }
 
 // The castle (CASTLE.md): its file laid out by `castle::castle_add`, on flat ground reaching
 // CASTLE_REACH lattice units round it, the review's walk on that ground.
 const CASTLE_REACH = 30.0;
+/// The cells the drawn floors are kept on (m): a point looks at the faces of one.
+const FLOOR_CELL = 2.0;
 
 fn build_castle(storey: float) -> Built? {
   q = hex_edge::quads_new();
@@ -1450,11 +1464,13 @@ fn build_castle(storey: float) -> Built? {
   blocks = hex_walk::walk_stretches(q, 0, [hex_edge::PART_TOP, hex_edge::PART_GLASS, hex_draw::PART_ITEM_CLIMB, hex_draw::PART_ITEM_UNDER, hex_draw::PART_ITEM_GUARD]);
   q = hex_edge::quads_compose(q);
   if (env_variable("TW_OVERLAPS") ?? "") == "1" { overlaps_report(q, []); }
+  floors = hex_walk::walk_floors(q, 0, FLOOR_CELL);
   Built { q: q, blocks: blocks, inner_xs: [], inner_ys: [], floor: 0.0, ground: 0.0,
           start: cb.cb_start, cx: cb.cb_start.0, cy: cb.cb_start.1, gr: gr, storey: storey, tex: [], trees: [],
           outer_xs: [], outer_ys: [], cellar: 0.0, storeys: 0, attic: 0.0,
           holes: hex_roof::RoofFaces { rfc_n: [], rfc_xyz: [], rfc_seg: [], rfc_side: [] },
-          stairs: [], ladders: [], doors: [], ground_tris: gtris }
+          stairs: [], ladders: [], doors: [], ground_tris: gtris,
+          walk_drawn: true, floors: floors, spirals: cb.cb_spirals, wall_tile: cb.cb_wall_tile, top_tile: cb.cb_top_tile }
 }
 
 // --- Pictures and faces for the scene ---
@@ -1525,7 +1541,14 @@ fn glass(gs: scene3d::Scene) -> integer {
   gs.add_picture(px)
 }
 
-fn pics(g: const game::Game, gs: scene3d::Scene, storeys: integer) -> Pics {
+// The picture of a tile named "sheet:tile" (theme.json's sheets); `colour` plain where it names none.
+fn tile_picture(g: const game::Game, gs: scene3d::Scene, scratch: integer, name: text, colour: integer) -> integer {
+  sp = if name == "" { -1 } else { theme::sprite(g.look, name) };
+  if sp < 0 { return plain(gs, colour, colour); }
+  picture_of(g, gs, scratch, sp)
+}
+
+fn pics(g: const game::Game, gs: scene3d::Scene, storeys: integer, b: const Built) -> Pics {
   ts = g.look.tile_size;
   scratch = tiles::surface(ts, ts) ?? 0;
   wall_name = if storeys > 1 { "stone_wall" } else { "wood_wall" };
@@ -1543,7 +1566,9 @@ fn pics(g: const game::Game, gs: scene3d::Scene, storeys: integer) -> Pics {
     roof: picture_of(g, gs, scratch, sprite_of(g, if storeys > 1 { "house_slate" } else { "house_roof" }, "")),
     terrace: picture_of(g, gs, scratch, sprite_of(g, "paving", "")),
     pin: plain(gs, 0xF800, 0xC800),
-    castle: plain(gs, 0x83CD, 0x62EA),
+    castle: tile_picture(g, gs, scratch, b.wall_tile, 0x83CD),
+    castle_top: tile_picture(g, gs, scratch, b.top_tile, 0x9CD3),
+    hero: picture_of(g, gs, scratch, g.look.hero),
     grass: picture_of(g, gs, scratch, sprite_of(g, "grass", "")),
     caps: [for col in 0..3 { picture_of(g, gs, scratch, piece_of(g, roof_name, col)) }],
     shingles: [for col in 0..3 { picture_of(g, gs, scratch, piece_of(g, roof_name, 3 + col)) }],
@@ -1563,6 +1588,13 @@ fn piece_of(g: const game::Game, name: text, k: integer) -> integer {
   if i < 0 { return -1; }
   m = g.mats.list[i]!;
   theme::tile_sprite(g.look, m.pieces[k] ?? m.tile)
+}
+
+// A face's picture by its material and its part: the castle's stone has one for its faces and one for
+// its tops (a wall's top, a sill, a step's tread, a roof walked on).
+fn pic_for_part(p: const Pics, mat: integer, part: integer) -> integer {
+  if mat == M_CASTLE && (part == hex_edge::PART_TOP || part == hex_draw::PART_ITEM_TOP) { return p.castle_top; }
+  pic_for(p, mat)
 }
 
 fn pic_for(p: const Pics, mat: integer) -> integer {
@@ -1696,6 +1728,8 @@ fn clip2(p: const Poly2, a: float, b: float, c: float, keep: float) -> Poly2 {
 // their own picture over them, the whole of it one picture.
 fn picture_measure(mat: integer, upright: boolean, b: const Built) -> (float, float, float) {
   if mat == M_LEAF || mat >= M_TILE { return (1.0, 1.0, 0.0); }
+  // masonry: a tile of courses repeats square, not a storey's picture with its windows
+  if mat == M_CASTLE { return (TILE, TILE, 0.0); }
   if upright { return (TILE, b.storey, b.floor); }
   (TILE, TILE, 0.0)
 }
@@ -1723,18 +1757,21 @@ fn cut_at(p: const vector<(float, float, float, float, float)>, axis: integer, c
 // Face `i` of `q` as the scene's: its picture where `hex_edge::quad_picture` lays it, cut on the grid of
 // its measure (`picture_measure`) so each piece shows one picture's part — the pieces of one face, and
 // faces in one plane, carry one picture across — lit by the way it faces.
-fn faces_of(out: vector<single>, q: const hex_edge::Quads, i: integer, b: const Built, pic: integer) {
+fn faces_of(out: vector<single>, q: const hex_edge::Quads, i: integer, b: const Built, pic: integer, group: integer = -1) {
   k = i * 12;
   p: vector<(float, float, float)> = [for m in 0..4 { (q.qd_xyz[k + m * 3] ?? 0.0, q.qd_xyz[k + m * 3 + 1] ?? 0.0, q.qd_xyz[k + m * 3 + 2] ?? 0.0) }];
-  a = p[0];
-  bb = p[1];
-  c = p[2];
-  // its normal, from the first three corners (a triangle's fourth corner is its third)
-  ux = bb.0 - a.0; uy = bb.1 - a.1; uz = bb.2 - a.2;
-  vx = c.0 - a.0; vy = c.1 - a.1; vz = c.2 - a.2;
-  nx = uy * vz - uz * vy;
-  ny = uz * vx - ux * vz;
-  nz = ux * vy - uy * vx;
+  // its normal by Newell's sum over its edges: a triangle — a corner given twice, anywhere, as the
+  // composition gives one — has one too
+  nx = 0.0;
+  ny = 0.0;
+  nz = 0.0;
+  for m in 0..4 {
+    c0 = p[m]!;
+    c1 = p[(m + 1) % 4]!;
+    nx += (c0.1 - c1.1) * (c0.2 + c1.2);
+    ny += (c0.2 - c1.2) * (c0.0 + c1.0);
+    nz += (c0.0 - c1.0) * (c0.1 + c1.1);
+  }
   nl = sqrt(nx * nx + ny * ny + nz * nz) ?? 0.0;
   if nl < 0.0000001 { return; }
   mat = q.qd_mat[i] ?? 0;
@@ -1773,7 +1810,7 @@ fn faces_of(out: vector<single>, q: const hex_edge::Quads, i: integer, b: const 
     while rows == 0 || band < w1 - 0.000001 {
       piece = cut_at(cut_at(col, 1, band, 1.0), 1, band + sv, -1.0);
       if len(piece) >= 3 {
-        out += [pic as single, -1.0f, len(piece) as single, 0.0f, 0.0f, scene3d::NO_LIGHT as single, 1.0f];
+        out += [pic as single, group as single, len(piece) as single, 0.0f, 0.0f, scene3d::NO_LIGHT as single, 1.0f];
         // the picture's top at the row's top
         for e in piece {
           out += [(e.2 - b.cx) as single, (e.4 - b.ground) as single, (b.cy - e.3) as single,
@@ -1881,10 +1918,79 @@ fn walker() -> hex_walk::Walker {
   w
 }
 
+// --- The stair view ---
+// Climbing a spiral stair at the walk's pace turns the eye round the newel faster than a player can
+// watch (owner, 2026-12-04: motion sickness), so while the body climbs or turns on one it is seen from
+// the side instead: from a point fixed for that stair, in the room its doorways open on, looking at
+// the newel square on, the eye rising with the body; what stands in front of the steps —
+// the well's wall, the floors between — cut away (scene3d's actor never hidden: the faces in front
+// are a group of their own); the body a figure standing on the treads.  Standing still, the view is
+// the body's own again.
+
+/// How far from a stair's newel its side view looks from, towards its doorways (m): inside a
+/// tower's room, short of its far wall.
+const STAIR_VIEW_FAR = 4.0;
+/// How far over the feet the side view's eye stands: it rises with them, as smoothly as the walk
+/// climbs the stair's slope.
+const STAIR_VIEW_UP = 1.2;
+/// The figure's card on the stair (m, square): under the turn over it (a pitch less a step and its
+/// waist), as a body stands there.
+const STAIR_FIGURE = 1.6;
+/// The scene's tile of stair k's cut-away faces, and the actor id of the figure.
+const STAIR_TILE = 10;
+const STAIR_HERO = 1;
+
+// Where stair sp's side view looks from on the plan, and its way from there to the newel (unit).
+fn stair_view(sp: const hex_draw::Spiral) -> (float, float, float, float) {
+  a = hex_draw::spiral_landing(sp, sp.sp_z0);
+  (sp.sp_x + cos(a) * STAIR_VIEW_FAR, sp.sp_y + sin(a) * STAIR_VIEW_FAR, 0.0 - cos(a), 0.0 - sin(a))
+}
+
+// Whether face i stands in front of stair sp's steps as its side view sees them: not the stair's own
+// (a step, the newel: an item's part), its middle between the view's eye and the plane through the
+// newel square to the view — the front half of the well's wall goes, its inner face too, which a GPU
+// draws from behind as well — within a stair's width of the view's line either side.  Those faces are
+// cut away while the side view looks.
+fn stair_front(sp: const hex_draw::Spiral, q: const hex_edge::Quads, i: integer) -> boolean {
+  part = q.qd_part[i] ?? 0;
+  if part == hex_draw::PART_ITEM_SIDE || part == hex_draw::PART_ITEM_TOP || part == hex_draw::PART_ITEM_UNDER { return false; }
+  (vx, vy, wx, wy) = stair_view(sp);
+  mx = 0.0;
+  my = 0.0;
+  for c in 0..4 {
+    mx += (q.qd_xyz[i * 12 + c * 3] ?? 0.0) * 0.25;
+    my += (q.qd_xyz[i * 12 + c * 3 + 1] ?? 0.0) * 0.25;
+  }
+  along = (mx - vx) * wx + (my - vy) * wy;
+  across = (mx - vx) * wy - (my - vy) * wx;
+  wide = sp.sp_r + 1.0;
+  along > 0.0 && along < STAIR_VIEW_FAR && across > 0.0 - wide && across < wide
+}
+
+// The stair the body stands in, its feet at `feet` (its number in `b.spirals`), -1 for none.
+fn stair_at(b: const Built, x: float, y: float, feet: float) -> integer {
+  for k in 0..len(b.spirals) {
+    sp = b.spirals[k]!;
+    dx = x - sp.sp_x;
+    dy = y - sp.sp_y;
+    if dx * dx + dy * dy <= sp.sp_r * sp.sp_r && feet >= sp.sp_z0 - 0.1 && feet <= sp.sp_z1 + 0.1 { return k; }
+  }
+  -1
+}
+
 // The height the feet stand at, with them at `from`: outside the walls the ground; inside, of the
 // levels under (x, y) — the cellar's floor, each storey's and the attic's where nothing opened them,
 // a stair's slope — the highest a step up from `from` reaches, else the lowest (a fall).
 fn feet_at(b: const Built, x: float, y: float, from: float) -> float {
+  if b.walk_drawn {
+    // what is drawn facing up, and the spiral stairs' slopes through their steps' front edges
+    more: vector<float> = [];
+    for sp in b.spirals {
+      (on, z) = hex_draw::spiral_height_at(sp, x, y, from);
+      if on { more += [z]; }
+    }
+    return hex_walk::walk_floor(walker(), b.floors, x, y, from, more);
+  }
   if !inside(b.inner_xs, b.inner_ys, x, y) { return hex_ground::ground_height_at(b.gr, x, y); }
   levels: vector<float> = [b.cellar];
   for st in 0..b.storeys {
@@ -2087,17 +2193,26 @@ fn main(args: vector<text>) {
     return;
   }
   gs = scene3d::new_scene(dev!, gpu::INTO_WINDOW, SKY) ?? return;
-  p = pics(g, gs, storeys);
+  p = pics(g, gs, storeys, b);
   faces: vector<single> = [];
   ground: vector<single> = [];
+  // each stair's cut-away faces in a tile of their own, so cutting them away gives the GPU that tile again
+  fronts: vector<vector<single>> = [for _ in b.spirals { [] }];
   for i in 0..b.q.qd_n {
     m = b.q.qd_mat[i] ?? 0;
     // a roof's faces are drawn from `tex`, their pictures laid as the demo's; their shapes in `q` are to point at
     if m == M_ROOF || m == M_GABLE_END || m == M_DOOR_GABLE || m == M_CHIMNEY || m == M_ROOF_UNDER || m == M_ROOF_EDGE { continue; }
     // the ground is drawn whole below, its corners lit by its normals; its quads are to point at
     if m == M_GRASS { continue; }
-    faces_of(faces, b.q, i, b, pic_for(p, m));
+    front = -1;
+    for k in 0..len(b.spirals) { if front < 0 && stair_front(b.spirals[k]!, b.q, i) { front = k; } }
+    if front >= 0 {
+      faces_of(fronts[front], b.q, i, b, pic_for_part(p, m, b.q.qd_part[i] ?? 0), STAIR_TILE + front);
+    } else {
+      faces_of(faces, b.q, i, b, pic_for_part(p, m, b.q.qd_part[i] ?? 0));
+    }
   }
+  for k in 0..len(fronts) { gs.set_tile(dev!, STAIR_TILE + k, fronts[k]); }
   ground_faces(ground, b, pic_for(p, M_GRASS));
   for t in b.tex { tex_faces(faces, t, b, pic_for(p, t.mat)); }
   gs.set_tile(dev!, 0, ground);
@@ -2128,6 +2243,9 @@ fn main(args: vector<text>) {
   me.bd_feet = feet_at(b, me.bd_x, me.bd_y, b.floor);
   flying = false;
   ez = me.bd_feet + EYE;
+  // the stair whose side view was shown last frame (-1: the body's own view), and that view's eye height
+  stair_was = -1;
+  stair_h = 0.0;
   eye_asked = (env_variable("TW_EYE") ?? "").split(' ');
   if len(eye_asked) >= 4 {
     me.bd_x = eye_asked[0] as float ?? me.bd_x;
@@ -2144,7 +2262,7 @@ fn main(args: vector<text>) {
   // logs/), over the WebSocket to the play server, and to the terminal while F9 has it on
   plog = playlog::open(env_variable("TW_LOG") ?? "", playlog::LOG_URL);
   started = ticks() / 1000;
-  playlog::write(plog, "clock 0  start: house {which} of {place}, eye at ({me.bd_x:.2}, {me.bd_y:.2}, {ez:.2}) yaw {me.bd_yaw:.0}");
+  playlog::write(plog, "clock 0  start: {title}, eye at ({me.bd_x:.2}, {me.bd_y:.2}, {ez:.2}) yaw {me.bd_yaw:.0}");
   // the cross in the middle, and the pins of the marks set
   ow = dev!.width() / OVER;
   oh = dev!.height() / OVER;
@@ -2156,8 +2274,19 @@ fn main(args: vector<text>) {
   // TW_HOLD="w 3000": that key held for that many milliseconds of the game's time, at 60 frames a
   // second, then where the body stands said and the review left — a walk checked with no hand
   hold = (env_variable("TW_HOLD") ?? "").split(' ');
-  hold_key = if len(hold) == 2 { hold[0] } else { "" };
-  hold_frames = if len(hold) == 2 { (hold[1] as integer ?? 0) * 60 / 1000 } else { 0 };
+  // TW_PATH="x,y x,y …": those points walked to in turn, the body turned to face each, its feet said
+  // at each one reached, and where it stuck (no nearer for three seconds) — a climb checked with no hand
+  path: vector<(float, float)> = [];
+  for pt in (env_variable("TW_PATH") ?? "").split(' ') {
+    xy = pt.split(',');
+    if len(xy) == 2 { path += [(xy[0] as float ?? 0.0, xy[1] as float ?? 0.0)]; }
+  }
+  next = 0;
+  nearest = 1000000.0;
+  since = 0;
+  path_done = false;
+  hold_key = if len(path) > 0 { "w" } else if len(hold) == 2 { hold[0] } else { "" };
+  hold_frames = if len(path) > 0 { 1000000000 } else if len(hold) == 2 { (hold[1] as integer ?? 0) * 60 / 1000 } else { 0 };
   frames = 0;
   trees_yaw = -1000.0;
   // where the pointer was a frame ago (-1: not in the window)
@@ -2197,6 +2326,11 @@ fn main(args: vector<text>) {
     right = (hand && (d.key_down(100) || d.key_down(131))) || hold_key == "d";
     if left { me.bd_yaw -= TURN * dt; }
     if right { me.bd_yaw += TURN * dt; }
+    if next < len(path) {
+      aim = path[next]!;
+      me.bd_yaw = atan2(aim.0 - me.bd_x, aim.1 - me.bd_y) * 180.0 / PI;
+      me.bd_head = 0.0;
+    }
     // mouse look: the pointer's move since the last frame turns the head, and past the neck the body
     // with it (`walk_look`); a move into or out of the window is no move
     mdx = 0.0;
@@ -2282,7 +2416,7 @@ fn main(args: vector<text>) {
         for i in 0..pins.qd_n { faces_of(pf, pins, i, b, p.pin); }
         gs.set_tile(d, 2, pf);
       }
-      line = "MARK {marks}  house {which} of {place}  {on}  eye ({me.bd_x:.2}, {me.bd_y:.2}, {ez:.2}) yaw {view:.0} pitch {me.bd_pitch:.0}  TW_EYE=\"{me.bd_x:.2} {me.bd_y:.2} {ez:.2} {view:.0} {me.bd_pitch:.0}\"";
+      line = "MARK {marks}  {title}  {on}  eye ({me.bd_x:.2}, {me.bd_y:.2}, {ez:.2}) yaw {view:.0} pitch {me.bd_pitch:.0}  TW_EYE=\"{me.bd_x:.2} {me.bd_y:.2} {ez:.2} {view:.0} {me.bd_pitch:.0}\"";
       println(line);
       playlog::write(plog, "clock {clock}  {line}");
       // added to what the file holds, so every mark of every run is kept
@@ -2297,10 +2431,49 @@ fn main(args: vector<text>) {
     }
     // the eye where the head looks
     lw = hex_walk::look_way(view, me.bd_pitch);
-    gs.free_camera((me.bd_x - b.cx, ez - b.ground, b.cy - me.bd_y), (me.bd_x + lw.0 - b.cx, ez + lw.2 - b.ground, b.cy - me.bd_y - lw.1), FIELD);
+    // on a stair, climbing or turning: its side view, the body a figure on the treads; else the body's own
+    si = if flying { -1 } else { stair_at(b, me.bd_x, me.bd_y, me.bd_feet) };
+    if si >= 0 && (go != 0.0 || left || right) {
+      sp = b.spirals[si]!;
+      (vx, vy, wx, wy) = stair_view(sp);
+      stair_h = me.bd_feet + STAIR_VIEW_UP;
+      stair_was = si;
+      (bwx, bwy) = hex_walk::body_way(me);
+      // the figure's picture faces right; walking to the view's left it is mirrored
+      mirror = bwx * wy - bwy * wx > 0.0;
+      gs.set_actors([STAIR_HERO as single, p.hero as single, (me.bd_x - b.cx) as single, (me.bd_feet - b.ground) as single,
+                     (b.cy - me.bd_y) as single, STAIR_FIGURE as single, 1.0f, 0.0f, 0.5f, 1.0f, if mirror { 1.0f } else { 0.0f }], STAIR_HERO);
+      gs.free_camera((vx - b.cx, stair_h - b.ground, b.cy - vy), (sp.sp_x - b.cx, stair_h - 0.4 - b.ground, b.cy - sp.sp_y), FIELD);
+    } else {
+      if stair_was >= 0 {
+        gs.set_actors([], -1);
+        stair_was = -1;
+      }
+      gs.free_camera((me.bd_x - b.cx, ez - b.ground, b.cy - me.bd_y), (me.bd_x + lw.0 - b.cx, ez + lw.2 - b.ground, b.cy - me.bd_y - lw.1), FIELD);
+    }
     gs.draw(d);
     frames += 1;
-    if hold_key != "" && frames >= hold_frames {
+    if next < len(path) {
+      aim = path[next]!;
+      gap = sqrt((aim.0 - me.bd_x) * (aim.0 - me.bd_x) + (aim.1 - me.bd_y) * (aim.1 - me.bd_y)) ?? 0.0;
+      if gap < 0.15 {
+        println("@at {next} ({aim.0:.2}, {aim.1:.2}) feet {me.bd_feet:.2}");
+        next += 1;
+        nearest = 1000000.0;
+        since = 0;
+        if next == len(path) { path_done = true; }
+      } else if gap < nearest - 0.01 {
+        nearest = gap;
+        since = 0;
+      } else {
+        since += 1;
+        if since > 180 {
+          println("@stuck going to {next} ({aim.0:.2}, {aim.1:.2}) at ({me.bd_x:.2}, {me.bd_y:.2}) feet {me.bd_feet:.2}");
+          path_done = true;
+        }
+      }
+    }
+    if hold_key != "" && (frames >= hold_frames || path_done) {
       println("@walk {me.bd_x:.2} {me.bd_y:.2} feet {me.bd_feet:.2} yaw {me.bd_yaw:.0} doors {[for l in pl.pl_leaves { "{l.lf_value:.3}" }]}");
       if shot != "" { println("@houseshot {shot}: written {save_frame(d, shot)}"); }
       break;

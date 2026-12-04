@@ -31,10 +31,14 @@ As crawler's STENCILS.md § Composition has it: **nodes** are towers, the gateho
 | `keep` | `at` (its middle), `size`, `storeys`, its `door` side, a `turret` on every corner |
 | `curtain` | the runs: pairs of node names; the castle's inside is the side the towers' middle lies on |
 | `cross` | runs inside the castle (the wall between the wards), each with a `gate` and the side its battlements face |
-| `measures` | the curtain's thickness and wall-walk height, the towers' wall and storeys, the battlements (parapet thickness and height, merlon and crenel width, the crenel's sill over the walk) |
+| `measures` | the curtain's thickness and wall-walk height, the towers' wall and storeys, the battlements (parapet thickness and height, merlon and crenel width, the crenel's sill over the walk), a tower's stair (its steps' reach, the newel, the well's wall, a doorway's width and height) |
+| `tiles` | the tiles ("sheet:tile", theme.json's sheets) for the stone's faces (`wall`, town:126 brick) and for every top walked on (`top`, town:109 flagstone) |
 
-**The 30° rule** is checked when the file is read: a run whose heading between its two nodes is
-not a multiple of 30° (within 0.05°) is named and the castle is not built.
+**The rules** checked when the file is read, each named and the castle not built when broken:
+
+- a run's heading between its two nodes is a multiple of 30° (within 0.05°);
+- the wall-walk is at one of the towers' floors (a whole number of storeys up), as it enters them;
+- a doorway onto a wall-walk opens into its tower, not into the tower's stair well.
 
 ## What draws each part
 
@@ -48,26 +52,43 @@ Operators only (COMPOSITION.md § operators); no castle shape is a constant in c
 | a tower's floors and roof | `hex_draw::slab_quads` over the ring's middle circle (48 corners) |
 | the gatehouse | a block (`hex_draw::shell_of`) between two drum towers, its passage arched through the front and back walls (`feature_set_arch`), a chamber over it |
 | the keep | a block of `storeys`, its floors slabs, battlements on top, a round turret at every corner |
+| a tower's stair | `hex_draw::spiral_add` in a well (`wall_quads` on an arc) against the tower's wall opposite its door, from the ground to the roof at half a storey a turn, so every landing faces the tower's middle; a doorway at each floor and the roof; every floor opened over the well (`spiral_well`); the well rising over the roof under a cap, or as the watch turret with battlements where the tower has one |
+| a doorway onto the walk | an arched opening in the tower's ring where the middle of each wall-walk reaching it meets the ring |
+| a ring's seam | where its measure along the arc starts and ends: in the middle of the widest gap between its doorways, so none crosses it |
+
+**The walk stands on what is drawn** (`hex_walk::walk_floors`): every face facing up is a floor —
+the ground, a tower's floor less its well, a sill, a tread, the wall-walk — and the stairs' slopes
+(`spiral_height_at`) are climbed as a straight stair's are.  No level is declared beside the drawing.
+
+**The stair view** (owner, 2026-12-04: a tight spiral at the walk's pace makes a player motion
+sick).  While the body climbs or turns on a stair, the eye moves to a point fixed for that stair, in
+its tower's room, looking at the newel square on and rising with the feet.  The well's front half
+and the floors in front of the stair are cut away: they are a group of their own, scene3d's cut-away
+for the actor never hidden.  The body is the hero's figure on the treads.  Standing still, the view is
+the body's own again.
 
 ## Owed
 
 1. **A door with its leaf in a round wall**: `hex_edge::feature_quads` and `feature_leaf` frame
    and hang a door on a straight wall only; a tower's door is an open arch for now.
-2. **The wall-walk walked**: a stair up a tower (a spiral, `hex_draw::stair_kind` along an arc),
-   a door from the tower onto the walk, and the walk's levels where the body stands
-   (`feet_at` reads one house's storeys).
+2. **The stair view's cut**: it follows whole faces, so a floor's cut edge is ragged; a straight
+   cut wants the faces split along the plane.  The figure's card is cut by the newel where it
+   passes behind it.
 3. **Loopholes** in the towers' and the curtain's faces, with the splay inside (a loophole on a
    straight wall exists: `FEAT_LOOPHOLE`).
 4. **Buildings in the wards**: the great hall along the south curtain, the chapel, their roofs.
 5. **The keep's inside**: its door a storey up, reached by a stair outside (a forebuilding), its
    floors' stairs.
-6. **Pictures**: stone as standard PNGs, a material each (wall, battlement, floor).
+6. **Pictures**: more of the tile sets' castle tiles — arrow slits (town:125) as real openings,
+   the portcullis (dungeon:76–78) and arches (town:111–114), banners (dungeon:29), torches
+   (world:1–11); timber for the towers' floors.
 
 ## Order of work
 
 1. The plan walked at the ward's level: curtain walls with battlements, round towers with floors
-   and battlements, the gatehouse, the keep (this slice).
-2. Doors in round walls; loopholes.
-3. The wall-walk reached and walked.
+   and battlements, the gatehouse, the keep.
+2. The wall-walk reached and walked: stairs, doorways, the walk on what is drawn, the stair view
+   (this slice).
+3. Doors with leaves in round walls; loopholes.
 4. The halls in the wards; the keep's inside.
 5. Pictures.

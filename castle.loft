@@ -5,8 +5,8 @@
 // graph — towers, a gatehouse and a keep the nodes, curtain walls the runs between them — and laid
 // out with the libraries' routines alone: every wall `hex_edge::wall_quads` (a round tower's on an
 // arc), every floor and roof `hex_draw::slab_quads`, the gatehouse's and the keep's walls
-// `hex_draw::shell_of`.  No shape of the castle is a constant here: what is not in its file is
-// derived from what is (CASTLE.md § What draws each part).
+// `hex_draw::shell_of`, every tower's stair `hex_draw::spiral_add`.  No shape of the castle is a
+// constant here: what is not in its file is derived from what is (CASTLE.md § What draws each part).
 use hex_edge;
 use hex_draw;
 use hex_roof;
@@ -23,12 +23,16 @@ pub struct CastleMats {
 
 /// What laying the castle out answers: `cb_why` empty when it was built, else what is wrong with
 /// its file; where to stand (x, y, the eye's heading in degrees from north towards the east); its
-/// outline's corners round it (the towers' centres), for the ground.
+/// outline's corners round it (the towers' centres), for the ground; its stairs, whose slopes the walk
+/// climbs; the tiles its file names for its walls' faces and for their tops ("sheet:tile").
 pub struct CastleBuilt {
   pub cb_why: text,
   pub cb_start: (float, float, float),
   pub cb_xs: vector<float>,
-  pub cb_ys: vector<float>
+  pub cb_ys: vector<float>,
+  pub cb_spirals: vector<hex_draw::Spiral>,
+  pub cb_wall_tile: text,
+  pub cb_top_tile: text
 }
 
 struct Tower {
@@ -50,12 +54,34 @@ struct Battle {
   bt_sill: float
 }
 
+/// A tower's stair: how far its steps reach from its newel's middle (to its well's wall), the newel's
+/// radius, the well's wall, and a doorway's width and height where it meets each floor.
+struct Stair {
+  st_reach: float,
+  st_newel: float,
+  st_wall: float,
+  st_wide: float,
+  st_high: float
+}
+
+/// A doorway through a round wall: its middle's heading (degrees anticlockwise from east), its sill's
+/// height, its width and its height.
+struct Doorway {
+  dw_at: float,
+  dw_foot: float,
+  dw_wide: float,
+  dw_high: float
+}
+
 /// How thick a floor or a roof is, how wide and high a door into a tower is and how far its arch
-/// rises: the review's measures for a floor and a door, not the castle's shape.
+/// rises at most, how high a doorway onto a wall-walk is, and how far a stair's well stands clear of
+/// its tower's wall: the review's measures for a floor and a door, not the castle's shape.
 const SLAB = 0.2;
 const DOOR_WIDE = 1.2;
 const DOOR_HIGH = 2.6;
 const DOOR_RISE = 0.6;
+const WALK_DOOR_HIGH = 2.4;
+const WELL_CLEAR = 0.02;
 /// How thick a turret's wall is, a fraction of its radius.
 const TURRET_WALL = 0.3;
 
@@ -71,13 +97,11 @@ fn no_holes() -> hex_roof::RoofFaces {
   hex_roof::RoofFaces { rfc_n: [], rfc_xyz: [], rfc_seg: [], rfc_side: [] }
 }
 
-// Degrees made (-180, 180]: an opening's middle on an arc is measured from -πr to πr.
+// Degrees, any number of turns, made (-180, 180]: an opening's middle on an arc, a stair's landing
+// turns past its foot.
 fn half_turn(deg: float) -> float {
-  d = deg;
-  for _ in 0..4 {
-    if d > 180.0 { d -= 360.0; }
-    if d <= -180.0 { d += 360.0; }
-  }
+  d = deg - 360.0 * floor(deg / 360.0);
+  if d > 180.0 { d -= 360.0; }
   d
 }
 
@@ -120,35 +144,140 @@ fn crenels(f: hex_edge::Features, id: integer, t0: float, t1: float, z: float, b
   }
 }
 
-// A round tower's ring round (x, y), its outer radius r, its wall `wall` thick, from `z.0` (its foot)
-// up to `z.1` (its top): its floors every `storey` over its foot (at the ground, the ground its own),
-// its roof at its top, a door heading `door` degrees at its foot (none under -1000), battlements round
-// its top.
-fn ring_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, f: hex_edge::Features, x: float, y: float, r: float, wall: float,
-            z: (float, float), storey: float, door: float, bt: const Battle, m: const CastleMats) {
+// A round wall round (x, y), its outer radius r, `wall` thick, from `z.0` (its foot) up to `z.1`, its
+// doorways arched: the ring's seam, where its measure along the arc starts and ends, set in the middle
+// of the widest gap between its doorways, as no doorway may cross it (`hex_edge::wall_quads`).
+fn ring_wall(q: hex_edge::Quads, sf: hex_edge::Surfaces, f: hex_edge::Features, x: float, y: float, r: float, wall: float,
+             z: (float, float), doors: const vector<Doorway>, mat: integer) {
   (foot, top) = z;
   mid = r - wall * 0.5;
   id = hex_edge::surf_arc(sf, x, y, mid);
-  if door > -1000.0 {
-    t = half_turn(door) * PI / 180.0 * mid;
-    i = hex_edge::feature_add(f, id, t - DOOR_WIDE * 0.5, t + DOOR_WIDE * 0.5, foot, foot + DOOR_HIGH, hex_edge::FEAT_DOOR, m.cm_stone);
-    hex_edge::feature_set_arch(f, i, DOOR_RISE);
+  // the seam: opposite the one doorway, or in the middle of the widest gap between two in turn
+  seam = 180.0;
+  if len(doors) == 1 { seam = (doors[0]!).dw_at + 180.0; }
+  if len(doors) > 1 {
+    hs: vector<float> = [];
+    for d in doors {
+      h = half_turn(d.dw_at);
+      i = len(hs);
+      hs += [h];
+      while i > 0 && (hs[i - 1] ?? 0.0) > h {
+        hs[i] = hs[i - 1] ?? 0.0;
+        i -= 1;
+      }
+      hs[i] = h;
+    }
+    widest = -1.0;
+    for i in 0..len(hs) {
+      a = hs[i] ?? 0.0;
+      b = if i + 1 < len(hs) { hs[i + 1] ?? 0.0 } else { (hs[0] ?? 0.0) + 360.0 };
+      if b - a > widest {
+        widest = b - a;
+        seam = (a + b) * 0.5;
+      }
+    }
   }
-  round = PI * mid;
-  _ = hex_edge::wall_quads(q, sf, f, id, 0.0 - round, round, 0.0 - round, round, foot, top, wall, m.cm_stone);
+  s0 = half_turn(seam) * PI / 180.0;
+  for d in doors {
+    rel = half_turn(d.dw_at) * PI / 180.0 - s0;
+    for _ in 0..3 { if rel < 0.0 { rel += 2.0 * PI; } }
+    t = (s0 + rel) * mid;
+    i = hex_edge::feature_add(f, id, t - d.dw_wide * 0.5, t + d.dw_wide * 0.5, d.dw_foot, d.dw_foot + d.dw_high, hex_edge::FEAT_DOOR, mat);
+    hex_edge::feature_set_arch(f, i, if d.dw_wide * 0.5 < DOOR_RISE { d.dw_wide * 0.5 } else { DOOR_RISE });
+  }
+  lo = s0 * mid;
+  hi = lo + 2.0 * PI * mid;
+  _ = hex_edge::wall_quads(q, sf, f, id, lo, hi, lo, hi, foot, top, wall, mat);
+}
+
+// Battlements round the top of a round wall of outer radius r at height z: a parapet on its outer
+// edge, its crenels evenly round.
+fn ring_battlements(q: hex_edge::Quads, sf: hex_edge::Surfaces, f: hex_edge::Features, x: float, y: float, r: float, z: float,
+                    bt: const Battle, mat: integer) {
+  pm = r - bt.bt_thick * 0.5;
+  pid = hex_edge::surf_arc(sf, x, y, pm);
+  crenels(f, pid, 0.0 - PI * pm, PI * pm, z, bt, mat);
+  _ = hex_edge::wall_quads(q, sf, f, pid, 0.0 - PI * pm, PI * pm, 0.0 - PI * pm, PI * pm, z, z + bt.bt_high, bt.bt_thick, mat);
+}
+
+// A round tower round (x, y), its outer radius r, its wall `wall` thick, from `z.0` (its foot) up to
+// `z.1` (its top): its doorways, its floors every `storey` over its foot (at the ground, the ground its
+// own) and its roof at its top, each less what `holes` opens in it, and battlements round its top.
+fn tower_ring(q: hex_edge::Quads, sf: hex_edge::Surfaces, f: hex_edge::Features, x: float, y: float, r: float, wall: float,
+              z: (float, float), storey: float, doors: const vector<Doorway>, holes: const hex_roof::RoofFaces,
+              bt: const Battle, m: const CastleMats) {
+  (foot, top) = z;
+  ring_wall(q, sf, f, x, y, r, wall, z, doors, m.cm_stone);
   (xs, ys) = circle(x, y, r - wall);
   zf = foot + storey;
   for _ in 0..100 {
     if zf >= top - 0.01 { break; }
-    hex_draw::slab_quads(q, level(zf), xs, ys, no_holes(), SLAB, (m.cm_floor, m.cm_ceiling, m.cm_edge));
+    hex_draw::slab_quads(q, level(zf), xs, ys, holes, SLAB, (m.cm_floor, m.cm_ceiling, m.cm_edge));
     zf += storey;
   }
-  hex_draw::slab_quads(q, level(top), xs, ys, no_holes(), SLAB, (m.cm_roof, m.cm_ceiling, m.cm_edge));
-  // the parapet on the ring's outer edge, its crenels evenly round
-  pm = r - bt.bt_thick * 0.5;
-  pid = hex_edge::surf_arc(sf, x, y, pm);
-  crenels(f, pid, 0.0 - PI * pm, PI * pm, top, bt, m.cm_stone);
-  _ = hex_edge::wall_quads(q, sf, f, pid, 0.0 - PI * pm, PI * pm, 0.0 - PI * pm, PI * pm, top, top + bt.bt_high, bt.bt_thick, m.cm_stone);
+  hex_draw::slab_quads(q, level(top), xs, ys, holes, SLAB, (m.cm_roof, m.cm_ceiling, m.cm_edge));
+  ring_battlements(q, sf, f, x, y, r, top, bt, m.cm_stone);
+}
+
+// The heading (degrees) from a tower's middle at which the middle of the wall-walk on the run from it
+// to `other` meets the circle of radius `mid` round it: the run's line through both middles, the walk
+// `off` from it towards `out`.
+fn walk_meets(t: const Tower, other: const Tower, out: (float, float), off: float, mid: float) -> float {
+  dx = other.tw_x - t.tw_x;
+  dy = other.tw_y - t.tw_y;
+  l = sqrt(dx * dx + dy * dy) ?? 1.0;
+  ux = dx / l ?? 0.0;
+  uy = dy / l ?? 0.0;
+  nx = uy;
+  ny = 0.0 - ux;
+  if nx * out.0 + ny * out.1 < 0.0 { nx = 0.0 - nx; ny = 0.0 - ny; }
+  along = sqrt(mid * mid - off * off) ?? 0.0;
+  atan2(ny * off + uy * along, nx * off + ux * along) * 180.0 / PI
+}
+
+// The stair in a tower round (x, y) of inner radius `inner`, rising from its foot to `top` a turn in
+// half a storey, so that a doorway at every floor faces the tower's middle the same way: its well
+// against the tower's wall opposite the door (`door` degrees), its first step's front edge half a step
+// round from that doorway's heading.
+fn tower_stair(x: float, y: float, inner: float, door: float, z: (float, float), storey: float, st: const Stair) -> hex_draw::Spiral {
+  well = st.st_reach + st.st_wall;
+  back = (door + 180.0) * PI / 180.0;
+  d = inner - well - WELL_CLEAR;
+  wx = x + cos(back) * d;
+  wy = y + sin(back) * d;
+  sp = hex_draw::Spiral { sp_x: wx, sp_y: wy, sp_newel: st.st_newel, sp_r: st.st_reach, sp_z0: z.0, sp_z1: z.1,
+                          sp_a0: 0.0, sp_pitch: storey * 0.5 };
+  (_n, _r, da) = hex_draw::spiral_steps(sp);
+  sp.sp_a0 = door * PI / 180.0 + da * 0.5;
+  sp
+}
+
+// The well's doorways: one at each floor the stair reaches — its foot, every storey over it, its top —
+// centred on that floor's landing.
+fn stair_doors(sp: const hex_draw::Spiral, storey: float, st: const Stair) -> vector<Doorway> {
+  out: vector<Doorway> = [];
+  z = sp.sp_z0;
+  for _ in 0..100 {
+    if z > sp.sp_z1 + 0.01 { break; }
+    out += [Doorway { dw_at: hex_draw::spiral_landing(sp, z) * 180.0 / PI, dw_foot: z, dw_wide: st.st_wide, dw_high: st.st_high }];
+    z += storey;
+  }
+  out
+}
+
+// The floors' openings over a stair's well, at every storey between its foot and its top and at its
+// top: the well's outer circle.
+fn stair_holes(holes: hex_roof::RoofFaces, sp: const hex_draw::Spiral, storey: float, st: const Stair) {
+  (xs, ys) = hex_draw::spiral_well(sp, st.st_wall);
+  z = sp.sp_z0 + storey;
+  for _ in 0..100 {
+    if z > sp.sp_z1 + 0.01 { break; }
+    holes.rfc_n += [len(xs)];
+    for k in 0..len(xs) { holes.rfc_xyz += [xs[k] ?? 0.0, ys[k] ?? 0.0, z]; }
+    holes.rfc_seg += [0];
+    holes.rfc_side += [1];
+    z += storey;
+  }
 }
 
 // A straight wall from tower a to tower b (their centres; their walls' middle circles of radius ra and
@@ -235,7 +364,7 @@ fn block_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, f: hex_edge::Features, 
 /// file instead when a run between two nodes does not run at a multiple of 30°, or names a tower
 /// there is not.
 pub fn castle_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, m: const CastleMats) -> CastleBuilt {
-  none = CastleBuilt { cb_why: "", cb_start: (0.0, 0.0, 0.0), cb_xs: [], cb_ys: [] };
+  none = CastleBuilt { cb_why: "", cb_start: (0.0, 0.0, 0.0), cb_xs: [], cb_ys: [], cb_spirals: [], cb_wall_tile: "", cb_top_tile: "" };
   v = json_parse(text);
   if v.kind() != "JObject" { none.cb_why = "the castle's file is not a JSON object"; return none; }
   ms = v.field("measures");
@@ -250,6 +379,15 @@ pub fn castle_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, m: con
   over = num(mt.field("turret_over"), 4.0);
   bt = Battle { bt_thick: num(mb.field("thick"), 0.6), bt_high: num(mb.field("high"), 1.8), bt_merlon: num(mb.field("merlon"), 1.4),
                 bt_crenel: num(mb.field("crenel"), 0.8), bt_sill: num(mb.field("sill"), 0.9) };
+  ms2 = ms.field("stair");
+  st = Stair { st_reach: num(ms2.field("reach"), 1.15), st_newel: num(ms2.field("newel"), 0.18), st_wall: num(ms2.field("wall"), 0.3),
+               st_wide: num(ms2.field("door").item(0), 0.8), st_high: num(ms2.field("door").item(1), 2.2) };
+  // the wall-walk enters a tower where one of its floors is
+  floors_up = walk / storey ?? 0.0;
+  if floors_up - round(floors_up) > 0.001 || round(floors_up) - floors_up > 0.001 {
+    none.cb_why = "the wall-walk at {walk} m meets no floor of the towers (a storey is {storey} m)";
+    return none;
+  }
   ts: vector<Tower> = [];
   tv = v.field("towers");
   for i in 0..tv.len() {
@@ -294,15 +432,49 @@ pub fn castle_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, m: con
     }
   }
   f = hex_edge::features_new();
-  // the towers, each with its floors, its door and its battlements, and a watch turret where it has one:
-  // on its edge towards its door, from its roof up `over`
-  for t in ts {
-    ring_add(q, sf, f, t.tw_x, t.tw_y, t.tw_r, wall, (0.0, top), storey, t.tw_door, bt, m);
-    if t.tw_turret > 0.0 {
-      dr = t.tw_door * PI / 180.0;
-      off = t.tw_r - wall - t.tw_turret;
-      ring_add(q, sf, f, t.tw_x + cos(dr) * off, t.tw_y + sin(dr) * off, t.tw_turret, t.tw_turret * TURRET_WALL, (top, top + over), over, -10000.0, bt, m);
+  // the towers: each with its door at the ward's level, a doorway onto every wall-walk that reaches it,
+  // its floors and battlements, and a stair from its foot to its roof in a well of its own — opened
+  // through each floor and its roof, with a doorway at each, standing over the roof under a cap, or as
+  // a watch turret with battlements where the tower has one
+  spirals: vector<hex_draw::Spiral> = [];
+  for ti in 0..len(ts) {
+    t = ts[ti]!;
+    inner = t.tw_r - wall;
+    mid = t.tw_r - wall * 0.5;
+    doors: vector<Doorway> = [];
+    if t.tw_door > -1000.0 { doors += [Doorway { dw_at: t.tw_door, dw_foot: 0.0, dw_wide: DOOR_WIDE, dw_high: DOOR_HIGH }]; }
+    for r in runs {
+      if r.0 != ti && r.1 != ti { continue; }
+      other = ts[if r.0 == ti { r.1 } else { r.0 }]!;
+      doors += [Doorway { dw_at: walk_meets(t, other, r.2, 0.0 - bt.bt_thick * 0.5, mid), dw_foot: walk, dw_wide: DOOR_WIDE, dw_high: WALK_DOOR_HIGH }];
     }
+    holes = no_holes();
+    well = st.st_reach + st.st_wall;
+    if inner >= 2.0 * well + WELL_CLEAR && t.tw_door > -1000.0 {
+      sp = tower_stair(t.tw_x, t.tw_y, inner, t.tw_door, (0.0, top), storey, st);
+      // a doorway onto a walk must open into the tower, not into its stair's well
+      for d in doors {
+        if d.dw_foot < walk - 0.01 { continue; }
+        for side in [-1.0, 0.0, 1.0] {
+          a = d.dw_at * PI / 180.0 + side * d.dw_wide * 0.5 / inner;
+          ex = t.tw_x + cos(a) * inner - sp.sp_x;
+          ey = t.tw_y + sin(a) * inner - sp.sp_y;
+          if ex * ex + ey * ey < (well + 0.2) * (well + 0.2) {
+            none.cb_why = "tower {t.tw_name}'s doorway onto a wall-walk opens into its stair's well";
+            return none;
+          }
+        }
+      }
+      stair_holes(holes, sp, storey, st);
+      hex_draw::spiral_add(q, sp, m.cm_stone);
+      spirals += [sp];
+      high = if t.tw_turret > 0.0 { top + over } else { top + st.st_high + 0.4 };
+      ring_wall(q, sf, f, sp.sp_x, sp.sp_y, well, st.st_wall, (0.0, high), stair_doors(sp, storey, st), m.cm_stone);
+      (cxs, cys) = circle(sp.sp_x, sp.sp_y, st.st_reach);
+      hex_draw::slab_quads(q, level(high), cxs, cys, no_holes(), SLAB, (m.cm_roof, m.cm_ceiling, m.cm_edge));
+      if t.tw_turret > 0.0 { ring_battlements(q, sf, f, sp.sp_x, sp.sp_y, well, high, bt, m.cm_stone); }
+    }
+    tower_ring(q, sf, f, t.tw_x, t.tw_y, t.tw_r, wall, (0.0, top), storey, doors, holes, bt, m);
   }
   for r in runs {
     a = ts[r.0]!;
@@ -349,9 +521,12 @@ pub fn castle_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, m: con
     tr = num(kp.field("turret"), 0.0);
     if tr > 0.0 {
       for k in 0..4 {
-        ring_add(q, sf, f, xs[k] ?? 0.0, ys[k] ?? 0.0, tr, tr * TURRET_WALL, (0.0, ktop + kst), kst, -10000.0, bt, m);
+        tower_ring(q, sf, f, xs[k] ?? 0.0, ys[k] ?? 0.0, tr, tr * TURRET_WALL, (0.0, ktop + kst), kst, [], no_holes(), bt, m);
       }
     }
   }
-  CastleBuilt { cb_why: "", cb_start: start, cb_xs: [for t in ts { t.tw_x }], cb_ys: [for t in ts { t.tw_y }] }
+  tl = v.field("tiles");
+  CastleBuilt { cb_why: "", cb_start: start, cb_xs: [for t in ts { t.tw_x }], cb_ys: [for t in ts { t.tw_y }], cb_spirals: spirals,
+                cb_wall_tile: if tl.field("wall").kind() == "JString" { tl.field("wall").as_text() } else { "" },
+                cb_top_tile: if tl.field("top").kind() == "JString" { tl.field("top").as_text() } else { "" } }
 }

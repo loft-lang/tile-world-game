@@ -21,6 +21,8 @@
   "measures": {
     "curtain": { "thick": 2.4, "walk": 9.0 },
     "tower": { "wall": 1.8, "storey": 4.5, "storeys": 3, "turret_over": 4.0 },
-    "battlements": { "thick": 0.6, "high": 1.8, "merlon": 1.4, "crenel": 0.8, "sill": 0.9 }
-  }
+    "battlements": { "thick": 0.6, "high": 1.8, "merlon": 1.4, "crenel": 0.8, "sill": 0.9 },
+    "stair": { "reach": 1.15, "newel": 0.18, "wall": 0.3, "door": [0.8, 2.2] }
+  },
+  "tiles": { "wall": "town:126", "top": "town:109" }
 }
