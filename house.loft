@@ -20,7 +20,8 @@
 // (a rig of the wall's direction and the leaf, shut to a quarter turn open, posed by `rig_world_seg`),
 // hung where `hex_edge::feature_leaf` says.  Walking into a leaf pushes it the way the walk turns it
 // about its hinge, as far as clears the body, and it swings on open (or shut); from its other side it
-// stops the body, and stepping back with the eye on it within reach (HAND) pulls it.  A swinging leaf
+// stops the body, and stepping back with the hand on it (within HAND, looking at it) pulls it towards
+// the body: open from behind a shut door, shut from in front of an open one.  A swinging leaf
 // stops against the body rather than pushing it.
 //
 //   ./house.sh [HOUSE] [PLACE] [GROUND]   # the house's number in the place's hex file (8), the place
@@ -176,10 +177,10 @@ const CLIMB = 1.2;
 const HEAD_ROOM = 0.15;
 const M_LADDER = 39;
 /// A door's leaf hangs on a hex_body joint, 0 shut to a quarter turn open: how fast it turns (turns a
-/// second), how far the hand reaches to pull it, and how square to the leaf a push or pull must run
-/// to turn it (the sine of its angle to the leaf, about the hinge) — along the leaf it is walked past.
+/// second), how far the hand reaches to pull it (from the body's middle), and how square to the leaf a
+/// push must run to turn it (the sine of its angle to the leaf, about the hinge) — along it, it is walked past.
 const DOOR_TURN = 0.6;
-const HAND = 0.9;
+const HAND = 1.2;
 const TURNS = 0.3;
 /// The demo's measures, a cell (1.5 m) its unit: how far a roof reaches past its walls, how high a
 /// door's gable stands over the roof's edge, half a chimney's width, how far under the ridge it
@@ -515,7 +516,7 @@ fn spans_on(gaps: const vector<hexscene::Gap>, wall: integer, ox: float, oy: flo
 // A rectangle only: any other outline is left one room (owner, 2026-12-03: normal rooms, not
 // the port's).  `front` is the door's wall, `mid` the door's middle, `t` the inner walls' thickness.
 fn plan(gaps: const vector<hexscene::Gap>, ns: const vector<(float, float)>, inner: const vector<(float, float)>,
-        front: integer, mid: (float, float), t: float) -> vector<Partition> {
+        front: integer, mid: (float, float), swing: float, t: float) -> vector<Partition> {
   out: vector<Partition> = [];
   n = len(inner);
   if n != 4 || front < 0 { return out; }
@@ -545,10 +546,12 @@ fn plan(gaps: const vector<hexscene::Gap>, ns: const vector<(float, float)>, inn
     Partition { ax: a.0, ay: a.1, bx: b.0, by: b.1, nx: ux * toward, ny: uy * toward,
                 doors: [for dr in doors { (dr.0 + 0.05, dr.1 + 0.05) }] }
   };
-  // a room's door on the hall, near its front
+  // a room's door on the hall, near its front — a front room's past the front door's leaf, which
+  // stands open along the hall as far as the door is wide (`swing`)
   door_in = fn(d0: float, d1: float) -> (float, float) {
-    if d1 - d0 < DOOR_WIDE + 0.6 { ((d0 + d1 - DOOR_WIDE) * 0.5, (d0 + d1 + DOOR_WIDE) * 0.5) }
-    else { (d0 + 0.3, d0 + 0.3 + DOOR_WIDE) }
+    s0 = if d0 < 0.01 && swing + CLEAR > d0 + 0.3 { swing + CLEAR } else { d0 + 0.3 };
+    if d1 - s0 < DOOR_WIDE + 0.3 { ((d0 + d1 - DOOR_WIDE) * 0.5, (d0 + d1 + DOOR_WIDE) * 0.5) }
+    else { (s0, s0 + DOOR_WIDE) }
   };
   // a wall parting a side's block into a front and a back room, from s0 to s1
   parting = fn(s0: float, s1: float, dm: float) -> Partition {
@@ -1268,6 +1271,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   have_door = false;
   door_wall = -1;
   door_mid = (0.0, 0.0);
+  door_w = 0.0;
   door_mids: vector<(float, float, float)> = [];
   walls: vector<hex_draw::DetailWall> = [for i in 0..n { hex_draw::DetailWall { dw_surf: ids[i] ?? 0, dw_thick: t } }];
   ds: vector<hex_draw::Placed> = [];
@@ -1294,6 +1298,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
           have_door = true;
           door_wall = gp.wall;
           door_mid = (mx, my);
+          door_w = wide;
         }
       } else {
         ds += [hex_draw::placed(D_WINDOW, hex_draw::ON_WALL, mx, my, z0 + SILL, nm.0, nm.1, wide, WINDOW_HIGH - SILL, 0.0, gp.wall, M_GLASS, M_FRAME)];
@@ -1303,7 +1308,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
     }
   }
   // the rooms: the plan's walls, a storey high on every floor, each door on them a detail too
-  plans = plan(gaps, ns, inner, door_wall, door_mid, INNER_WALL);
+  plans = plan(gaps, ns, inner, door_wall, door_mid, door_w, INNER_WALL);
   inner_walls: vector<(integer, float, float, float)> = [];
   for st in 0..storeys {
     z0 = h.floor + (st as float) * s.storey;
@@ -2032,20 +2037,40 @@ fn turn_of(d: Door, hx: float, hy: float, mx: float, my: float) -> float {
   (rx * my - ry * mx) / r ?? 0.0
 }
 
-// Where the eye at (x, y) looking (fx, fy) meets door d's leaf at value v within HAND: (true, x, y),
-// else (false, 0, 0).
-fn hand_on(d: Door, v: float, x: float, y: float, fx: float, fy: float) -> (boolean, float, float) {
+// Whether the body at (x, y) looking (fx, fy) has its hand on door d's leaf at value v: where its eye
+// meets the leaf within HAND, or the leaf's nearest point within HAND and within 45 degrees of where
+// it looks — an open door's edge, seen end on, is taken too.
+fn hand_on(d: Door, v: float, x: float, y: float, fx: float, fy: float) -> boolean {
   k = leaf_line(d, v);
   ex = k.bx - k.ax;
   ey = k.by - k.ay;
   det = ex * fy - fx * ey;
-  if det < 0.000001 && det > -0.000001 { return (false, 0.0, 0.0); }
-  cx = k.ax - x;
-  cy = k.ay - y;
-  t = (ex * cy - ey * cx) / det ?? -1.0;
-  sl = (fx * cy - fy * cx) / det ?? -1.0;
-  if t <= 0.0 || t > HAND || sl < 0.0 || sl > 1.0 { return (false, 0.0, 0.0); }
-  (true, x + fx * t, y + fy * t)
+  if det > 0.000001 || det < -0.000001 {
+    cx = k.ax - x;
+    cy = k.ay - y;
+    t = (ex * cy - ey * cx) / det ?? -1.0;
+    sl = (fx * cy - fy * cx) / det ?? -1.0;
+    if t > 0.0 && t <= HAND && sl >= 0.0 && sl <= 1.0 { return true; }
+  }
+  sn = ((x - k.ax) * ex + (y - k.ay) * ey) / (ex * ex + ey * ey) ?? 0.0;
+  if sn < 0.0 { sn = 0.0; }
+  if sn > 1.0 { sn = 1.0; }
+  px = k.ax + ex * sn - x;
+  py = k.ay + ey * sn - y;
+  dl = sqrt(px * px + py * py) ?? 0.0;
+  dl <= HAND && px * fx + py * fy >= dl * 0.7071
+}
+
+// Which way a pull turns door d's leaf at value v, the body at (x, y): towards the body, so the
+// sine of the body's angle to the leaf about its hinge, positive turning it open (anticlockwise).
+fn pull_of(d: Door, v: float, x: float, y: float) -> float {
+  (x0, y0, x1, y1) = leaf_at(d, v);
+  ex = x1 - x0;
+  ey = y1 - y0;
+  bx = x - x0;
+  by = y - y0;
+  l = sqrt((ex * ex + ey * ey) * (bx * bx + by * by)) ?? 0.0;
+  (ex * by - ey * bx) / l ?? 0.0
 }
 
 // The height the feet stand at, with them at `from`: outside the walls the ground; inside, of the
@@ -2374,15 +2399,17 @@ fn main(args: vector<text>) {
       break;
     }
     // the game's first-person keys: forward and back walk the way the eye looks, left and right turn it
-    fwd = d.key_down(119) || d.key_down(128) || hold_key == "w";
-    back = d.key_down(115) || d.key_down(129) || hold_key == "s";
-    left = d.key_down(97) || d.key_down(130) || hold_key == "a";
-    right = d.key_down(100) || d.key_down(131) || hold_key == "d";
+    // a scripted walk (TW_HOLD) hears no keyboard but Esc: a key typed elsewhere would change its end
+    hand = hold_key == "";
+    fwd = (hand && (d.key_down(119) || d.key_down(128))) || hold_key == "w";
+    back = (hand && (d.key_down(115) || d.key_down(129))) || hold_key == "s";
+    left = (hand && (d.key_down(97) || d.key_down(130))) || hold_key == "a";
+    right = (hand && (d.key_down(100) || d.key_down(131))) || hold_key == "d";
     if left { yaw -= TURN * dt; }
     if right { yaw += TURN * dt; }
     while yaw > 180.0 { yaw -= 360.0; }
     while yaw < -180.0 { yaw += 360.0; }
-    space = d.key_down(32);
+    space = hand && d.key_down(32);
     if space && !was_space { flying = !flying; }
     was_space = space;
     fx = sin(yaw * PI / 180.0);
@@ -2419,8 +2446,8 @@ fn main(args: vector<text>) {
     if flying {
       x = nx;
       y = ny;
-      if d.key_down(113) { ez += WALK * 0.3 * dt; }
-      if d.key_down(101) { ez -= WALK * 0.3 * dt; }
+      if hand && d.key_down(113) { ez += WALK * 0.3 * dt; }
+      if hand && d.key_down(101) { ez -= WALK * 0.3 * dt; }
       feet = ez - EYE;
     } else if !climbed {
       // the walk swept in steps shorter than SUB, the body pushed out of every wall after each:
@@ -2464,16 +2491,26 @@ fn main(args: vector<text>) {
         feet = fa;
       }
       ez = feet + EYE;
-      // stepping back with the hand on a leaf (where the eye meets it, within HAND) pulls it: it swings
-      // the way the pull turns it about its hinge
+      // stepping back with the hand on a leaf (`hand_on`) pulls it: it swings towards the body, open
+      // from behind a shut door, shut from in front of an open one
+      // one hand, one handle: the nearest leaf in hand
       if go < 0.0 {
+        held = -1;
+        near = HAND + 1.0;
         for k in 0..len(b.doors) {
           dd = b.doors[k]!;
           if dd.z1 <= feet + STEP_UP || dd.z0 >= feet + EYE { continue; }
-          hd = hand_on(dd, door_v[k] ?? 0.0, sx, sy, fx, fy);
-          if !hd.0 { continue; }
-          tq = turn_of(dd, hd.1, hd.2, 0.0 - fx, 0.0 - fy);
-          if tq > TURNS { door_to[k] = 0.25; } else if tq < 0.0 - TURNS { door_to[k] = 0.0; }
+          if !hand_on(dd, door_v[k] ?? 0.0, sx, sy, fx, fy) { continue; }
+          kb = leaf_line(dd, door_v[k] ?? 0.0);
+          dl = hex_body::seg_dist(kb.ax, kb.ay, kb.bx, kb.by, sx, sy);
+          if dl < near {
+            near = dl;
+            held = k;
+          }
+        }
+        if held >= 0 {
+          tq = pull_of(b.doors[held]!, door_v[held] ?? 0.0, sx, sy);
+          if tq > 0.05 { door_to[held] = 0.25; } else if tq < -0.05 { door_to[held] = 0.0; }
         }
       }
     }
@@ -2499,7 +2536,7 @@ fn main(args: vector<text>) {
       gs.set_tile(d, 4, lf);
     }
     scripted = hold_key != "" && frames + 1 >= hold_frames && len(mark_at) == 2;
-    mark = d.key_down(K_MARK) || scripted;
+    mark = (hand && d.key_down(K_MARK)) || scripted;
     if mark && !was_mark {
       marks += 1;
       // where it points: the pointer where it is in the window, else the cross in the middle
