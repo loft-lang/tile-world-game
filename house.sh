@@ -11,6 +11,8 @@
 #   TW_EYE="70 -57 4.2 100" ./house.sh   # stand there (x y eye-height yaw), as a mark gives it
 #   TW_PATH="2.9,2.9 1,1" ./house.sh castle   # walk to those points in turn with no hand: the feet
 #                                       # at each, or where it stuck (a climb checked)
+#   TW_HOLD="w 1500" ./house.sh   # hold ONE key that many ms, say where the body ended, and close;
+#                                 # any other form is no hold: the window stays until closed
 #
 # The game's first-person keys: W/up walk forward, S/down back, A/left and D/right turn; the mouse
 # looks round, turning the body too once the head is turned as far as a neck goes.  Walking into
