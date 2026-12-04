@@ -283,16 +283,6 @@ struct Built {
 
 // --- Laying the house out from its record ---
 
-// Where the + sides (`side` 1) or - sides (-1) of two straight walls meet: the walls' normals
-// and offsets, half a thickness `h`; `at` for walls that run on in one line.
-fn meet(n1: (float, float), c1: float, n2: (float, float), c2: float, h: float, side: float, at: (float, float)) -> (float, float) {
-  d1 = c1 + h * side;
-  d2 = c2 + h * side;
-  det = n1.0 * n2.1 - n1.1 * n2.0;
-  if det < 0.000001 && det > -0.000001 { return (at.0 + n1.0 * h * side, at.1 + n1.1 * h * side); }
-  ((d1 * n2.1 - n1.1 * d2) / det ?? at.0, (n1.0 * d2 - d1 * n2.0) / det ?? at.1)
-}
-
 // Whether (x, y) lies inside the outline.
 fn inside(xs: const vector<float>, ys: const vector<float>, x: float, y: float) -> boolean {
   n = len(xs);
@@ -310,71 +300,41 @@ fn inside(xs: const vector<float>, ys: const vector<float>, x: float, y: float) 
   hit
 }
 
-// The outline cut into triangles, by its ears (an outline of a few corners, not crossing itself):
-// three corner numbers a triangle.
-fn triangles(xs: const vector<float>, ys: const vector<float>) -> vector<integer> {
-  idx: vector<integer> = [for i in 0..len(xs) { i }];
-  area = 0.0;
-  for i in 0..len(xs) {
-    j = (i + 1) % len(xs) ?? 0;
-    area += (xs[i] ?? 0.0) * (ys[j] ?? 0.0) - (xs[j] ?? 0.0) * (ys[i] ?? 0.0);
+// The house's cells: those whose middles lie inside its outline (levels/<place>.hex.json's).
+fn cells_of(h: const hexscene::House) -> hex_field::HexSet {
+  lo_x = 1000000.0; hi_x = -1000000.0; lo_y = 1000000.0; hi_y = -1000000.0;
+  for i in 0..len(h.xs) {
+    x = h.xs[i] ?? 0.0;
+    y = h.ys[i] ?? 0.0;
+    if x < lo_x { lo_x = x; }
+    if x > hi_x { hi_x = x; }
+    if y < lo_y { lo_y = y; }
+    if y > hi_y { hi_y = y; }
   }
-  turn = if area > 0.0 { 1.0 } else { -1.0 };
-  out: vector<integer> = [];
-  guard = 0;
-  while len(idx) > 3 && guard < 1000 {
-    guard += 1;
-    n = len(idx);
-    cut = -1;
-    for k in 0..n {
-      if cut >= 0 { break; }
-      a = idx[(k + n - 1) % n ?? 0] ?? 0;
-      b = idx[k] ?? 0;
-      c = idx[(k + 1) % n ?? 0] ?? 0;
-      ax = xs[a] ?? 0.0; ay = ys[a] ?? 0.0;
-      bx = xs[b] ?? 0.0; by = ys[b] ?? 0.0;
-      cx = xs[c] ?? 0.0; cy = ys[c] ?? 0.0;
-      if ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) * turn <= 0.0 { continue; }
-      clear = true;
-      for m in idx {
-        if m == a || m == b || m == c { continue; }
-        px = xs[m] ?? 0.0; py = ys[m] ?? 0.0;
-        d1 = ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) * turn;
-        d2 = ((cx - bx) * (py - by) - (cy - by) * (px - bx)) * turn;
-        d3 = ((ax - cx) * (py - cy) - (ay - cy) * (px - cx)) * turn;
-        if d1 >= 0.0 && d2 >= 0.0 && d3 >= 0.0 { clear = false; }
-      }
-      if clear { cut = k; }
+  c0 = hex_ground::ground_cell_near(STEP_M, lo_x, lo_y);
+  c1 = hex_ground::ground_cell_near(STEP_M, hi_x, hi_y);
+  q0 = c0.0 - 2;
+  r0 = c0.1 - 2;
+  cells = hex_field::hexset_chunk(q0, r0, c1.0 - q0 + 3, c1.1 - r0 + 3);
+  for r in r0..c1.1 + 1 {
+    for q in q0..c1.0 + 1 {
+      c = hex_ground::ground_centre(STEP_M, q, r);
+      if inside(h.xs, h.ys, c.0, c.1) { hex_field::hexset_set(cells, q, r, true); }
     }
-    if cut < 0 { cut = 0; }
-    out += [idx[(cut + n - 1) % n ?? 0] ?? 0, idx[cut] ?? 0, idx[(cut + 1) % n ?? 0] ?? 0];
-    idx = [for k in 0..n if k != cut { idx[k]! }];
   }
-  if len(idx) == 3 { out += [idx[0], idx[1], idx[2]]; }
-  out
+  cells
 }
 
-// A flat polygon at height z as quads (a triangle a quad with its last corner twice), facing up.
-fn flat(q: hex_edge::Quads, xs: const vector<float>, ys: const vector<float>, zs: const vector<float>, mat: integer, part: integer) {
-  if len(xs) == 4 {
-    // four corners: one quad, so its pictures are laid a tile at a time like a wall's
-    for k in 0..4 { q.qd_xyz += [xs[k] ?? 0.0, ys[k] ?? 0.0, zs[k] ?? 0.0]; }
-    q.qd_mat += [mat];
-    q.qd_part += [part];
-    q.qd_n += 1;
-    return;
+// Whether the shell stands on the house's outline, corner for corner within a centimetre.
+fn same_outline(sh: const hex_draw::Shell, h: const hexscene::House) -> boolean {
+  if len(sh.sh_outer) != len(h.xs) { return false; }
+  for i in 0..len(h.xs) {
+    o = sh.sh_outer[i] ?? (0.0, 0.0);
+    dx = o.0 - (h.xs[i] ?? 0.0);
+    dy = o.1 - (h.ys[i] ?? 0.0);
+    if dx * dx + dy * dy > 0.0001 { return false; }
   }
-  t = triangles(xs, ys);
-  for k in 0..len(t) / 3 {
-    a = t[k * 3] ?? 0;
-    b = t[k * 3 + 1] ?? 0;
-    c = t[k * 3 + 2] ?? 0;
-    q.qd_xyz += [xs[a] ?? 0.0, ys[a] ?? 0.0, zs[a] ?? 0.0, xs[b] ?? 0.0, ys[b] ?? 0.0, zs[b] ?? 0.0,
-                 xs[c] ?? 0.0, ys[c] ?? 0.0, zs[c] ?? 0.0, xs[c] ?? 0.0, ys[c] ?? 0.0, zs[c] ?? 0.0];
-    q.qd_mat += [mat];
-    q.qd_part += [part];
-    q.qd_n += 1;
-  }
+  true
 }
 
 /// A wall of the plan inside the house: from a to b, its doors as stretches along it from a (in
@@ -854,28 +814,6 @@ fn kinds() -> vector<hex_draw::DetailKind> {
    hex_draw::stair_kind(), hex_draw::ladder_kind()]
 }
 
-// A plane's faces as quads (`flat`'s): its own faces of `mat`, a thickness's undersides of `under` and its
-// bands of `edge`.
-fn plane_quads(q: hex_edge::Quads, rf: const hex_roof::RoofFaces, mat: integer, under: integer, edge: integer, part: integer) {
-  at = 0;
-  for f in 0..len(rf.rfc_n) {
-    n = rf.rfc_n[f] ?? 0;
-    seg = rf.rfc_seg[f] ?? 0;
-    m = if seg == hex_roof::ROOF_UNDER { under } else if seg == hex_roof::ROOF_EDGE { edge } else { mat };
-    flat(q, [for k in 0..n { rf.rfc_xyz[at + k * 3] ?? 0.0 }], [for k in 0..n { rf.rfc_xyz[at + k * 3 + 1] ?? 0.0 }],
-         [for k in 0..n { rf.rfc_xyz[at + k * 3 + 2] ?? 0.0 }], m, part);
-    at += n * 3;
-  }
-}
-
-// A floor of the plane `fit` over the outline, less what the details opened in it, a slab FLOOR_THICK
-// thick: its top of `mat`, its underside a ceiling, its edges round its openings (and in the walls).
-fn slab(q: hex_edge::Quads, fit: hex_roof::RoofFit, xs: const vector<float>, ys: const vector<float>, holes: const hex_roof::RoofFaces, mat: integer) {
-  rf = hex_roof::roof_plane_faces(fit, xs, ys, holes);
-  plane_quads(q, rf, mat, mat, mat, hex_edge::PART_TOP);
-  plane_quads(q, hex_roof::roof_thickness_faces(rf, FLOOR_THICK), mat, M_CEILING, M_FLOOR_EDGE, hex_edge::PART_TOP);
-}
-
 fn level_at(z: float) -> hex_roof::RoofFit {
   hex_roof::RoofFit { rf_kind: hex_roof::ROOF_PLANE, rf_x: 0.0, rf_y: 0.0, rf_z: z, rf_slope: 0.0, rf_res: 0.0 }
 }
@@ -963,46 +901,22 @@ fn details_into(q: hex_edge::Quads, tex: vector<Tex>, ds: const vector<hex_draw:
 fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) -> Built {
   q = hex_edge::quads_new();
   sf = hex_edge::surfaces_new();
-  n = len(h.xs);
   t = OUTER_WALL;
-  half = t * 0.5;
-  area = 0.0;
-  for i in 0..n {
-    j = (i + 1) % n ?? 0;
-    area += (h.xs[i] ?? 0.0) * (h.ys[j] ?? 0.0) - (h.xs[j] ?? 0.0) * (h.ys[i] ?? 0.0);
+  // its shell, hex_draw's, from its cells: the cells' outline its outer walls' outer face, their
+  // thickness inside it (owner, 2026-12-03).  The port's outline numbers its walls (a door's, a
+  // wall's height); the cells' runs round the same corners, said if it does not
+  sh = hex_draw::shell_of_cells(sf, cells_of(h), hex_ground::ground_unit(STEP_M), t);
+  if !same_outline(sh, h) {
+    println("house: its cells' outline is not the one levels/ gives; walls stand on the latter");
+    sf = hex_edge::surfaces_new();
+    sh = hex_draw::shell_of(sf, h.xs, h.ys, t);
   }
-  // outside is to the right of a wall taken corner to corner round an anticlockwise outline
-  o = if area > 0.0 { 1.0 } else { -1.0 };
-  // wall i runs from corner i - 1 to corner i: its outward normal, its offset, its surface
-  ns: vector<(float, float)> = [];
-  cs: vector<float> = [];
-  ids: vector<integer> = [];
-  for i in 0..n {
-    ax = h.xs[(i + n - 1) % n ?? 0] ?? 0.0;
-    ay = h.ys[(i + n - 1) % n ?? 0] ?? 0.0;
-    bx = h.xs[i] ?? 0.0;
-    by = h.ys[i] ?? 0.0;
-    l = sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) ?? 1.0;
-    nx = o * (by - ay) / l ?? 0.0;
-    ny = o * (ax - bx) / l ?? 0.0;
-    ns += [(nx, ny)];
-    // the wall's middle half its thickness inside the outline: the outline (the boundary of the
-    // house's hexes) is its outer face, its thickness inside it (owner, 2026-12-03)
-    cs += [nx * ax + ny * ay - half];
-    ids += [hex_edge::surf_straight(sf, nx, ny, nx * ax + ny * ay - half)];
-  }
-  // each corner's outer and inner point: where the two walls' sides meet
-  outer: vector<(float, float)> = [];
-  inner: vector<(float, float)> = [];
-  // and the walls' middle: the floors' outline, so a floor's edge runs in the walls
-  mid: vector<(float, float)> = [];
-  for i in 0..n {
-    k = (i + 1) % n ?? 0;
-    at = (h.xs[i] ?? 0.0, h.ys[i] ?? 0.0);
-    outer += [meet(ns[i] ?? (1.0, 0.0), cs[i] ?? 0.0, ns[k] ?? (1.0, 0.0), cs[k] ?? 0.0, half, 1.0, at)];
-    inner += [meet(ns[i] ?? (1.0, 0.0), cs[i] ?? 0.0, ns[k] ?? (1.0, 0.0), cs[k] ?? 0.0, half, -1.0, at)];
-    mid += [meet(ns[i] ?? (1.0, 0.0), cs[i] ?? 0.0, ns[k] ?? (1.0, 0.0), cs[k] ?? 0.0, 0.0, 1.0, at)];
-  }
+  n = len(sh.sh_surf);
+  ns = sh.sh_normal;
+  ids = sh.sh_surf;
+  outer = sh.sh_outer;
+  inner = sh.sh_inner;
+  mid = sh.sh_mid;
   storeys = round((h.top - h.floor) / s.storey ?? 1.0) as integer;
   if storeys < 1 { storeys = 1; }
   // the doors and windows, each a detail on its wall (a wall's number among the details' walls is its
@@ -1014,7 +928,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   door_mid = (0.0, 0.0);
   door_w = 0.0;
   door_mids: vector<(float, float, float)> = [];
-  walls: vector<hex_draw::DetailWall> = [for i in 0..n { hex_draw::DetailWall { dw_surf: ids[i] ?? 0, dw_thick: t } }];
+  walls = hex_draw::shell_walls(sh);
   ds: vector<hex_draw::Placed> = [];
   gaps = wider_doors(h);
   for gp in gaps {
@@ -1198,17 +1112,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   // the details cut
   pitched = if len(h.parts) > 0 { hipped((h.parts[0] ?? hexscene::Part { xs: [], ys: [], top: 0.0, roof: 0 }).roof) } else { h.roof == 0 };
   for i in 0..n {
-    id = ids[i] ?? 0;
     j = (i + n - 1) % n ?? 0;
-    // its ends: at corner i - 1 (outer[j], inner[j]) and corner i
-    oa = hex_edge::surf_param(sf, id, (outer[j] ?? (0.0, 0.0)).0, (outer[j] ?? (0.0, 0.0)).1);
-    ia = hex_edge::surf_param(sf, id, (inner[j] ?? (0.0, 0.0)).0, (inner[j] ?? (0.0, 0.0)).1);
-    ob = hex_edge::surf_param(sf, id, (outer[i] ?? (0.0, 0.0)).0, (outer[i] ?? (0.0, 0.0)).1);
-    ib = hex_edge::surf_param(sf, id, (inner[i] ?? (0.0, 0.0)).0, (inner[i] ?? (0.0, 0.0)).1);
-    if ob < oa {
-      (oa, ob) = (ob, oa);
-      (ia, ib) = (ib, ia);
-    }
     top = (h.tops[i] ?? h.top) + (if pitched { 0.0 } else { h.rims[i] ?? 0.0 });
     foot = h.base;
     oj = outer[j] ?? (0.0, 0.0);
@@ -1221,24 +1125,11 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
     }
     // and under the cellar's floor
     if foot > cellar - FLOOR_THICK - 0.05 { foot = cellar - FLOOR_THICK - 0.05; }
-    _ = hex_edge::wall_quads(q, sf, out.do_features, id, oa, ob, ia, ib, foot, h.floor, t, M_STONE);
-    // under the roof its top follows it: the eaves, a gable end, over a door its gable (roof_ridge_profile)
-    tops: vector<float> = [];
-    if roof != null {
-      pr = roof!;
-      prof = hex_roof::roof_ridge_profile(pr.t, pr.peak, pr.slope, out.do_roof, oj.0, oj.1, oi.0, oi.1);
-      pa = hex_edge::surf_param(sf, id, oj.0, oj.1);
-      pb = hex_edge::surf_param(sf, id, oi.0, oi.1);
-      wl = sqrt((oi.0 - oj.0) * (oi.0 - oj.0) + (oi.1 - oj.1) * (oi.1 - oj.1)) ?? 1.0;
-      pairs: vector<(float, float)> = [];
-      for k in 0..len(prof) / 2 { pairs += [(pa + (pb - pa) * ((prof[k * 2] ?? 0.0) / wl ?? 0.0), prof[k * 2 + 1] ?? top)]; }
-      if pb < pa { pairs = [for k in 0..len(pairs) { pairs[len(pairs) - 1 - k]! }]; }
-      for pp in pairs { tops += [pp.0, pp.1]; }
-    }
-    from = q.qd_n;
-    _ = hex_edge::wall_quads(q, sf, out.do_features, id, oa, ob, ia, ib, h.floor, top, t, M_WALL, tops);
-    // its face inside the house is plaster: the face turned away from the outline's outward normal
-    for k in from..q.qd_n { if (q.qd_part[k] ?? 0) == hex_edge::PART_FACE && faces_in(q, k, nw) { q.qd_mat[k] = M_PLASTER; } }
+    _ = hex_draw::shell_wall_quads(q, sf, out.do_features, sh, i, (foot, h.floor), (M_STONE, M_STONE));
+    // under the roof its top follows it: the eaves, a gable end, over a door its gable; its face
+    // inside the house plaster
+    tops: vector<float> = if roof != null { hex_draw::shell_roof_tops(sf, sh, i, roof!.t, roof!.peak, roof!.slope, out.do_roof) } else { [] };
+    _ = hex_draw::shell_wall_quads(q, sf, out.do_features, sh, i, (h.floor, top), (M_WALL, M_PLASTER), tops);
   }
   for iw in inner_walls {
     // from the floor up to the slab over it
@@ -1299,9 +1190,9 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   iys: vector<float> = [for p in inner { p.1 }];
   mxs: vector<float> = [for p in mid { p.0 }];
   mys: vector<float> = [for p in mid { p.1 }];
-  slab(q, level_at(cellar), mxs, mys, out.do_holes, M_CELLAR);
-  for st in 0..storeys { slab(q, level_at(h.floor + (st as float) * s.storey), mxs, mys, out.do_holes, M_FLOOR); }
-  slab(q, level_at(h.top), mxs, mys, out.do_holes, M_ATTIC);
+  hex_draw::slab_quads(q, level_at(cellar), mxs, mys, out.do_holes, FLOOR_THICK, (M_CELLAR, M_CEILING, M_FLOOR_EDGE));
+  for st in 0..storeys { hex_draw::slab_quads(q, level_at(h.floor + (st as float) * s.storey), mxs, mys, out.do_holes, FLOOR_THICK, (M_FLOOR, M_CEILING, M_FLOOR_EDGE)); }
+  hex_draw::slab_quads(q, level_at(h.top), mxs, mys, out.do_holes, FLOOR_THICK, (M_ATTIC, M_CEILING, M_FLOOR_EDGE));
   // the roofs, hex_roof's: on each part of four corners the demo village's gabled roof (owner,
   // 2026-12-03: as the demo, less steep, a gable over each door, a chimney); a roof garden or
   // terrace flat, walked on
@@ -1312,7 +1203,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
     } else {
       rz = pt.top + (if pt.roof == 4 { 0.05 } else { 0.3 });
       fit = hex_roof::RoofFit { rf_kind: hex_roof::ROOF_PLANE, rf_x: 0.0, rf_y: 0.0, rf_z: rz, rf_slope: 0.0, rf_res: 0.0 };
-      flat(q, pt.xs, pt.ys, [for k in 0..len(pt.xs) { hex_roof::roof_eval(fit, pt.xs[k] ?? 0.0, pt.ys[k] ?? 0.0) }], M_TERRACE, hex_edge::PART_TOP);
+      hex_draw::polygon_quads(q, pt.xs, pt.ys, [for k in 0..len(pt.xs) { hex_roof::roof_eval(fit, pt.xs[k] ?? 0.0, pt.ys[k] ?? 0.0) }], M_TERRACE, hex_edge::PART_TOP);
     }
   }
   // the ground, drawn: none inside the walls, over the cellar
@@ -1803,14 +1694,6 @@ fn what(mat: integer, part: integer) -> text {
   if mat == M_ARCH { return "window's arch, its {piece}"; }
   if mat == M_TREE_LOW || mat == M_TREE_TOP { return "tree"; }
   "ground"
-}
-
-// Whether quad k faces against (nx, ny), the way out of the wall it is on.
-fn faces_in(q: const hex_edge::Quads, k: integer, n: (float, float)) -> boolean {
-  b = k * 12;
-  ux = (q.qd_xyz[b + 3] ?? 0.0) - (q.qd_xyz[b] ?? 0.0); uy = (q.qd_xyz[b + 4] ?? 0.0) - (q.qd_xyz[b + 1] ?? 0.0); uz = (q.qd_xyz[b + 5] ?? 0.0) - (q.qd_xyz[b + 2] ?? 0.0);
-  vx = (q.qd_xyz[b + 6] ?? 0.0) - (q.qd_xyz[b] ?? 0.0); vy = (q.qd_xyz[b + 7] ?? 0.0) - (q.qd_xyz[b + 1] ?? 0.0); vz = (q.qd_xyz[b + 8] ?? 0.0) - (q.qd_xyz[b + 2] ?? 0.0);
-  (uy * vz - uz * vy) * n.0 + (uz * vx - ux * vz) * n.1 < 0.0
 }
 
 // A pin at (x, y, z): a small box of material M_PIN.
