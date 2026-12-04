@@ -18,7 +18,7 @@
 // the hall under a hatch on the ridge's line (owner, 2026-12-04: the ladder an item, the stair a slope).
 // The stair is hex_draw's `stair_kind`: whole steps, each one's front edge on that slope, which the walk
 // stays on (owner, 2026-12-04: show the stairs, keep the smooth walking).
-// Its doors start shut and open by the walk (owner, 2026-12-04): each leaf hangs on a `hex_body` joint
+// Its doors start shut and open by the walk (owner, 2026-12-04), `hex_walk`'s: each leaf hangs on a `hex_body` joint
 // (a rig of the wall's direction and the leaf, shut to a quarter turn open, posed by `rig_world_seg`),
 // hung where `hex_edge::feature_leaf` says.  Walking into a leaf pushes it the way the walk turns it
 // about its hinge, as far as clears the body, and it swings on open (or shut); from its other side it
@@ -36,10 +36,11 @@
 // degrees and a walk of a tile (1.5 m) in 140 ms a second.  The mouse looks round (owner, 2026-12-04):
 // moving it turns the head up to NECK either way of the body, past that the body turns with it (no neck
 // turns free), and up and down as far as PITCH; the walk goes the body's way, F4 and a pull the head's.
+// The walk, the doors, the ladder and the head are `hex_walk`'s, with the measures here (`walker`).
 // The review's own: Space lifts off and lands again (off the ground the eye goes through walls, Q and E take it up and down); walking into
 // the ladder climbs it, walking away from it on the ladder climbs down; walking into a door pushes it
 // open, Q looking at one close by pulls it; a walk a little off a doorway eases into it as it comes
-// (`ease_to`); F4 marks what is seen (a line in house-marks.txt and on
+// (`hex_walk::walk_ease`); F4 marks what is seen (a line in house-marks.txt and on
 // the terminal); Esc ends.
 // TW_DETAILS=1 lists what each detail answered: its faces, how high they run, what it stands on, and
 // each door's hinge; TW_DOORS="0.25" starts every leaf that far open (turns).
@@ -66,6 +67,7 @@ use hex_draw;
 use hex_field;
 use hex_ground;
 use hex_body;
+use hex_walk;
 use playlog;
 use faces3d;
 
@@ -119,7 +121,7 @@ const DOOR_WIDE = 1.2;
 /// The most the body moves in one step of a walk: less than its half width, so no wall is passed
 /// between two looks at it.
 const SUB = 0.05;
-// A walk stopped a little off a free way is eased into it (`ease_to`): looked for AHEAD along the
+// A walk stopped a little off a free way is eased into it (`hex_walk::walk_ease`): looked for AHEAD along the
 // walk, a sidestep of at most NUDGE (a body and a half's width), taken no faster than EASE of the walk's own pace,
 // so the body lines up as it comes and walks on (owner, 2026-12-04: "moves slightly to the free spot").
 const AHEAD = 0.75;
@@ -167,7 +169,7 @@ const M_ROOF_EDGE = 34;
 const ROOF_THICK = 0.15;
 /// A card's faces: drawn, pointed at, never a body's stop.
 const PART_CARD = 40;
-/// A ladder's rails and rungs: climbed, not walked into (`blocks_of` leaves them out).
+/// A ladder's rails and rungs: climbed, not walked into (`walk_stretches` is told to pass them).
 const PART_LADDER = 41;
 
 /// The floors, each a slab this thick (owner, 2026-12-04: the floors a thickness too), and what their
@@ -249,21 +251,11 @@ struct Tex {
   shade: float
 }
 
-/// A stretch of something the body cannot pass, on the plan: from a to b, from z0 up to z1.
-struct Block {
-  ax: float,
-  ay: float,
-  bx: float,
-  by: float,
-  z0: float,
-  z1: float
-}
-
 /// The house as built: its quads, where the body is stopped, the floor's outline inside its
 /// walls and its height, the ground's, and where to stand at its door.
 struct Built {
   q: hex_edge::Quads,
-  blocks: vector<Block>,
+  blocks: vector<hex_walk::Stretch>,
   inner_xs: vector<float>,
   inner_ys: vector<float>,
   floor: float,
@@ -291,24 +283,9 @@ struct Built {
   stairs: vector<hex_draw::Placed>,
   ladders: vector<hex_draw::Placed>,
   /// The doors' leaves, each on its hinge: turned by the walk, drawn and met where they stand.
-  doors: vector<Door>,
+  doors: vector<hex_walk::Leaf>,
   /// The ground's triangles, cut where the walls stand (`ground_cut`): eleven numbers each.
   ground_tris: vector<float>
-}
-
-/// A door's leaf as hex_body holds a moving part: a rig of two bones, the first fixed along the wall
-/// (its joint the wall's direction, in turns), the second the leaf, `lw` long, hung on it at the hinge
-/// (hx, hy) and free from shut (0) to a quarter turn open towards the wall's - side; z0 .. z1 its
-/// height, `mat` its material.
-struct Door {
-  rig: hex_body::Rig,
-  hx: float,
-  hy: float,
-  dir: float,
-  lw: float,
-  z0: float,
-  z1: float,
-  mat: integer
 }
 
 // --- Laying the house out from its record ---
@@ -405,42 +382,6 @@ fn flat(q: hex_edge::Quads, xs: const vector<float>, ys: const vector<float>, zs
     q.qd_part += [part];
     q.qd_n += 1;
   }
-}
-
-// The vertical quads added since `from`, as stretches the body is stopped by.
-fn blocks_of(q: const hex_edge::Quads, from: integer) -> vector<Block> {
-  out: vector<Block> = [];
-  for i in from..q.qd_n {
-    p = (q.qd_part[i] ?? 0);
-    if p == hex_edge::PART_TOP || p == hex_edge::PART_GLASS || p == PART_LADDER || p == hex_draw::PART_ITEM_UNDER { continue; }
-    k = i * 12;
-    zs = [q.qd_xyz[k + 2] ?? 0.0, q.qd_xyz[k + 5] ?? 0.0, q.qd_xyz[k + 8] ?? 0.0, q.qd_xyz[k + 11] ?? 0.0];
-    lo = zs[0];
-    hi = zs[0];
-    for z in zs {
-      if z < lo { lo = z; }
-      if z > hi { hi = z; }
-    }
-    if hi - lo < 0.3 { continue; }
-    // its foot: the two corners furthest apart on the plan
-    best = 0.0;
-    a = (0.0, 0.0);
-    b = (0.0, 0.0);
-    for m in 0..4 {
-      for n in m + 1..4 {
-        dx = (q.qd_xyz[k + m * 3] ?? 0.0) - (q.qd_xyz[k + n * 3] ?? 0.0);
-        dy = (q.qd_xyz[k + m * 3 + 1] ?? 0.0) - (q.qd_xyz[k + n * 3 + 1] ?? 0.0);
-        if dx * dx + dy * dy > best {
-          best = dx * dx + dy * dy;
-          a = (q.qd_xyz[k + m * 3] ?? 0.0, q.qd_xyz[k + m * 3 + 1] ?? 0.0);
-          b = (q.qd_xyz[k + n * 3] ?? 0.0, q.qd_xyz[k + n * 3 + 1] ?? 0.0);
-        }
-      }
-    }
-    if best < 0.0001 { continue; }
-    out += [Block { ax: a.0, ay: a.1, bx: b.0, by: b.1, z0: lo, z1: hi }];
-  }
-  out
 }
 
 /// A wall of the plan inside the house: from a to b, its doors as stretches along it from a (in
@@ -1190,7 +1131,7 @@ fn details_into(q: hex_edge::Quads, tex: vector<Tex>, ds: const vector<hex_draw:
       mat = dq.qd_mat[f] ?? 0;
       if p.pd_kind == D_GABLE { tex_add(tex, q, mat, M_ROOF, pts, 1.0); }
       else if p.pd_kind == D_CHIMNEY { tex_add(tex, q, mat, mat, pts, 0.9); }
-      // a door's leaf moves: it is drawn and met where its joint has it (`Door`), not where it was hung
+      // a door's leaf moves: it is drawn and met where its joint has it (`hex_walk::Leaf`), not where it was hung
       else if (dq.qd_part[f] ?? 0) == hex_edge::PART_LEAF { }
       else {
         q.qd_xyz += [for k in 0..12 { dq.qd_xyz[f * 12 + k] ?? 0.0 }];
@@ -1509,21 +1450,19 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   details_into(q, tex, ds, out);
   // each door's leaf as hex_edge hangs it (`feature_leaf`), on a hex_body rig: the wall's direction,
   // fixed, then the leaf on its hinge, shut to a quarter turn open
-  doors: vector<Door> = [];
+  doors: vector<hex_walk::Leaf> = [];
   for i in 0..len(ds) {
     p = ds[i]!;
     fe = out.do_feature[i] ?? -1;
     if p.pd_kind != D_DOOR || fe < 0 || p.pd_wall < 0 || p.pd_wall >= len(walls) { continue; }
-    (hx, hy, ux, uy, lw, z0, z1) = hex_edge::feature_leaf(sf, out.do_features, fe, (walls[p.pd_wall]!).dw_thick);
-    if lw <= 0.0 { continue; }
-    dir = uy.atan2(ux) / (2.0 * PI);
-    rig = hex_body::rig_bone(hex_body::rig_bone(hex_body::rig_new(), -1, 0.0, 0.0, 0.0, dir, dir), 0, 0.0, 0.0, lw, 0.0, 0.25);
-    doors += [Door { rig: rig, hx: hx, hy: hy, dir: dir, lw: lw, z0: z0, z1: z1, mat: p.pd_mat }];
+    fl = hex_edge::feature_leaf(sf, out.do_features, fe, (walls[p.pd_wall]!).dw_thick);
+    if fl.4 <= 0.0 { continue; }
+    doors += [hex_walk::leaf_of(fl, hex_edge::LEAF_THICK, p.pd_mat)];
   }
   if (env_variable("TW_DETAILS") ?? "") == "1" {
-    for dd in doors { println("door: hinge ({dd.hx:.2}, {dd.hy:.2}), along {dd.dir:.3} turns, {dd.lw:.2} wide, {dd.z0:.2} to {dd.z1:.2}"); }
+    for dd in doors { println("door: hinge ({dd.lf_hx:.2}, {dd.lf_hy:.2}), along {dd.lf_dir:.3} turns, {dd.lf_width:.2} wide, {dd.lf_z0:.2} to {dd.lf_z1:.2}"); }
   }
-  blocks = blocks_of(q, 0);
+  blocks = hex_walk::walk_stretches(q, 0, [hex_edge::PART_TOP, hex_edge::PART_GLASS, PART_LADDER, hex_draw::PART_ITEM_UNDER]);
   // the attic's walls: where its roof comes down to the head, the body is stopped (`HEAD_ROOM` over the
   // eye), along the ridge either side, the gable ends' walls closing them
   if roof != null {
@@ -1531,9 +1470,9 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
     dk = (pr.peak - h.top - EYE - HEAD_ROOM) / pr.slope ?? 0.0;
     if dk > 0.0 {
       for sd in [-1.0, 1.0] {
-        blocks += [Block { ax: pr.cx - pr.ux * pr.half_long + pr.vx * sd * dk, ay: pr.cy - pr.uy * pr.half_long + pr.vy * sd * dk,
-                           bx: pr.cx + pr.ux * pr.half_long + pr.vx * sd * dk, by: pr.cy + pr.uy * pr.half_long + pr.vy * sd * dk,
-                           z0: h.top, z1: h.top + 1.0 }];
+        blocks += [hex_walk::Stretch { sr_ax: pr.cx - pr.ux * pr.half_long + pr.vx * sd * dk, sr_ay: pr.cy - pr.uy * pr.half_long + pr.vy * sd * dk,
+                                       sr_bx: pr.cx + pr.ux * pr.half_long + pr.vx * sd * dk, sr_by: pr.cy + pr.uy * pr.half_long + pr.vy * sd * dk,
+                                       sr_z0: h.top, sr_z1: h.top + 1.0 }];
       }
     }
   }
@@ -1938,160 +1877,28 @@ fn faces_of(out: vector<single>, q: const hex_edge::Quads, i: integer, b: const 
 
 // --- Walking ---
 
-// The body at (x, y) with its feet at `feet`, pushed out of every stretch it stands in.
-fn push_out(b: const Built, more: const vector<Block>, x: float, y: float, feet: float) -> (float, float) {
-  px = x;
-  py = y;
-  for _ in 0..3 {
-    for k in b.blocks { (px, py) = push_from(k, px, py, feet); }
-    for k in more { (px, py) = push_from(k, px, py, feet); }
-  }
-  (px, py)
-}
+// --- The walk: hex_walk's, with the game's measures ---
 
-// The body at (px, py), its feet at `feet`, pushed out of block k: BODY from its line.
-fn push_from(k: const Block, px: float, py: float, feet: float) -> (float, float) {
-  if k.z1 <= feet + STEP_UP || k.z0 >= feet + EYE { return (px, py); }
-  dx = k.bx - k.ax;
-  dy = k.by - k.ay;
-  l2 = dx * dx + dy * dy;
-  s = ((px - k.ax) * dx + (py - k.ay) * dy) / l2 ?? 0.0;
-  if s < 0.0 { s = 0.0; }
-  if s > 1.0 { s = 1.0; }
-  ex = px - (k.ax + dx * s);
-  ey = py - (k.ay + dy * s);
-  dl = sqrt(ex * ex + ey * ey) ?? 0.0;
-  if dl >= BODY { return (px, py); }
-  if dl < 0.00001 {
-    // on the line: out along its normal
-    ll = sqrt(l2) ?? 1.0;
-    return (px + dy / ll * BODY ?? 0.0, py - dx / ll * BODY ?? 0.0);
-  }
-  (px + ex / dl * (BODY - dl) ?? 0.0, py + ey / dl * (BODY - dl) ?? 0.0)
-}
-
-// Whether the body fits at (x, y), its feet at `feet`: none of the stretches `ks` within BODY of it.
-fn fits(ks: const vector<Block>, x: float, y: float, feet: float) -> boolean {
-  for k in ks { p = push_from(k, x, y, feet); if p.0 != x || p.1 != y { return false; } }
-  true
-}
-
-// Where a body walking from (x, y) along (wx, wy) (unit) is eased to: if the way is stopped within
-// AHEAD but a sidestep of at most NUDGE frees it — on past the stop by AHEAD again, a passage and not
-// a notch — the smallest such sidestep, across the walk (positive to the walk's right); else 0.  A
-// wall square across the way has none, and stops the body as it did.  Only the stretches the look
-// can reach are looked at.
-fn ease_to(b: const Built, x: float, y: float, feet: float, wx: float, wy: float) -> (float, float) {
-  reach = 2.0 * AHEAD + NUDGE + BODY + 0.05;
-  ks: vector<Block> = [for k in b.blocks if hex_body::seg_dist(k.ax, k.ay, k.bx, k.by, x, y) < reach { k }];
-  stop = -1.0;
-  for i in 1..9 {
-    a = AHEAD * (i as float) / 8.0;
-    if !fits(ks, x + wx * a, y + wy * a, feet) { stop = a; break; }
-  }
-  if stop < 0.0 { return (0.0, 0.0); }
-  // the walk's right
-  rx = wy;
-  ry = 0.0 - wx;
-  for j in 1..13 {
-    for sg in [1.0, -1.0] {
-      o = NUDGE * (j as float) / 12.0 * sg;
-      clear = true;
-      for i in 0..9 {
-        a = (stop + AHEAD) * (i as float) / 8.0;
-        if !fits(ks, x + rx * o + wx * a, y + ry * o + wy * a, feet) { clear = false; break; }
-      }
-      if clear { return (o, stop); }
-    }
-  }
-  (0.0, stop)
-}
-
-// --- Doors: a leaf on a hex_body joint, turned by the walk ---
-
-// Door d's leaf on the plan at joint value v — hex_body's pose of its rig: its hinge and its free end.
-fn leaf_at(d: Door, v: float) -> (float, float, float, float) {
-  sg = hex_body::rig_world_seg(d.rig, [d.dir, v], 1);
-  (d.hx + sg.0, d.hy + sg.1, d.hx + sg.2, d.hy + sg.3)
-}
-
-// Door d's leaf at joint value v as the walk meets it: the line down its middle (the box `leaves`
-// draws runs LEAF_THICK to its right).
-fn leaf_line(d: Door, v: float) -> Block {
-  (x0, y0, x1, y1) = leaf_at(d, v);
-  lx = (x1 - x0) / d.lw ?? 1.0;
-  ly = (y1 - y0) / d.lw ?? 0.0;
-  h = hex_edge::LEAF_THICK * 0.5;
-  Block { ax: x0 + ly * h, ay: y0 - lx * h, bx: x1 + ly * h, by: y1 - lx * h, z0: d.z0, z1: d.z1 }
-}
-
-// Whether the body at (x, y), its feet at `feet`, stands clear of door d's leaf at joint value v.
-fn leaf_clear(d: Door, v: float, x: float, y: float, feet: float) -> boolean {
-  k = leaf_line(d, v);
-  if k.z1 <= feet + STEP_UP || k.z0 >= feet + EYE { return true; }
-  hex_body::seg_dist(k.ax, k.ay, k.bx, k.by, x, y) >= BODY - 0.001
-}
-
-// The leaves where their joints have them: their boxes, as `feature_quads` draws a leaf, into q, and
-// the lines the walk meets.
-fn leaves(ds: vector<Door>, vs: const vector<float>, q: hex_edge::Quads) -> vector<Block> {
-  out: vector<Block> = [];
-  for k in 0..len(ds) {
-    d = ds[k]!;
-    (x0, y0, x1, y1) = leaf_at(d, vs[k] ?? 0.0);
-    lx = (x1 - x0) / d.lw ?? 1.0;
-    ly = (y1 - y0) / d.lw ?? 0.0;
-    hex_edge::box_add(q, x0, y0, lx, ly, 0.0, d.lw, 0.0, hex_edge::LEAF_THICK, d.z0, d.z1, d.mat, hex_edge::PART_LEAF);
-    out += [leaf_line(d, vs[k] ?? 0.0)];
-  }
-  out
-}
-
-// How a walk (mx, my) with the hand at (hx, hy) turns door d's leaf about its hinge: the sine of the
-// walk's angle to the arm from the hinge to the hand, positive turning it open (anticlockwise seen
-// from above, hex_body's sense of a joint's value).
-fn turn_of(d: Door, hx: float, hy: float, mx: float, my: float) -> float {
-  rx = hx - d.hx;
-  ry = hy - d.hy;
-  r = sqrt(rx * rx + ry * ry) ?? 0.0;
-  if r < 0.1 { return 0.0; }
-  (rx * my - ry * mx) / r ?? 0.0
-}
-
-// Whether the body at (x, y) looking (fx, fy) has its hand on door d's leaf at value v: where its eye
-// meets the leaf within HAND, or the leaf's nearest point within HAND and within 45 degrees of where
-// it looks — an open door's edge, seen end on, is taken too.
-fn hand_on(d: Door, v: float, x: float, y: float, fx: float, fy: float) -> boolean {
-  k = leaf_line(d, v);
-  ex = k.bx - k.ax;
-  ey = k.by - k.ay;
-  det = ex * fy - fx * ey;
-  if det > 0.000001 || det < -0.000001 {
-    cx = k.ax - x;
-    cy = k.ay - y;
-    t = (ex * cy - ey * cx) / det ?? -1.0;
-    sl = (fx * cy - fy * cx) / det ?? -1.0;
-    if t > 0.0 && t <= HAND && sl >= 0.0 && sl <= 1.0 { return true; }
-  }
-  sn = ((x - k.ax) * ex + (y - k.ay) * ey) / (ex * ex + ey * ey) ?? 0.0;
-  if sn < 0.0 { sn = 0.0; }
-  if sn > 1.0 { sn = 1.0; }
-  px = k.ax + ex * sn - x;
-  py = k.ay + ey * sn - y;
-  dl = sqrt(px * px + py * py) ?? 0.0;
-  dl <= HAND && px * fx + py * fy >= dl * 0.7071
-}
-
-// Which way a pull turns door d's leaf at value v, the body at (x, y): towards the body, so the
-// sine of the body's angle to the leaf about its hinge, positive turning it open (anticlockwise).
-fn pull_of(d: Door, v: float, x: float, y: float) -> float {
-  (x0, y0, x1, y1) = leaf_at(d, v);
-  ex = x1 - x0;
-  ey = y1 - y0;
-  bx = x - x0;
-  by = y - y0;
-  l = sqrt((ex * ex + ey * ey) * (bx * bx + by * by)) ?? 0.0;
-  (ex * by - ey * bx) / l ?? 0.0
+// The body as the game walks it: its width, step and eye, its pace, how a walk eases into a doorway,
+// how fast it climbs, how a door turns and how far a hand reaches, how the mouse turns the head.
+fn walker() -> hex_walk::Walker {
+  w = hex_walk::walker_new();
+  w.wk_radius = BODY;
+  w.wk_step_up = STEP_UP;
+  w.wk_height = EYE;
+  w.wk_pace = WALK;
+  w.wk_sub = SUB;
+  w.wk_ahead = AHEAD;
+  w.wk_nudge = NUDGE;
+  w.wk_ease = EASE;
+  w.wk_climb = CLIMB;
+  w.wk_turns = TURNS;
+  w.wk_hand = HAND;
+  w.wk_swing = DOOR_TURN;
+  w.wk_look = LOOK;
+  w.wk_neck = NECK;
+  w.wk_pitch = PITCH;
+  w
 }
 
 // The height the feet stand at, with them at `from`: outside the walls the ground; inside, of the
@@ -2144,92 +1951,7 @@ fn in_hole(b: const Built, x: float, y: float, z: float) -> boolean {
   false
 }
 
-// The ladder (its number in `b.ladders`) the body at (x, y) with its feet at `feet` is on: in front of
-// it between its foot and the floor it climbs to, or over the wall behind its top with the feet there;
-// -1 for none.
-fn on_ladder(b: const Built, x: float, y: float, feet: float) -> integer {
-  for i in 0..len(b.ladders) {
-    p = b.ladders[i]!;
-    t = (x - p.pd_x) * p.pd_nx + (y - p.pd_y) * p.pd_ny;
-    sl = (y - p.pd_y) * p.pd_nx - (x - p.pd_x) * p.pd_ny;
-    reach = p.pd_w * 0.5 + 0.1;
-    top = p.pd_z + p.pd_h;
-    front = t >= 0.0 && t <= 0.5 && feet >= p.pd_z - 0.01 && feet <= top + 0.01;
-    behind = t >= -0.35 && t < 0.0 && feet >= top - 0.01 && feet <= top + 0.01;
-    if (front || behind) && sl >= 0.0 - reach && sl <= reach { return i; }
-  }
-  -1
-}
-
 // --- Pointing: what F4 marks ---
-
-// The way through window pixel (px, py) from the eye looking `yaw` from north towards the east and
-// `pitch` up, FIELD degrees high, on the plan (x east, y north, z up), of unit length.
-fn ray(yaw: float, pitch: float, px: integer, py: integer, w: integer, h: integer) -> (float, float, float) {
-  f = look_way(yaw, pitch);
-  // the eye's right: east when it looks north; its up: the right across the way it looks
-  rx = cos(yaw * PI / 180.0);
-  ry = 0.0 - sin(yaw * PI / 180.0);
-  ux = ry * f.2;
-  uy = 0.0 - rx * f.2;
-  uz = rx * f.1 - ry * f.0;
-  half = tan(FIELD * PI / 360.0);
-  aspect = (w as float) / (h as float) ?? 1.0;
-  sx = (2.0 * ((px as float) + 0.5) / (w as float) - 1.0) ?? 0.0;
-  sy = (1.0 - 2.0 * ((py as float) + 0.5) / (h as float)) ?? 0.0;
-  dx = f.0 + (rx * sx * aspect + ux * sy) * half;
-  dy = f.1 + (ry * sx * aspect + uy * sy) * half;
-  dz = f.2 + uz * sy * half;
-  l = sqrt(dx * dx + dy * dy + dz * dz) ?? 1.0;
-  (dx / l ?? 0.0, dy / l ?? 1.0, dz / l ?? 0.0)
-}
-
-// The way the eye looks, `yaw` degrees from north towards the east and `pitch` up, of unit length.
-fn look_way(yaw: float, pitch: float) -> (float, float, float) {
-  cp = cos(pitch * PI / 180.0);
-  (sin(yaw * PI / 180.0) * cp, cos(yaw * PI / 180.0) * cp, sin(pitch * PI / 180.0))
-}
-
-// The nearest quad of `q` the ray from `o` along `d` meets, and how far along: (-1, 0) for none.
-fn pick(q: const hex_edge::Quads, o: (float, float, float), d: (float, float, float)) -> (integer, float) {
-  best = -1;
-  bt = 1000000.0;
-  for i in 0..q.qd_n {
-    k = i * 12;
-    c: vector<(float, float, float)> = [for m in 0..4 { (q.qd_xyz[k + m * 3] ?? 0.0, q.qd_xyz[k + m * 3 + 1] ?? 0.0, q.qd_xyz[k + m * 3 + 2] ?? 0.0) }];
-    a = c[0];
-    b1 = c[1];
-    c2 = c[2];
-    nx = (b1.1 - a.1) * (c2.2 - a.2) - (b1.2 - a.2) * (c2.1 - a.1);
-    ny = (b1.2 - a.2) * (c2.0 - a.0) - (b1.0 - a.0) * (c2.2 - a.2);
-    nz = (b1.0 - a.0) * (c2.1 - a.1) - (b1.1 - a.1) * (c2.0 - a.0);
-    den = nx * d.0 + ny * d.1 + nz * d.2;
-    if den < 0.000000001 && den > -0.000000001 { continue; }
-    t = (nx * (a.0 - o.0) + ny * (a.1 - o.1) + nz * (a.2 - o.2)) / den ?? -1.0;
-    if t <= 0.01 || t >= bt { continue; }
-    hx = o.0 + d.0 * t;
-    hy = o.1 + d.1 * t;
-    hz = o.2 + d.2 * t;
-    // inside: on the inner side of every edge (a triangle's edge of no length is skipped)
-    inside = true;
-    for m in 0..4 {
-      e0 = c[m];
-      e1 = c[(m + 1) % 4 ?? 0];
-      ex = e1.0 - e0.0; ey = e1.1 - e0.1; ez = e1.2 - e0.2;
-      if ex * ex + ey * ey + ez * ez < 0.0000000001 { continue; }
-      vx = hx - e0.0; vy = hy - e0.1; vz = hz - e0.2;
-      cx = ey * vz - ez * vy;
-      cy = ez * vx - ex * vz;
-      cz = ex * vy - ey * vx;
-      if cx * nx + cy * ny + cz * nz < -0.0000001 { inside = false; }
-    }
-    if inside {
-      best = i;
-      bt = t;
-    }
-  }
-  (best, if best >= 0 { bt } else { 0.0 })
-}
 
 // What a quad is, in words: its material and its part.
 fn what(mat: integer, part: integer) -> text {
@@ -2352,43 +2074,48 @@ fn main(args: vector<text>) {
   for t in b.tex { tex_faces(faces, t, b, pic_for(p, t.mat)); }
   gs.set_tile(dev!, 0, ground);
   gs.set_tile(dev!, 1, faces);
-  // the doors' leaves, shut: hex_body's joint values (0 shut, a quarter turn open), where each is
-  // turning to, their boxes (tile 4, redrawn as they move) and the lines the walk meets
-  // TW_DOORS="0.25": every leaf standing that far open at the start (a walk checked from an open door)
+  // the place the body walks, hex_walk's: the walls, each door's leaf — shut, or with TW_DOORS="0.25"
+  // standing that far open (turns) at the start, a walk checked from an open door — and the ladders
+  w = walker();
+  pl = hex_walk::place_new(b.blocks);
   door_at = env_variable("TW_DOORS") ?? "";
-  door_0 = if door_at == "" { 0.0 } else { door_at as float ?? 0.0 };
-  door_v: vector<float> = [for _k in 0..len(b.doors) { door_0 }];
-  door_to: vector<float> = [for _k in 0..len(b.doors) { door_0 }];
+  for dd in b.doors {
+    pl.pl_leaves += [dd];
+    if door_at != "" { hex_walk::leaf_set(pl.pl_leaves[len(pl.pl_leaves) - 1], door_at as float ?? 0.0); }
+  }
+  for lp in b.ladders {
+    pl.pl_ladders += [hex_walk::Ladder { ld_x: lp.pd_x, ld_y: lp.pd_y, ld_z: lp.pd_z, ld_nx: lp.pd_nx, ld_ny: lp.pd_ny, ld_width: lp.pd_w, ld_h: lp.pd_h }];
+  }
+  // the leaves' boxes: tile 4, redrawn as they move, and pointed at by F4
   lq = hex_edge::quads_new();
-  lb = leaves(b.doors, door_v, lq);
+  _lb = hex_walk::leaves_quads(pl.pl_leaves, lq);
   lf: vector<single> = [];
   for i in 0..lq.qd_n { faces_of(lf, lq, i, b, pic_for(p, M_LEAF)); }
   gs.set_tile(dev!, 4, lf);
   println("house {which} of {place}: {b.q.qd_n} quads from hex_edge and hex_roof, {len(b.blocks)} stretches that stop the body");
   println("W/S (or up/down) walk, A/D (or left/right) turn, as in the game's first-person view; the mouse looks round (the body turning past the neck); walk into a door to push it, Q looking at it to pull it; Space flies (Q/E up and down), F4 marks, Esc ends");
-  // where the eye stands: TW_EYE="x y z yaw" (the plan's metres, as a mark gives them), else at the door
-  x = b.start.0;
-  y = b.start.1;
-  yaw = b.start.2;
-  pitch = 0.0;
+  // where the body stands: TW_EYE="x y z yaw [pitch]" (the plan's metres, as a mark gives them), else at the door
+  me = hex_walk::body_new(b.start.0, b.start.1, 0.0, b.start.2);
+  me.bd_feet = feet_at(b, me.bd_x, me.bd_y, b.floor);
   flying = false;
-  feet = feet_at(b, x, y, b.floor);
-  ez = feet + EYE;
+  ez = me.bd_feet + EYE;
   eye_asked = (env_variable("TW_EYE") ?? "").split(' ');
   if len(eye_asked) >= 4 {
-    x = eye_asked[0] as float ?? x;
-    y = eye_asked[1] as float ?? y;
+    me.bd_x = eye_asked[0] as float ?? me.bd_x;
+    me.bd_y = eye_asked[1] as float ?? me.bd_y;
     ez = eye_asked[2] as float ?? ez;
-    yaw = eye_asked[3] as float ?? yaw;
-    if len(eye_asked) >= 5 { pitch = eye_asked[4] as float ?? 0.0; }
-    feet = feet_at(b, x, y, ez - EYE);
-    flying = ez > feet + EYE + 0.5;
+    me.bd_yaw = eye_asked[3] as float ?? me.bd_yaw;
+    if len(eye_asked) >= 5 { me.bd_pitch = eye_asked[4] as float ?? 0.0; }
+    me.bd_feet = feet_at(b, me.bd_x, me.bd_y, ez - EYE);
+    flying = ez > me.bd_feet + EYE + 0.5;
   }
+  // what the feet stand on, for the walk
+  floor = fn(fx: float, fy: float, from: float) -> float { feet_at(b, fx, fy, from) };
   // the play log, as the game keeps it (playlog.loft): to TW_LOG's file (./house.sh names one in
   // logs/), over the WebSocket to the play server, and to the terminal while F9 has it on
   plog = playlog::open(env_variable("TW_LOG") ?? "", playlog::LOG_URL);
   started = ticks() / 1000;
-  playlog::write(plog, "clock 0  start: house {which} of {place}, eye at ({x:.2}, {y:.2}, {ez:.2}) yaw {yaw:.0}");
+  playlog::write(plog, "clock 0  start: house {which} of {place}, eye at ({me.bd_x:.2}, {me.bd_y:.2}, {ez:.2}) yaw {me.bd_yaw:.0}");
   // the cross in the middle, and the pins of the marks set
   ow = dev!.width() / OVER;
   oh = dev!.height() / OVER;
@@ -2404,9 +2131,7 @@ fn main(args: vector<text>) {
   hold_frames = if len(hold) == 2 { (hold[1] as integer ?? 0) * 60 / 1000 } else { 0 };
   frames = 0;
   trees_yaw = -1000.0;
-  // the head's turn from the body (degrees, NECK either way) and its look up (PITCH either way), and
   // where the pointer was a frame ago (-1: not in the window)
-  head = 0.0;
   was_px = -1;
   was_py = -1;
   marks = 0;
@@ -2441,173 +2166,54 @@ fn main(args: vector<text>) {
     back = (hand && (d.key_down(115) || d.key_down(129))) || hold_key == "s";
     left = (hand && (d.key_down(97) || d.key_down(130))) || hold_key == "a";
     right = (hand && (d.key_down(100) || d.key_down(131))) || hold_key == "d";
-    if left { yaw -= TURN * dt; }
-    if right { yaw += TURN * dt; }
-    // mouse look: the pointer's move since the last frame turns the head, and past NECK the body with
-    // it; a move into or out of the window is no move
+    if left { me.bd_yaw -= TURN * dt; }
+    if right { me.bd_yaw += TURN * dt; }
+    // mouse look: the pointer's move since the last frame turns the head, and past the neck the body
+    // with it (`walk_look`); a move into or out of the window is no move
+    mdx = 0.0;
+    mdy = 0.0;
     if hand {
       mx = d.pointer_x();
       my = d.pointer_y();
       inside = mx >= 0 && my >= 0 && mx < d.width() && my < d.height();
       if inside && was_px >= 0 {
-        head += ((mx - was_px) as float) * LOOK;
-        pitch -= ((my - was_py) as float) * LOOK;
-        if head > NECK {
-          yaw += head - NECK;
-          head = NECK;
-        }
-        if head < 0.0 - NECK {
-          yaw += head + NECK;
-          head = 0.0 - NECK;
-        }
-        if pitch > PITCH { pitch = PITCH; }
-        if pitch < 0.0 - PITCH { pitch = 0.0 - PITCH; }
+        mdx = (mx - was_px) as float;
+        mdy = (my - was_py) as float;
       }
       was_px = if inside { mx } else { -1 };
       was_py = if inside { my } else { -1 };
     }
-    while yaw > 180.0 { yaw -= 360.0; }
-    while yaw < -180.0 { yaw += 360.0; }
+    hex_walk::walk_look(w, me, mdx, mdy);
     space = hand && d.key_down(32);
     if space && !was_space { flying = !flying; }
     was_space = space;
-    // the body's way, walked; the head's, looked along (`view`)
-    fx = sin(yaw * PI / 180.0);
-    fy = cos(yaw * PI / 180.0);
-    view = yaw + head;
-    vfx = sin(view * PI / 180.0);
-    vfy = cos(view * PI / 180.0);
+    // the body walks its own way; the head looks along `view`
+    view = me.bd_yaw + me.bd_head;
     go = if fwd { 1.0 } else if back { -1.0 } else { 0.0 };
-    step = WALK * dt;
-    nx = x + fx * go * step;
-    ny = y + fy * go * step;
-    // on a ladder, walking climbs it: towards it up, away from it down; at its top towards it, or at
-    // its foot away from it, the body steps off
-    climbed = false;
     leaves_moved = false;
-    li = if flying || go == 0.0 { -1 } else { on_ladder(b, x, y, feet) };
-    if li >= 0 {
-      lp = b.ladders[li]!;
-      top = lp.pd_z + lp.pd_h;
-      // how straight the walk runs into the ladder (1) or away from it (-1); along it, it is walked past
-      into = 0.0 - (fx * go * lp.pd_nx + fy * go * lp.pd_ny);
-      front = (x - lp.pd_x) * lp.pd_nx + (y - lp.pd_y) * lp.pd_ny >= 0.0;
-      if front && into >= 0.5 && feet < top - 0.001 {
-        feet += CLIMB * dt;
-        if feet > top { feet = top; }
-        climbed = true;
-      } else if front && into <= -0.5 && feet > lp.pd_z + 0.001 {
-        feet -= CLIMB * dt;
-        if feet < lp.pd_z { feet = lp.pd_z; }
-        climbed = true;
-      }
-      ez = feet + EYE;
-    }
     if flying {
-      x = nx;
-      y = ny;
+      (fx, fy) = hex_walk::body_way(me);
+      me.bd_x += fx * go * WALK * dt;
+      me.bd_y += fy * go * WALK * dt;
       if hand && d.key_down(113) { ez += WALK * 0.3 * dt; }
       if hand && d.key_down(101) { ez -= WALK * 0.3 * dt; }
-      feet = ez - EYE;
-    } else if !climbed {
-      // the walk swept in steps shorter than SUB, the body pushed out of every wall after each:
-      // at the game's pace a frame's move is longer than the body is wide, and a wall would be
-      // stepped through between two looks at it
-      nsub = ceil((step * (if go < 0.0 { 0.0 - go } else { go })) / SUB ?? 0.0) as integer;
-      // a little off a free way, the walk eases into it as it comes: across it by no more than EASE of
-      // how far it goes this frame, so it lines up before it would be stopped
-      side_x = 0.0;
-      side_y = 0.0;
-      if go != 0.0 {
-        wg = if go < 0.0 { -1.0 } else { 1.0 };
-        // the walls only: a door's leaf in the way is no stop, walking into it opens it
-        (o, stop) = ease_to(b, x, y, feet, fx * wg, fy * wg);
-        most = EASE * step * (if go < 0.0 { 0.0 - go } else { go });
-        lat = if o > most { most } else if o < 0.0 - most { 0.0 - most } else { o };
-        if (env_variable("TW_TRACE") ?? "") != "" { println("EASE {frames} at ({x:.3}, {y:.3}): sidestep {o:.3}, stop {stop:.3}, taken {lat:.3}"); }
-        side_x = fy * wg * lat;
-        side_y = 0.0 - fx * wg * lat;
-      }
-      for _ in 0..nsub {
-        tx = x + (fx * go * step + side_x) / (nsub as float) ?? 0.0;
-        ty = y + (fy * go * step + side_y) / (nsub as float) ?? 0.0;
-        fe = feet_at(b, tx, ty, feet);
-        // on a ladder the body holds on: it does not fall through the hatch it stands over
-        if fe < feet && on_ladder(b, tx, ty, feet) >= 0 { fe = feet; }
-        if fe - feet > STEP_UP { break; }
-        // walking into a door's leaf pushes it: turned the way the walk turns it about its hinge, as
-        // far as clears the body, and from there it swings on, open or shut; a leaf it cannot turn
-        // (pushed against its hinge, or at its limit) stops the body
-        for k in 0..len(b.doors) {
-          dd = b.doors[k]!;
-          v = door_v[k] ?? 0.0;
-          if leaf_clear(dd, v, tx, ty, fe) { continue; }
-          kb = lb[k]!;
-          ex = kb.bx - kb.ax;
-          ey = kb.by - kb.ay;
-          sn = ((tx - kb.ax) * ex + (ty - kb.ay) * ey) / (ex * ex + ey * ey) ?? 0.0;
-          if sn < 0.0 { sn = 0.0; }
-          if sn > 1.0 { sn = 1.0; }
-          tq = turn_of(dd, kb.ax + ex * sn, kb.ay + ey * sn, fx * go, fy * go);
-          if tq <= TURNS && tq >= 0.0 - TURNS { continue; }
-          sg = if tq > 0.0 { 1.0 } else { -1.0 };
-          j = hex_body::rig_joint(dd.rig, 1);
-          nv = v;
-          while !leaf_clear(dd, nv, tx, ty, fe) && hex_body::joint_fits(j, nv + sg * 0.004) { nv += sg * 0.004; }
-          door_v[k] = nv;
-          door_to[k] = if sg > 0.0 { 0.25 } else { 0.0 };
-          lb[k] = leaf_line(dd, nv);
-          leaves_moved = true;
-        }
-        (x, y) = push_out(b, lb, tx, ty, fe);
-        fa = feet_at(b, x, y, fe);
-        if fa < fe && on_ladder(b, x, y, fe) >= 0 { fa = fe; }
-        feet = fa;
-        if (env_variable("TW_TRACE") ?? "") != "" { println("TRACE {frames} ({tx:.3}, {ty:.3}) -> ({x:.3}, {y:.3})"); }
-      }
-      ez = feet + EYE;
+      me.bd_feet = ez - EYE;
+    } else if go != 0.0 {
+      // hex_walk's walk: up and down a ladder walked into, eased into a free way it is a little off,
+      // swept against every wall, pushing the leaves it walks into
+      leaves_moved = hex_walk::walk_step(w, pl, me, go, dt, floor);
+      ez = me.bd_feet + EYE;
     }
-    // Q tapped with the hand on a leaf (`hand_on`) pulls it: it swings towards the body, open from
-    // behind a shut door, shut from in front of an open one; one hand, one handle — the nearest leaf
-    // in hand.  Flying, Q lifts instead.
+    // Q tapped with the hand on a leaf pulls it: it swings towards the body, open from behind a shut
+    // door, shut from in front of an open one; the nearest leaf in hand.  Flying, Q lifts instead.
     pull = (hand && d.key_down(113)) || hold_key == "q";
-    if pull && !was_pull && !flying {
-      held = -1;
-      near = HAND + 1.0;
-      for k in 0..len(b.doors) {
-        dd = b.doors[k]!;
-        if dd.z1 <= feet + STEP_UP || dd.z0 >= feet + EYE { continue; }
-        if !hand_on(dd, door_v[k] ?? 0.0, x, y, vfx, vfy) { continue; }
-        kb = leaf_line(dd, door_v[k] ?? 0.0);
-        dl = hex_body::seg_dist(kb.ax, kb.ay, kb.bx, kb.by, x, y);
-        if dl < near {
-          near = dl;
-          held = k;
-        }
-      }
-      if held >= 0 {
-        tq = pull_of(b.doors[held]!, door_v[held] ?? 0.0, x, y);
-        if tq > 0.05 { door_to[held] = 0.25; } else if tq < -0.05 { door_to[held] = 0.0; }
-      }
-    }
+    if pull && !was_pull && !flying { _held = hex_walk::walk_pull(w, pl, me); }
     was_pull = pull;
-    // every leaf turns on to where it was sent, hex_body's joint keeping it in its limits; one that
-    // would swing into the body stops against it until the body stands clear
-    for k in 0..len(b.doors) {
-      v = door_v[k] ?? 0.0;
-      to = door_to[k] ?? 0.0;
-      if v == to { continue; }
-      dd = b.doors[k]!;
-      st = DOOR_TURN * dt;
-      nv = if to > v { if v + st > to { to } else { v + st } } else { if v - st < to { to } else { v - st } };
-      nv = hex_body::joint_offer(hex_body::rig_joint(dd.rig, 1), nv);
-      if !flying && !leaf_clear(dd, nv, x, y, feet) { continue; }
-      door_v[k] = nv;
-      leaves_moved = true;
-    }
+    // every leaf turns on to where it was sent, stopping against the body until it stands clear
+    if hex_walk::leaves_swing(w, pl, me, dt, flying) { leaves_moved = true; }
     if leaves_moved {
       lq = hex_edge::quads_new();
-      lb = leaves(b.doors, door_v, lq);
+      _lb = hex_walk::leaves_quads(pl.pl_leaves, lq);
       lf = [];
       for i in 0..lq.qd_n { faces_of(lf, lq, i, b, pic_for(p, M_LEAF)); }
       gs.set_tile(d, 4, lf);
@@ -2624,19 +2230,19 @@ fn main(args: vector<text>) {
         mpx = d.width() / 2;
         mpy = d.height() / 2;
       }
-      dir = ray(view, pitch, mpx, mpy, d.width(), d.height());
-      hit = pick(b.q, (x, y, ez), dir);
+      dir = hex_walk::look_ray(view, me.bd_pitch, FIELD, mpx, mpy, d.width(), d.height());
+      hit = hex_edge::quads_pick(b.q, (me.bd_x, me.bd_y, ez), dir);
       hq = b.q;
       // or a door's leaf, nearer
-      lhit = pick(lq, (x, y, ez), dir);
+      lhit = hex_edge::quads_pick(lq, (me.bd_x, me.bd_y, ez), dir);
       if lhit.0 >= 0 && (hit.0 < 0 || lhit.1 < hit.1) {
         hit = lhit;
         hq = lq;
       }
       on = "nothing";
       if hit.0 >= 0 {
-        hx = x + dir.0 * hit.1;
-        hy = y + dir.1 * hit.1;
+        hx = me.bd_x + dir.0 * hit.1;
+        hy = me.bd_y + dir.1 * hit.1;
         hz = ez + dir.2 * hit.1;
         on = "{what(hq.qd_mat[hit.0] ?? 0, hq.qd_part[hit.0] ?? 0)} at ({hx:.2}, {hy:.2}, {hz:.2}), {hit.1:.2} m off";
         pin(pins, hx - dir.0 * 0.05, hy - dir.1 * 0.05, hz - dir.2 * 0.05);
@@ -2644,7 +2250,7 @@ fn main(args: vector<text>) {
         for i in 0..pins.qd_n { faces_of(pf, pins, i, b, p.pin); }
         gs.set_tile(d, 2, pf);
       }
-      line = "MARK {marks}  house {which} of {place}  {on}  eye ({x:.2}, {y:.2}, {ez:.2}) yaw {view:.0} pitch {pitch:.0}  TW_EYE=\"{x:.2} {y:.2} {ez:.2} {view:.0} {pitch:.0}\"";
+      line = "MARK {marks}  house {which} of {place}  {on}  eye ({me.bd_x:.2}, {me.bd_y:.2}, {ez:.2}) yaw {view:.0} pitch {me.bd_pitch:.0}  TW_EYE=\"{me.bd_x:.2} {me.bd_y:.2} {ez:.2} {view:.0} {me.bd_pitch:.0}\"";
       println(line);
       playlog::write(plog, "clock {clock}  {line}");
       // added to what the file holds, so every mark of every run is kept
@@ -2658,12 +2264,12 @@ fn main(args: vector<text>) {
       trees_yaw = view;
     }
     // the eye where the head looks
-    lw = look_way(view, pitch);
-    gs.free_camera((x - b.cx, ez - b.ground, b.cy - y), (x + lw.0 - b.cx, ez + lw.2 - b.ground, b.cy - y - lw.1), FIELD);
+    lw = hex_walk::look_way(view, me.bd_pitch);
+    gs.free_camera((me.bd_x - b.cx, ez - b.ground, b.cy - me.bd_y), (me.bd_x + lw.0 - b.cx, ez + lw.2 - b.ground, b.cy - me.bd_y - lw.1), FIELD);
     gs.draw(d);
     frames += 1;
     if hold_key != "" && frames >= hold_frames {
-      println("@walk {x:.2} {y:.2} feet {feet:.2} yaw {yaw:.0} doors {[for v in door_v { "{v:.3}" }]}");
+      println("@walk {me.bd_x:.2} {me.bd_y:.2} feet {me.bd_feet:.2} yaw {me.bd_yaw:.0} doors {[for l in pl.pl_leaves { "{l.lf_value:.3}" }]}");
       if shot != "" { println("@houseshot {shot}: written {save_frame(d, shot)}"); }
       break;
     }
