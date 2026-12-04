@@ -1452,6 +1452,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, 
     cy += (h.ys[i] ?? 0.0) / (n as float) ?? 0.0;
   }
   if !have_door { start = (cx, cy - 10.0, 0.0); }
+  if (env_variable("TW_OVERLAPS") ?? "") == "1" { overlaps_report(q, doors, door_tops); }
   Built { q: q, blocks: blocks, inner_xs: ixs, inner_ys: iys, floor: h.floor, ground: h.base,
           start: start, cx: cx, cy: cy, gr: gr, storey: s.storey, tex: tex,
           trees: [for a in out.do_anchors if a.an_name == "tree" { (a.an_x, a.an_y, a.an_z) }],
@@ -1908,6 +1909,47 @@ fn in_hole(b: const Built, x: float, y: float, z: float) -> boolean {
 // --- Pointing: what F4 marks ---
 
 // What a quad is, in words: its material and its part.
+// TW_OVERLAPS=1: every two faces of the house drawn in one place (`hex_edge::quads_overlaps`), the
+// doors' leaves shut among them — what the composition must not draw (owner, 2026-12-04: two things
+// cannot be in one place).  By what the two are: how many, their area, and the first one's middle.
+fn overlaps_report(q: const hex_edge::Quads, doors: const vector<hex_walk::Leaf>, tops: const vector<LeafTop>) {
+  all = hex_edge::quads_new();
+  for i in 0..q.qd_n {
+    hex_edge::quad_add(all, (q.qd_xyz[i * 12] ?? 0.0, q.qd_xyz[i * 12 + 1] ?? 0.0, q.qd_xyz[i * 12 + 2] ?? 0.0),
+                       (q.qd_xyz[i * 12 + 3] ?? 0.0, q.qd_xyz[i * 12 + 4] ?? 0.0, q.qd_xyz[i * 12 + 5] ?? 0.0),
+                       (q.qd_xyz[i * 12 + 6] ?? 0.0, q.qd_xyz[i * 12 + 7] ?? 0.0, q.qd_xyz[i * 12 + 8] ?? 0.0),
+                       (q.qd_xyz[i * 12 + 9] ?? 0.0, q.qd_xyz[i * 12 + 10] ?? 0.0, q.qd_xyz[i * 12 + 11] ?? 0.0),
+                       (0.0, 0.0, 0.0), q.qd_mat[i] ?? 0, q.qd_part[i] ?? 0);
+  }
+  _f = leaves_draw(doors, tops, all);
+  o = hex_edge::quads_overlaps(all);
+  kinds: vector<text> = [];
+  counts: vector<integer> = [];
+  areas: vector<float> = [];
+  firsts: vector<integer> = [];
+  for k in 0..len(o) {
+    v = o[k]!;
+    wa = what(all.qd_mat[v.ov_a] ?? 0, all.qd_part[v.ov_a] ?? 0);
+    wb = what(all.qd_mat[v.ov_b] ?? 0, all.qd_part[v.ov_b] ?? 0);
+    key = "{if wa < wb { wa } else { wb }} | {if wa < wb { wb } else { wa }} | {if v.ov_same { "over each other" } else { "back to back" }}";
+    at = -1;
+    for j in 0..len(kinds) { if kinds[j] == key { at = j; } }
+    if at < 0 {
+      kinds += [key]; counts += [0]; areas += [0.0]; firsts += [k];
+      at = len(kinds) - 1;
+    }
+    counts[at] = (counts[at] ?? 0) + 1;
+    areas[at] = (areas[at] ?? 0.0) + v.ov_area;
+  }
+  println("@overlaps {len(o)} pairs of faces in one place, {len(kinds)} kinds");
+  for j in 0..len(kinds) {
+    v = o[firsts[j] ?? 0]!;
+    mx = 0.0; my = 0.0; mz = 0.0;
+    for c in 0..4 { mx += (all.qd_xyz[v.ov_a * 12 + c * 3] ?? 0.0) * 0.25; my += (all.qd_xyz[v.ov_a * 12 + c * 3 + 1] ?? 0.0) * 0.25; mz += (all.qd_xyz[v.ov_a * 12 + c * 3 + 2] ?? 0.0) * 0.25; }
+    println("@overlap {counts[j] ?? 0} x {areas[j] ?? 0.0:.3} m2  {kinds[j]}  e.g. at ({mx:.2}, {my:.2}, {mz:.2})");
+  }
+}
+
 fn what(mat: integer, part: integer) -> text {
   piece = if part == hex_edge::PART_FACE { "face" } else if part == hex_edge::PART_TOP { "top" }
           else if part == hex_edge::PART_END { "end" } else if part == hex_edge::PART_REVEAL { "reveal" } else { "" };
