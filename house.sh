@@ -11,7 +11,7 @@
 #   TW_EYE="70 -57 4.2 100" ./house.sh   # stand there (x y eye-height yaw), as a mark gives it
 #
 # The game's first-person keys: W/up walk forward, S/down back, A/left and D/right turn.  Walking into
-# a door pushes it open; S with the eye on it close by pulls it.  Space
+# a door pushes it open; Q with the eye on it close by pulls it.  Space
 # flies (Q/E up and down, through walls), Esc ends.  F4 marks the place under the mouse pointer (or
 # the cross in the middle): a red pin there, and a MARK line saying what it is, in the play log
 # (logs/house-<date>.log) and house-marks.txt; F9 echoes the log on the terminal.

@@ -20,8 +20,9 @@
 // (a rig of the wall's direction and the leaf, shut to a quarter turn open, posed by `rig_world_seg`),
 // hung where `hex_edge::feature_leaf` says.  Walking into a leaf pushes it the way the walk turns it
 // about its hinge, as far as clears the body, and it swings on open (or shut); from its other side it
-// stops the body, and stepping back with the hand on it (within HAND, looking at it) pulls it towards
-// the body: open from behind a shut door, shut from in front of an open one.  A swinging leaf
+// stops the body, and tapping Q with the hand on it (within HAND, looking at it) pulls it towards the
+// body: open from behind a shut door, shut from in front of an open one (owner, 2026-12-04: a pull is
+// asked for, never made by the walk).  A swinging leaf
 // stops against the body rather than pushing it.
 //
 //   ./house.sh [HOUSE] [PLACE] [GROUND]   # the house's number in the place's hex file (8), the place
@@ -33,7 +34,7 @@
 // degrees and a walk of a tile (1.5 m) in 140 ms a second.  The review's own: Space lifts off and
 // lands again (off the ground the eye goes through walls, Q and E take it up and down); walking into
 // the ladder climbs it, walking away from it on the ladder climbs down; walking into a door pushes it
-// open, S looking at one close by pulls it; F4 marks what is seen (a line in house-marks.txt and on
+// open, Q looking at one close by pulls it; F4 marks what is seen (a line in house-marks.txt and on
 // the terminal); Esc ends.
 // TW_DETAILS=1 lists what each detail answered: its faces, how high they run, what it stands on, and
 // each door's hinge; TW_DOORS="0.25" starts every leaf that far open (turns).
@@ -2337,7 +2338,7 @@ fn main(args: vector<text>) {
   for i in 0..lq.qd_n { faces_of(lf, lq, i, b, pic_for(p, M_LEAF)); }
   gs.set_tile(dev!, 4, lf);
   println("house {which} of {place}: {b.q.qd_n} quads from hex_edge and hex_roof, {len(b.blocks)} stretches that stop the body");
-  println("W/S (or up/down) walk, A/D (or left/right) turn, as in the game's first-person view; walk into a door to push it, S looking at it to pull it; Space flies (Q/E up and down), F4 marks, Esc ends");
+  println("W/S (or up/down) walk, A/D (or left/right) turn, as in the game's first-person view; walk into a door to push it, Q looking at it to pull it; Space flies (Q/E up and down), F4 marks, Esc ends");
   // where the eye stands: TW_EYE="x y z yaw" (the plan's metres, as a mark gives them), else at the door
   x = b.start.0;
   y = b.start.1;
@@ -2377,6 +2378,7 @@ fn main(args: vector<text>) {
   marks = 0;
   ended = false;
   was_space = false;
+  was_pull = false;
   was_mark = false;
   last = ticks();
   while dev!.poll() {
@@ -2422,9 +2424,6 @@ fn main(args: vector<text>) {
     // its foot away from it, the body steps off
     climbed = false;
     leaves_moved = false;
-    // where the step starts: a pull is judged from where the hand was
-    sx = x;
-    sy = y;
     li = if flying || go == 0.0 { -1 } else { on_ladder(b, x, y, feet) };
     if li >= 0 {
       lp = b.ladders[li]!;
@@ -2491,29 +2490,31 @@ fn main(args: vector<text>) {
         feet = fa;
       }
       ez = feet + EYE;
-      // stepping back with the hand on a leaf (`hand_on`) pulls it: it swings towards the body, open
-      // from behind a shut door, shut from in front of an open one
-      // one hand, one handle: the nearest leaf in hand
-      if go < 0.0 {
-        held = -1;
-        near = HAND + 1.0;
-        for k in 0..len(b.doors) {
-          dd = b.doors[k]!;
-          if dd.z1 <= feet + STEP_UP || dd.z0 >= feet + EYE { continue; }
-          if !hand_on(dd, door_v[k] ?? 0.0, sx, sy, fx, fy) { continue; }
-          kb = leaf_line(dd, door_v[k] ?? 0.0);
-          dl = hex_body::seg_dist(kb.ax, kb.ay, kb.bx, kb.by, sx, sy);
-          if dl < near {
-            near = dl;
-            held = k;
-          }
-        }
-        if held >= 0 {
-          tq = pull_of(b.doors[held]!, door_v[held] ?? 0.0, sx, sy);
-          if tq > 0.05 { door_to[held] = 0.25; } else if tq < -0.05 { door_to[held] = 0.0; }
+    }
+    // Q tapped with the hand on a leaf (`hand_on`) pulls it: it swings towards the body, open from
+    // behind a shut door, shut from in front of an open one; one hand, one handle — the nearest leaf
+    // in hand.  Flying, Q lifts instead.
+    pull = (hand && d.key_down(113)) || hold_key == "q";
+    if pull && !was_pull && !flying {
+      held = -1;
+      near = HAND + 1.0;
+      for k in 0..len(b.doors) {
+        dd = b.doors[k]!;
+        if dd.z1 <= feet + STEP_UP || dd.z0 >= feet + EYE { continue; }
+        if !hand_on(dd, door_v[k] ?? 0.0, x, y, fx, fy) { continue; }
+        kb = leaf_line(dd, door_v[k] ?? 0.0);
+        dl = hex_body::seg_dist(kb.ax, kb.ay, kb.bx, kb.by, x, y);
+        if dl < near {
+          near = dl;
+          held = k;
         }
       }
+      if held >= 0 {
+        tq = pull_of(b.doors[held]!, door_v[held] ?? 0.0, x, y);
+        if tq > 0.05 { door_to[held] = 0.25; } else if tq < -0.05 { door_to[held] = 0.0; }
+      }
     }
+    was_pull = pull;
     // every leaf turns on to where it was sent, hex_body's joint keeping it in its limits; one that
     // would swing into the body stops against it until the body stands clear
     for k in 0..len(b.doors) {
