@@ -213,6 +213,29 @@ const K_LOG = 143;
 /// How much smaller the overlay (the cross in the middle) is than the window, each way.
 const OVER = 4;
 
+/// The second house (owner, 2026-12-04: the left half of a double house in Enschede, "one of my
+/// favorites"): a body SECOND_WIDE along the street and SECOND_DEEP back, two storeys, built from its
+/// cells, its main roof's ridge along the street at SECOND_SLOPE; over its left part a gable
+/// SECOND_GABLE wide and SECOND_GABLE_HIGH over the eaves, its roof stopping at the wall under a stone
+/// top (`hex_draw::gable_kind` coped, M_COPING).  `./house.sh second`.
+const SECOND_WIDE = 9.0;
+const SECOND_DEEP = 7.0;
+const SECOND_SLOPE = 1.1;
+const SECOND_GABLE = 4.3;
+const SECOND_GABLE_HIGH = 3.3;
+const M_COPING = 41;
+/// Its openings on the street, by the middle of each along the front from the left and its width: the
+/// coach-house doors under the gable, the bay window, the front door.
+const SECOND_COACH = -2.15;
+const SECOND_COACH_WIDE = 2.2;
+const SECOND_BAY = 0.95;
+const SECOND_BAY_WIDE = 2.0;
+const SECOND_DOOR = 3.1;
+const SECOND_DOOR_WIDE = 1.0;
+/// The kinds of its openings past the port's (1 a door, 2 a window): coach-house doors, a bay window.
+const GAP_COACH = 3;
+const GAP_BAY = 4;
+
 /// The pictures, by material: indexes into the scene's pictures.
 struct Pics {
   wall: integer,
@@ -608,7 +631,8 @@ struct PartRoof {
   span_b: float
 }
 
-fn part_roof(pt: const hexscene::Part, storey: float) -> PartRoof? {
+// `steep` the roof's slope, or 0 for the demo's: a storey over half the part's short side.
+fn part_roof(pt: const hexscene::Part, storey: float, steep: float) -> PartRoof? {
   if len(pt.xs) != 4 { return null; }
   e0 = ((pt.xs[1] ?? 0.0) - (pt.xs[0] ?? 0.0), (pt.ys[1] ?? 0.0) - (pt.ys[0] ?? 0.0));
   e1 = ((pt.xs[2] ?? 0.0) - (pt.xs[1] ?? 0.0), (pt.ys[2] ?? 0.0) - (pt.ys[1] ?? 0.0));
@@ -625,12 +649,12 @@ fn part_roof(pt: const hexscene::Part, storey: float) -> PartRoof? {
   cy = ((pt.ys[0] ?? 0.0) + (pt.ys[2] ?? 0.0)) * 0.5;
   wall_a = long * 0.5;
   wall_b = short * 0.5;
-  slope = storey / wall_b ?? 1.0;
+  slope = if steep > 0.0 { steep } else { storey / wall_b ?? 1.0 };
   t = hex_way::track_new();
   hex_way::track_straight(t, cx - ux * 1000.0, cy - uy * 1000.0, cx + ux * 1000.0, cy + uy * 1000.0);
   sa = wall_a + ROOF_OVER;
   sb = wall_b + ROOF_OVER;
-  PartRoof { t: t, peak: pt.top + storey, slope: slope, half_long: wall_a,
+  PartRoof { t: t, peak: pt.top + slope * wall_b, slope: slope, half_long: wall_a,
              xs: [cx - ux * sa - vx * sb, cx + ux * sa - vx * sb, cx + ux * sa + vx * sb, cx - ux * sa + vx * sb],
              ys: [cy - uy * sa - vy * sb, cy + uy * sa - vy * sb, cy + uy * sa + vy * sb, cy - uy * sa + vy * sb],
              cx: cx, cy: cy, ux: ux, uy: uy, vx: vx, vy: vy, span_a: sa, span_b: sb }
@@ -902,7 +926,70 @@ fn details_into(q: hex_edge::Quads, tex: vector<Tex>, ds: const vector<hex_draw:
   }
 }
 
-fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) -> Built {
+// The second house: its cells those of its body's rectangle round the origin (`cells_of`), its outline
+// theirs (`hex_draw::shell_of_cells`), its openings on that outline — the street's wall facing south.
+fn second_house(s: const hexscene::Scene) -> hexscene::House {
+  hw = SECOND_WIDE * 0.5;
+  hd = SECOND_DEEP * 0.5;
+  top = 0.3 + 2.0 * s.storey;
+  body = hexscene::House { base: 0.0, floor: 0.3, top: top, xs: [0.0 - hw, hw, hw, 0.0 - hw], ys: [0.0 - hd, 0.0 - hd, hd, hd], gaps: [] };
+  sf = hex_edge::surfaces_new();
+  sh = hex_draw::shell_of_cells(sf, cells_of(body), hex_ground::ground_unit(STEP_M), OUTER_WALL);
+  xs: vector<float> = [for p in sh.sh_outer { p.0 }];
+  ys: vector<float> = [for p in sh.sh_outer { p.1 }];
+  n = len(xs);
+  gaps: vector<hexscene::Gap> = [];
+  // a gap on wall w (from corner w - 1 to corner w) from `at` along it, `wide` wide, at its own heights
+  on = fn(w: integer, kind: integer, at: float, wide: float) -> hexscene::Gap {
+    ax = xs[(w + n - 1) % n ?? 0] ?? 0.0;
+    ay = ys[(w + n - 1) % n ?? 0] ?? 0.0;
+    bx = xs[w] ?? 0.0;
+    by = ys[w] ?? 0.0;
+    l = sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) ?? 1.0;
+    ux = (bx - ax) / l ?? 1.0;
+    uy = (by - ay) / l ?? 0.0;
+    hexscene::Gap { kind: kind, wall: w, ax: ax + ux * (at - wide * 0.5), ay: ay + uy * (at - wide * 0.5), bx: ax + ux * (at + wide * 0.5), by: ay + uy * (at + wide * 0.5) }
+  };
+  for w in 0..n {
+    nm = sh.sh_normal[w] ?? (0.0, 0.0);
+    ax = xs[(w + n - 1) % n ?? 0] ?? 0.0;
+    bx = xs[w] ?? 0.0;
+    ay = ys[(w + n - 1) % n ?? 0] ?? 0.0;
+    by = ys[w] ?? 0.0;
+    l = sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) ?? 1.0;
+    // the street's wall: its openings measured from its left end seen from the street (the west)
+    if nm.1 < -0.9 {
+      west_first = ax < bx;
+      along = fn(x: float) -> float { if west_first { x - ax } else { ax - x } };
+      gaps += [on(w, 1, along(SECOND_DOOR), SECOND_DOOR_WIDE), on(w, GAP_COACH, along(SECOND_COACH), SECOND_COACH_WIDE),
+               on(w, GAP_BAY, along(SECOND_BAY), SECOND_BAY_WIDE)];
+    } else if nm.1 > 0.9 {
+      gaps += [on(w, 2, l * 0.3, 1.2), on(w, 2, l * 0.7, 1.2)];
+    } else {
+      gaps += [on(w, 2, l * 0.5, 1.0)];
+    }
+  }
+  hexscene::House { base: 0.0, floor: 0.3, top: top, xs: xs, ys: ys, gaps: gaps,
+                    parts: [hexscene::Part { xs: xs, ys: ys, top: top, roof: 0 }],
+                    tops: [for _ in 0..n { top }], rims: [for _ in 0..n { 0.0 }] }
+}
+
+// The second house's gable over its street wall: SECOND_GABLE wide over the coach-house doors' middle,
+// SECOND_GABLE_HIGH over the eaves, its roof stopping at the wall, coped in stone; its chimney behind
+// the gable's peak, just under the ridge.
+fn second_gable(ds: vector<hex_draw::Placed>, pr: const PartRoof, sh: const hex_draw::Shell) {
+  n = len(sh.sh_outer);
+  for w in 0..n {
+    nm = sh.sh_normal[w] ?? (0.0, 0.0);
+    if nm.1 > -0.9 { continue; }
+    fy = (sh.sh_outer[w] ?? (0.0, 0.0)).1;
+    ds += [hex_draw::placed(D_GABLE, hex_draw::ON_ROOF, SECOND_COACH, fy, 0.0, nm.0, nm.1, SECOND_GABLE, SECOND_GABLE_HIGH, 0.0, w, M_SHINGLE + 1, M_COPING)];
+    back = SECOND_GABLE_HIGH / pr.slope ?? 0.0;
+    ds += [hex_draw::placed(D_CHIMNEY, hex_draw::ON_ITEM, SECOND_COACH, fy - nm.1 * (back + 0.6), 0.0, 0.0, 1.0, 2.0 * CHIMNEY_HALF, CHIMNEY_OVER, 0.0, -1, M_CHIMNEY, 0)];
+  }
+}
+
+fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, second: boolean) -> Built {
   q = hex_edge::quads_new();
   sf = hex_edge::surfaces_new();
   t = OUTER_WALL;
@@ -934,7 +1021,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   door_mids: vector<(float, float, float)> = [];
   walls = hex_draw::shell_walls(sh);
   ds: vector<hex_draw::Placed> = [];
-  gaps = wider_doors(h);
+  gaps = if second { [for g in h.gaps { g }] } else { wider_doors(h) };
   for gp in gaps {
     id = ids[gp.wall] ?? 0;
     t0 = hex_edge::surf_param(sf, id, gp.ax, gp.ay);
@@ -947,7 +1034,10 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
     if wst < 1 { wst = 1; }
     for st in 0..wst {
       z0 = h.floor + (st as float) * s.storey;
-      if gp.kind == 1 {
+      if gp.kind == GAP_COACH && st > 0 {
+        // over the coach-house doors a window as wide as the room over them takes
+        ds += [hex_draw::placed(D_WINDOW, hex_draw::ON_WALL, mx, my, z0 + SILL, nm.0, nm.1, 1.6, WINDOW_HIGH - SILL, 0.0, gp.wall, M_GLASS, M_FRAME)];
+      } else if gp.kind == 1 || gp.kind == GAP_COACH {
         if st > 0 { continue; }
         ds += [hex_draw::placed(D_DOOR, hex_draw::ON_WALL, mx, my, z0, nm.0, nm.1, wide, DOOR_HIGH, 0.0, gp.wall, M_LEAF, M_FRAME)];
         door_mids += [(mx, my, wide)];
@@ -995,9 +1085,9 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   parts = if len(h.parts) > 0 { h.parts } else { [hexscene::Part { xs: h.xs, ys: h.ys, top: h.top, roof: h.roof }] };
   roof: PartRoof? = null;
   if len(parts) == 1 && hipped((parts[0] ?? hexscene::Part { xs: [], ys: [], top: 0.0, roof: 1 }).roof) {
-    roof = part_roof(parts[0]!, s.storey);
+    roof = part_roof(parts[0]!, s.storey, if second { SECOND_SLOPE } else { 0.0 });
   }
-  if roof != null { roof_details(ds, roof!, door_mids); }
+  if roof != null { if second { second_gable(ds, roof!, sh); } else { roof_details(ds, roof!, door_mids); } }
   // the cellar under the ground floor, and its stair: a slope along the back wall, in the longest
   // stretch of it a room has, falling the wall on its right, 0.9 m short of the stretch's end so its
   // foot is stepped off in the cellar, and 0.8 m from its other end at least, its top walked onto
@@ -1365,7 +1455,7 @@ fn pic_for(p: const Pics, mat: integer) -> integer {
   if mat == M_DOOR_GABLE { return p.door_gable; }
   if mat == M_CHIMNEY { return p.chimney; }
   if mat == M_GABLE_END { return p.wall; }
-  if mat == M_ARCH { return p.stone; }
+  if mat == M_ARCH || mat == M_COPING { return p.stone; }
   if mat == M_TREE_LOW { return p.tree_low; }
   if mat == M_TREE_TOP { return p.tree_top; }
   p.grass
@@ -1702,6 +1792,7 @@ fn what(mat: integer, part: integer) -> text {
   if mat == M_TERRACE { return "flat roof"; }
   if mat == M_PIN { return "a mark's pin"; }
   if mat == M_ARCH { return "window's arch, its {piece}"; }
+  if mat == M_COPING { return "gable's stone top"; }
   if mat == M_TREE_LOW || mat == M_TREE_TOP { return "tree"; }
   "ground"
 }
@@ -1745,23 +1836,25 @@ fn save_frame(dev: const gpu::Device, path: text) -> boolean {
 }
 
 fn main(args: vector<text>) {
-  which = (args[0] ?? "8") as integer ?? 8;
+  // `second`: the second house, the review's own (its storeys the place's)
+  second = (args[0] ?? "") == "second";
+  which = if second { -1 } else { (args[0] ?? "8") as integer ?? 8 };
   place = args[1] ?? "orbury";
   g = game::new_game(".") ?? return;
   s = hexscene::load(file("levels/{place}.hex.json").content() ?? "") ?? return;
-  if which < 0 || which >= len(s.houses) {
-    println("{place} has houses 0 .. {len(s.houses) - 1}");
+  if !second && (which < 0 || which >= len(s.houses)) {
+    println("{place} has houses 0 .. {len(s.houses) - 1}, and the second house (second)");
     return;
   }
-  h = s.houses[which]!;
+  h = if second { second_house(s) } else { s.houses[which]! };
   // the ground the house stands in: "hill" (the default) or "flat"
   ground_name = args[2] ?? "hill";
-  b = build(s, h, ground_name);
+  b = build(s, h, ground_name, second);
   storeys = round((h.top - h.floor) / s.storey ?? 1.0) as integer;
   // the window: through Metal on a Mac (TW_GPU=gl for OpenGL), the whole screen with TW_FULL=1
   on_gpu = env_variable("TW_GPU") ?? "";
   table = if gpu_metal::table() != 0 && on_gpu != "gl" { gpu_metal::table() } else { gpu_gl::table() };
-  title = "house {which} of {place}";
+  title = "{if second { "the second house" } else { "house {which} of {place}" }}";
   dev = if (env_variable("TW_FULL") ?? "") == "1" { gpu::open_fullscreen(table, title) } else { null };
   if !dev { dev = gpu::open(table, 1600, 960, title); }
   if !dev {
@@ -1802,7 +1895,7 @@ fn main(args: vector<text>) {
   lf: vector<single> = [];
   for i in 0..lq.qd_n { faces_of(lf, lq, i, b, pic_for(p, M_LEAF)); }
   gs.set_tile(dev!, 4, lf);
-  println("house {which} of {place}: {b.q.qd_n} quads from hex_edge and hex_roof, {len(b.blocks)} stretches that stop the body");
+  println("{if second { "the second house" } else { "house {which} of {place}" }}: {b.q.qd_n} quads from hex_edge and hex_roof, {len(b.blocks)} stretches that stop the body");
   println("W/S (or up/down) walk, A/D (or left/right) turn, as in the game's first-person view; the mouse looks round (the body turning past the neck); walk into a door to push it, Q looking at it to pull it; Space flies (Q/E up and down), F4 marks, Esc ends");
   // where the body stands: TW_EYE="x y z yaw [pitch]" (the plan's metres, as a mark gives them), else at the door
   me = hex_walk::body_new(b.start.0, b.start.1, 0.0, b.start.2);
