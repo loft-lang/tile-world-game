@@ -87,11 +87,13 @@ const SKY = 0xFF94BFE6;
 const ROOF_SLOPE = 0.8;
 const OVERHANG = 0.45;
 /// The plan: a hall's width between its walls, a room's least width, how far a wall keeps from
-/// the edge of a door or a window it meets, a door's width.
-const HALL = 1.3;
+/// the edge of a door or a window it meets, a door's width — at the original tiles' scale (a tile
+/// 1.5 m): a hall 2 m wide, a door 1.2 (owner, 2026-12-04: the corridor, the stair and the door felt
+/// too narrow; narrow passages are for the game to make, not the house).
+const HALL = 2.0;
 const ROOM_MIN = 2.2;
 const CLEAR = 0.15;
-const DOOR_WIDE = 0.9;
+const DOOR_WIDE = 1.2;
 /// The most the body moves in one step of a walk: less than its half width, so no wall is passed
 /// between two looks at it.
 const SUB = 0.05;
@@ -150,7 +152,7 @@ const M_ATTIC = 37;
 /// metre, this wide with the wall on its open side; a rail's height and thickness.
 const CELLAR = 2.4;
 const STAIR_FALL = 0.7;
-const STAIR_WIDE = 1.0;
+const STAIR_WIDE = 1.5;
 const STAIR_SIDE = 0.1;
 const RAIL = 0.9;
 const RAIL_THICK = 0.05;
@@ -419,9 +421,51 @@ fn clear_from(spans: const vector<(float, float)>, x: float, margin: float, dir:
 
 // Where the openings of wall `wall` lie in the plan's measure: along (`along`) or into (`!along`)
 // the house from (ox, oy), the plan's corner at the front's start.
-fn spans_on(h: const hexscene::House, wall: integer, ox: float, oy: float, dx: float, dy: float) -> vector<(float, float)> {
-  out: vector<(float, float)> = [];
+// The house's openings with every door across two of its wall's spaces (owner, 2026-12-04: the door
+// entering the hall in its middle, wider): the port's door is one space (a hex's edge), so it takes the
+// next one along — towards the wall's middle, or the other way where that one is another opening's.
+fn wider_doors(h: const hexscene::House) -> vector<hexscene::Gap> {
+  out: vector<hexscene::Gap> = [];
+  n = len(h.xs);
   for gp in h.gaps {
+    if gp.kind != 1 { out += [gp]; continue; }
+    // the wall's middle: wall i runs from corner i - 1 to corner i
+    ax = h.xs[(gp.wall + n - 1) % n ?? 0] ?? 0.0;
+    ay = h.ys[(gp.wall + n - 1) % n ?? 0] ?? 0.0;
+    bx = h.xs[gp.wall] ?? 0.0;
+    by = h.ys[gp.wall] ?? 0.0;
+    dx = gp.bx - gp.ax;
+    dy = gp.by - gp.ay;
+    mx = (gp.ax + gp.bx) * 0.5;
+    my = (gp.ay + gp.by) * 0.5;
+    toward_b = ((ax + bx) * 0.5 - mx) * dx + ((ay + by) * 0.5 - my) * dy > 0.0;
+    wider = fn(on_b: boolean) -> hexscene::Gap {
+      if on_b { hexscene::Gap { kind: gp.kind, wall: gp.wall, ax: gp.ax, ay: gp.ay, bx: gp.bx + dx, by: gp.by + dy } }
+      else { hexscene::Gap { kind: gp.kind, wall: gp.wall, ax: gp.ax - dx, ay: gp.ay - dy, bx: gp.bx, by: gp.by } }
+    };
+    clear = fn(g: hexscene::Gap) -> boolean {
+      ok = true;
+      // inside its wall, and over no other opening of it
+      for e in [(g.ax, g.ay), (g.bx, g.by)] {
+        if (e.0 - ax) * (bx - ax) + (e.1 - ay) * (by - ay) < 0.0 || (e.0 - bx) * (ax - bx) + (e.1 - by) * (ay - by) < 0.0 { ok = false; }
+      }
+      for o in h.gaps {
+        if o.wall != g.wall || (o.ax == gp.ax && o.ay == gp.ay) { continue; }
+        om = ((o.ax + o.bx) * 0.5, (o.ay + o.by) * 0.5);
+        if (om.0 - g.ax) * (g.bx - g.ax) + (om.1 - g.ay) * (g.by - g.ay) > 0.0 && (om.0 - g.bx) * (g.ax - g.bx) + (om.1 - g.by) * (g.ay - g.by) > 0.0 { ok = false; }
+      }
+      ok
+    };
+    first = wider(toward_b);
+    second = wider(!toward_b);
+    out += [if clear(first) { first } else if clear(second) { second } else { gp }];
+  }
+  out
+}
+
+fn spans_on(gaps: const vector<hexscene::Gap>, wall: integer, ox: float, oy: float, dx: float, dy: float) -> vector<(float, float)> {
+  out: vector<(float, float)> = [];
+  for gp in gaps {
     if gp.wall != wall { continue; }
     a = (gp.ax - ox) * dx + (gp.ay - oy) * dy;
     b = (gp.bx - ox) * dx + (gp.by - oy) * dy;
@@ -436,7 +480,7 @@ fn spans_on(h: const hexscene::House, wall: integer, ox: float, oy: float, dx: f
 // one the door is in.  Every wall keeps clear of the doors and windows of the walls it meets.
 // A rectangle only: any other outline is left one room (owner, 2026-12-03: normal rooms, not
 // the port's).  `front` is the door's wall, `mid` the door's middle, `t` the inner walls' thickness.
-fn plan(h: const hexscene::House, ns: const vector<(float, float)>, inner: const vector<(float, float)>,
+fn plan(gaps: const vector<hexscene::Gap>, ns: const vector<(float, float)>, inner: const vector<(float, float)>,
         front: integer, mid: (float, float), t: float) -> vector<Partition> {
   out: vector<Partition> = [];
   n = len(inner);
@@ -455,9 +499,9 @@ fn plan(h: const hexscene::House, ns: const vector<(float, float)>, inner: const
   ht = t * 0.5;
   door = (mid.0 - p0.0) * ux + (mid.1 - p0.1) * uy;
   // the openings each wall a partition meets: the front's and the back's along it, the sides' into it
-  fronts = spans_on(h, front, p0.0, p0.1, ux, uy) + spans_on(h, (front + 2) % n ?? 0, p0.0, p0.1, ux, uy);
-  left_side = spans_on(h, (front + n - 1) % n ?? 0, p0.0, p0.1, wx, wy);
-  right_side = spans_on(h, (front + 1) % n ?? 0, p0.0, p0.1, wx, wy);
+  fronts = spans_on(gaps, front, p0.0, p0.1, ux, uy) + spans_on(gaps, (front + 2) % n ?? 0, p0.0, p0.1, ux, uy);
+  left_side = spans_on(gaps, (front + n - 1) % n ?? 0, p0.0, p0.1, wx, wy);
+  right_side = spans_on(gaps, (front + 1) % n ?? 0, p0.0, p0.1, wx, wy);
   // a point of the plan: s along the front, d into the house
   at = fn(s: float, d: float) -> (float, float) { (p0.0 + ux * s + wx * d, p0.1 + uy * s + wy * d) };
   // a wall from front to back at s, its doors (d from, d to), opening away from `toward`
@@ -720,7 +764,7 @@ fn part_roof(pt: const hexscene::Part, storey: float) -> PartRoof? {
 // tile wide and half a tile high (`hex_draw::gable_kind`); a chimney a cell and a half in from the
 // roof's first end, just under the ridge on the slope the first door is under, an item on the roof
 // (`hex_draw::chimney_kind`).
-fn roof_details(ds: vector<hex_draw::Placed>, pr: const PartRoof, doors: const vector<(float, float)>) {
+fn roof_details(ds: vector<hex_draw::Placed>, pr: const PartRoof, doors: const vector<(float, float, float)>) {
   wall_b = pr.span_b - ROOF_OVER;
   front_side = 1.0;
   first = true;
@@ -730,8 +774,10 @@ fn roof_details(ds: vector<hex_draw::Placed>, pr: const PartRoof, doors: const v
     if (if db < 0.0 { 0.0 - db } else { db }) < wall_b - 0.2 { continue; }
     sd = if db > 0.0 { 1.0 } else { -1.0 };
     if first { front_side = sd; first = false; }
+    // a tile wide, or wider over a wider door, as steep
+    gw = if dm.2 + 0.5 > TILE { dm.2 + 0.5 } else { TILE };
     ds += [hex_draw::placed(D_GABLE, hex_draw::ON_ROOF, pr.cx + pr.ux * da + pr.vx * sd * wall_b, pr.cy + pr.uy * da + pr.vy * sd * wall_b,
-                            0.0, pr.vx * sd, pr.vy * sd, TILE, DOOR_GABLE, ROOF_OVER, -1, M_SHINGLE + 1, 0)];
+                            0.0, pr.vx * sd, pr.vy * sd, gw, DOOR_GABLE * gw / TILE ?? DOOR_GABLE, ROOF_OVER, -1, M_SHINGLE + 1, 0)];
   }
   if pr.half_long >= TILE {
     ca = 0.0 - pr.half_long + 1.5 * TILE;
@@ -1131,10 +1177,11 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   have_door = false;
   door_wall = -1;
   door_mid = (0.0, 0.0);
-  door_mids: vector<(float, float)> = [];
+  door_mids: vector<(float, float, float)> = [];
   walls: vector<hex_draw::DetailWall> = [for i in 0..n { hex_draw::DetailWall { dw_surf: ids[i] ?? 0, dw_thick: t } }];
   ds: vector<hex_draw::Placed> = [];
-  for gp in h.gaps {
+  gaps = wider_doors(h);
+  for gp in gaps {
     id = ids[gp.wall] ?? 0;
     t0 = hex_edge::surf_param(sf, id, gp.ax, gp.ay);
     t1 = hex_edge::surf_param(sf, id, gp.bx, gp.by);
@@ -1149,7 +1196,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
       if gp.kind == 1 {
         if st > 0 { continue; }
         ds += [hex_draw::placed(D_DOOR, hex_draw::ON_WALL, mx, my, z0, nm.0, nm.1, wide, DOOR_HIGH, 0.0, gp.wall, M_LEAF, M_FRAME)];
-        door_mids += [(mx, my)];
+        door_mids += [(mx, my, wide)];
         if !have_door {
           // stand 4 m out from the door, looking at it
           start = (mx + nm.0 * 4.0, my + nm.1 * 4.0, atan2(0.0 - nm.0, 0.0 - nm.1) * 180.0 / PI);
@@ -1165,7 +1212,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
     }
   }
   // the rooms: the plan's walls, a storey high on every floor, each door on them a detail too
-  plans = plan(h, ns, inner, door_wall, door_mid, INNER_WALL);
+  plans = plan(gaps, ns, inner, door_wall, door_mid, INNER_WALL);
   inner_walls: vector<(integer, float, float, float)> = [];
   for st in 0..storeys {
     z0 = h.floor + (st as float) * s.storey;
@@ -1197,8 +1244,8 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   }
   if roof != null { roof_details(ds, roof!, door_mids); }
   // the cellar under the ground floor, and its stair: a slope along the back wall, in the longest
-  // stretch of it a room has, falling the wall on its right, a metre short of the stretch's end so its
-  // foot is stepped off in the cellar and its top walked onto from the room
+  // stretch of it a room has, falling the wall on its right, 0.9 m short of the stretch's end so its
+  // foot is stepped off in the cellar, and 0.8 m from its other end at least, its top walked onto
   cellar = h.floor - CELLAR;
   run = CELLAR / STAIR_FALL ?? 3.0;
   if door_wall >= 0 && n == 4 {
@@ -1223,8 +1270,8 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
       c1 = (cuts[k + 1] ?? 0.0) - INNER_WALL * 0.5;
       if c1 - c0 > best.1 - best.0 { best = (c0, c1); }
     }
-    top_at = best.1 - 1.0 - run;
-    if top_at >= best.0 + 0.9 {
+    top_at = best.1 - 0.9 - run;
+    if top_at >= best.0 + 0.8 {
       sx = ba.0 + fall.0 * top_at - nb.0 * STAIR_WIDE * 0.5;
       sy = ba.1 + fall.1 * top_at - nb.1 * STAIR_WIDE * 0.5;
       ds += [hex_draw::placed(D_STAIR, hex_draw::ON_GROUND, sx, sy, h.floor, fall.0, fall.1, STAIR_WIDE, CELLAR, run, -1, M_STAIR, M_FLOOR_EDGE)];
