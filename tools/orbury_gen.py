@@ -1,7 +1,7 @@
 # Orbury's layout as code: writes levels/orbury.json's intent (the stream's course, the terraces'
 # bending fronts, the roads, the houses placed between them, the inn, the foliage).  Run from the
 # repository's root, then fill the place in from its intent:
-#   python3 tools/orbury_gen.py levels/orbury.json && loft --lib libs tools/fill.loft orbury
+#   python3 tools/orbury_gen.py levels/orbury.json && loft tools/fill.loft orbury
 # The intent in levels/orbury.json is what the game and the editor read; this is how it is made.
 # Copyright (c) 2026 Jurjen Stellingwerff
 # SPDX-License-Identifier: LGPL-3.0-or-later

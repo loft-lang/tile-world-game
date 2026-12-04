@@ -1,0 +1,41 @@
+[package]
+version = "0.1.0"
+loft = ">=2026.11.20261121"
+description = "A traversal-puzzle game on the tile_world library."
+license = "LGPL-3.0-or-later"
+
+[dependencies]
+tile_world = ">=0.14.1"
+hex_grid = ">=0.1.4"
+hex_field = ">=0.1.13"
+hex_form = ">=0.1.9"
+hex_place = ">=0.1.7"
+# hex_ground comes through tile_world.  Declared here it hides the house review's newer copy
+# (`--lib libs`, house.sh): loft compiles the pinned one.  Declare it again once
+# hex_ground 0.1.5 is in the registry.
+hex_shape = ">=0.1.10"
+hex_draw = ">=0.1.10"
+hex_way = ">=0.1.7"
+hex_edge = ">=0.2.7"
+hex_roof = ">=0.1.10"
+audio = ">=0.2.8"
+input = ">=0.3.1"
+screen = ">=0.2.2"
+tiles = ">=0.7.2"
+imaging = ">=0.5.6"
+graphics = ">=0.14.4"
+gridmesh = ">=0.2.8"
+gpu = ">=0.4.3"
+gpu_gl = ">=0.3.6"
+gpu_metal = ">=0.2.3"
+gpu_vulkan = ">=0.2.4"
+gpu_record = ">=0.3.1"
+gpu_host = ">=0.1.1"
+gpu_paint = ">=0.2.1"
+scene3d = ">=0.6.2"
+mesh3d = ">=0.1.5"
+glb = ">=0.1.8"
+web = ">=0.5.0"
+server = ">=0.8.0"
+# `lib/raster3d/` is the game's unpublished local library, discovered automatically from `lib/`
+# (PACKAGES.md § Resolution order).

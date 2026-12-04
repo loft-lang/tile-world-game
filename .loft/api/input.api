@@ -1,0 +1,159 @@
+# input 0.3.3 — public API surface
+# generated from /Users/Jurjen/.loft/registry/input-0.3.3
+# use it with: use input::*;
+
+## src/input.loft
+
+// Mouse-button bitmask values (as `Window.mouse_buttons` reports them).
+pub const MB_LEFT = 1
+
+pub const MB_RIGHT = 2
+
+pub const MB_MIDDLE = 4
+
+// One named action: "jump" → [KEY_SPACE, KEY_UP] (any of the listed
+// keys triggers the action).  An empty `ab_keys` is degenerate but
+// valid — the action will simply never fire.
+pub struct ActionBinding {
+  const ab_name: text,
+  const ab_keys: vector<integer>,
+}
+
+// One named axis: pair of (negative key, positive key) → -1.0 / 0.0
+// / +1.0.  If both are down simultaneously the axis reads 0.0 (they
+// cancel) — same convention as Unity / Godot's built-in axis pairs.
+pub struct AxisBinding {
+  const ax_name: text,
+  const ax_neg: integer,
+  const ax_pos: integer,
+}
+
+// Full binding set — game code constructs this once and passes it
+// into `input_new`.  Re-binding at runtime: mutate this struct in
+// place (or build a new one) and call `input_set_bindings`.
+pub struct Bindings {
+  const bnd_actions: vector<ActionBinding>,
+  const bnd_axes: vector<AxisBinding>,
+}
+
+// Abstract input state.  Fields are documented but considered
+// opaque — query via the `is_action_*` / `get_axis` / `mouse_*`
+// functions below.
+// 
+// `is_keys_now[i]` is true if key code `i` is currently down;
+// `is_keys_prev[i]` holds the same flag from the previous tick so
+// edge detection compares the two.  Mouse buttons are a bitmask
+// (`MB_LEFT | MB_RIGHT | …`).
+pub struct InputState {
+  is_bindings: Bindings,
+  const is_keys_now: vector<boolean>,
+  const is_keys_prev: vector<boolean>,
+  is_mouse_x: float,
+  is_mouse_y: float,
+  is_mouse_buttons_now: integer,
+  is_mouse_buttons_prev: integer,
+  is_mouse_wheel: integer,
+}
+
+// Construct an `InputState` from a `Bindings` set.  Both key tables
+// start fully released; the first call to `input_tick` populates
+// `is_keys_now` (and `is_keys_prev` stays all-false, so any key down
+// on the first tick fires its `just_pressed` edge — the documented
+// "first frame counts as a transition" semantics).
+pub fn input_new(b: Bindings) -> InputState
+
+// Replace the binding set on a live state (e.g. after the player
+// remaps keys in a settings menu).  Does NOT clear the key tables —
+// in-flight key presses survive the rebind so a remap doesn't
+// strand an already-held key.
+// Example: @INP-004
+pub fn input_set_bindings(self: &InputState, b: Bindings)
+
+// Refresh state for one tick from window `w`.  Reads `w.key_down` for
+// every key code the current bindings name (only the keys the game cares
+// about, not a 256-key sweep), and the pointer and its buttons.  The
+// wheel is the sum of the `Wheel` deltas in `events` — the frame's
+// events, which the caller takes with `w.events()` after `w.poll()` and
+// keeps for its own use; input never takes them from the window.
+// Example: @INP-001
+pub fn input_tick(self: &InputState, w: const Window, events: const vector<Event>)
+
+// Start reading the machine's own keys: the Tanmatsu's keyboard, or the
+// terminal this program runs in (put in raw mode — no echo, no line
+// buffering — until `device_close` or the program ends).  False where the
+// machine has none: no terminal on stdin, or a browser build.
+pub fn device_open() -> boolean
+
+// Give the terminal back as it was.
+pub fn device_close()
+
+// Hand the key source bytes as if they were typed on a terminal: `w` is
+// 119, Enter is 13, an arrow is ESC `[` A / B / C / D (27, 91, 65 for Up).
+// They count on the next `input_tick_device`.  For tests and replays; it
+// works with no terminal at all.
+pub fn device_feed(bytes: const vector<u8>)
+
+// Refresh state for one tick from the machine's own keys, as `input_tick`
+// does from a graphics window.  The Tanmatsu reports which keys are held;
+// a terminal reports key PRESSES, so there a key is down for the tick its
+// press arrived in and again on each of the terminal's repeats while it is
+// held.  The mouse reads as untouched.
+pub fn input_tick_device(self: &InputState)
+
+// Advance state from a caller-supplied snapshot instead of polling
+// `graphics`.  Used by tests (no GL context) and by network replay
+// / record-playback systems.  `keys` length is clamped to KEY_MAX;
+// out-of-range entries are ignored.
+// Example: @INP-001
+pub fn input_tick_from_state( self: &InputState, keys: const vector<boolean>, mx: float, my: float, mbtn: integer, wheel: integer )
+
+// True if key `key` (a graphics key code, `KEY_W`, ...) is down this tick,
+// bound or not — for a key a game reads directly.  A code outside 0 ..
+// 255 is never down.
+pub fn is_key_down(self: const InputState, key: integer) -> boolean
+
+// True if ANY of the action's bound keys is currently down.
+// Example: @INP-002
+pub fn is_action_pressed(self: const InputState, action: text) -> boolean
+
+// True for exactly one tick: the moment any of the action's bound
+// keys transitions from up to down.  If multiple bound keys all
+// transition on the same tick it still fires once.
+// Example: @INP-001
+pub fn is_action_just_pressed(self: const InputState, action: text) -> boolean
+
+// True for exactly one tick: the moment any of the action's bound
+// keys transitions from down to up.
+// Example: @INP-001
+pub fn is_action_just_released(self: const InputState, action: text) -> boolean
+
+// Read an axis pair: -1.0 if only `ax_neg` is down, +1.0 if only
+// `ax_pos` is down, 0.0 if neither or both.  Unknown axis name
+// returns 0.0.
+// Example: @INP-002
+pub fn get_axis(self: const InputState, axis: text) -> float
+
+// Mouse position — pixels from the top-left of the window
+// (as `Window.mouse_x` / `mouse_y` report it).
+pub fn mouse_x(self: const InputState) -> float
+
+// The pointer's y this frame, the companion of `mouse_x`.
+pub fn mouse_y(self: const InputState) -> float
+
+// True if the given mouse button (`MB_LEFT` / `MB_RIGHT` / `MB_MIDDLE`)
+// is currently down.  Pass the constant, not a bitmask of multiple.
+// Example: @INP-003
+pub fn mouse_button_down(self: const InputState, button: integer) -> boolean
+
+// True for exactly one tick — the moment the button transitions
+// from up to down.
+// Example: @INP-003
+pub fn mouse_button_just_pressed(self: const InputState, button: integer) -> boolean
+
+// True for exactly one tick — the moment the button transitions
+// from down to up.
+pub fn mouse_button_just_released(self: const InputState, button: integer) -> boolean
+
+// The scroll-wheel delta of this tick — positive = scroll up, one per
+// notch: the sum of the `Wheel` events handed to `input_tick`.
+pub fn mouse_wheel(self: const InputState) -> integer

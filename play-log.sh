@@ -12,9 +12,9 @@
 # the same log goes to the developer console.
 set -eu
 cd "$(dirname "$0")"
-LOFT=${LOFT:-$HOME/workspace/loft/target/release/loft}
+LOFT=${LOFT:-loft}
 mkdir -p logs
 log="logs/play-$(date +%Y%m%d-%H%M%S).log"
 echo "play log: $log"
-TW_LOG="$log" "$LOFT" --native --lib libs main.loft
+TW_LOG="$log" "$LOFT" --native main.loft
 echo "play log written: $log"

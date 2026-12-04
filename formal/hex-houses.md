@@ -425,7 +425,7 @@ Over boxes (5 × 4, 3 × 2, 2 × 2), two L's, a T and a U at the twelve angles (
 
 ## Guarded by
 
-`tests/hexhouses.loft`, over boxes, two L's, a T and a U at all twelve angles (`loft --lib libs
+`tests/hexhouses.loft`, over boxes, two L's, a T and a U at all twelve angles (`loft
 --tests tests/hexhouses.loft`):
 
 | Rule | Test |

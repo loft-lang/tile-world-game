@@ -433,9 +433,7 @@ fn give(v: FixedView, g: const game::Game) {
   ts = g.look.tile_size;
   if v.scratch == 0 { v.scratch = tiles::surface(ts, ts) ?? 0; }
   while v.given < len(v.sprites) {
-    // `rect`, not `clear`: on the interpreter `tiles::clear` reaches tile_world's native of the
-    // same name (loft#2510).
-    tiles::rect(v.scratch, 0, 0, ts, ts, raster3d::NONE);
+    tiles::clear(v.scratch, raster3d::NONE);
     theme::put(v.scratch, v.sprites[v.given] ?? 0, 0, 0, 0);
     e_picture(v, tiles::pixels(v.scratch, ts, ts));
     v.given += 1;

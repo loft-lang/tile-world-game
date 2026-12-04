@@ -2,8 +2,8 @@
 // across a larger empty terrain, the hex grid showing; then a gallery of other shapes (boxes, an
 // L, a T, a U) at 0°, 30°, 60° and 90°, each with its walls drawn from its cells alone.  As JSON for tools/hexhouses.py to draw into hexhouses.html.
 //
-//   loft --lib libs tools/hexhouses.loft > build/hexhouses.json && python3 tools/hexhouses.py
-//   loft --lib libs tools/hexhouses.loft outline > build/hexhouses2.json &&
+//   loft tools/hexhouses.loft > build/hexhouses.json && python3 tools/hexhouses.py
+//   loft tools/hexhouses.loft outline > build/hexhouses2.json &&
 //     python3 tools/hexhouses.py build/hexhouses2.json hexhouses2.html outline
 //
 // With `outline` the editor turns a house to 30° by its drawn outline moved as a whole instead of

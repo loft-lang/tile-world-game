@@ -3,7 +3,7 @@
 // game draws it.  What the CPU's 3D view shows, checked by eye without a window; and checked
 // against the same moment built fresh (`fixedview::differs_from_fresh`), which must not differ.
 //
-//   loft --lib libs tools/fixedshot.loft PLACE OUT.png [MOVES [change] [night] [gpu] [town]]
+//   loft tools/fixedshot.loft PLACE OUT.png [MOVES [change] [night] [gpu] [town]]
 //
 // PLACE is a file in levels/ (without `.json`); OUT a path from this directory (tools/) or a full
 // one; MOVES letters as TW_MOVES takes them (`w` `a` `s` `d`), one step every eight frames.  `night`
@@ -95,7 +95,7 @@ fn main() {
     if (args[a] ?? "") == "town" { town = true; }
   }
   if place == "" || out == "" {
-    println("usage: loft --lib libs tools/fixedshot.loft PLACE OUT.png [MOVES]");
+    println("usage: loft tools/fixedshot.loft PLACE OUT.png [MOVES]");
     exit(1);
   }
   m = game::new_game("..");

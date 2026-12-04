@@ -14,6 +14,9 @@
 # flies (Q/E up and down, through walls), Esc ends.  F4 marks the place under the mouse pointer (or
 # the cross in the middle): a red pin there, and a MARK line saying what it is, in the play log
 # (logs/house-<date>.log) and house-marks.txt; F9 echoes the log on the terminal.
+# libs/ (not committed) holds the libraries newer than the registry's: hex_draw, hex_edge, hex_roof,
+# hex_ground and hex_way from loft-libs-world's main, e.g.
+#   git -C ../loft-libs-world archive origin/main hex_draw hex_edge hex_roof hex_ground hex_way | tar -x -C libs
 set -eu
 cd "$(dirname "$0")"
 LOFT=${LOFT:-loft}

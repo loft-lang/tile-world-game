@@ -6,7 +6,7 @@
 //   2. each new tile beside the Kenney tile it must match: the stick and the torches by the
 //      staff and the sword, the barrel by the chest, the sockets on the wall's bricks beside
 //      Kenney's banner, the horse by the rat.
-//   loft --lib libs tools/present.loft     writes assets/sheets/tile-world-presentation.png
+//   loft tools/present.loft     writes assets/sheets/tile-world-presentation.png
 use imaging;
 
 const TILE = 16;

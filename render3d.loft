@@ -137,7 +137,8 @@ fn program() -> gpu::Program {
     instance: [],
     block: [gpu::MAT4, gpu::F4, gpu::F4],
     textures: 1,
-    sources: [gpu::source("glsl-330", VERTEX_GLSL, FRAGMENT_GLSL), gpu::source("msl", VERTEX_MSL, FRAGMENT_MSL)],
+    sources: [gpu::source("glsl-330", VERTEX_GLSL, FRAGMENT_GLSL), gpu::source("msl", VERTEX_MSL, FRAGMENT_MSL),
+              gpu::source("record", "", "")],
   }
 }
 
@@ -1126,8 +1127,12 @@ fn hex_draw(v: View3D, gl: Gl, ex: float, ez: float, fogd: float) {
     d = sqrt(dx * dx + dz * dz);
     if d - grp.radius > reach { continue; }
     if dx * fx + dz * fz < -grp.radius { continue; }
-    gl.dev.vertices(gl.hex[grp.slot]!);
-    gl.dev.draw(0, gl.hex[grp.slot]!.floats() / 8);
+    buf = gl.hex[grp.slot]!;
+    cnt = buf.floats() / 8 ?? 0;
+    if cnt > 0 {
+      gl.dev.vertices(buf);
+      gl.dev.draw(0, cnt);
+    }
   }
 }
 
@@ -2067,6 +2072,12 @@ fn save_frame(gl: Gl, path: text) -> boolean {
     img.data += [imaging::Pixel { r: (p >> 16) & 255, g: (p >> 8) & 255, b: p & 255, a: 255 }];
   }
   img.save_png(path)
+}
+
+/// What the backend refused on the device, for a check (`gpu_record`).
+pub fn refusals(gpu: const Gpu) -> vector<text> {
+  if len(gpu.gls) == 0 { return []; }
+  gpu.gls[0]!.dev.refusals()
 }
 
 // The hearts and the note over the view, on the game's surface and in its units: the note at the

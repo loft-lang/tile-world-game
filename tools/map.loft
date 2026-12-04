@@ -1,7 +1,7 @@
 // A picture of a whole place: every layer, in full light, as the game draws it, stitched from
 // views into one PNG — how the drawing kit's shapes (intent.loft) are checked by eye.
 //
-//   loft --lib libs tools/map.loft PLACE OUT.png [SCALE]
+//   loft tools/map.loft PLACE OUT.png [SCALE]
 //
 // PLACE is a file in levels/ (without `.json`); SCALE, the picture's pixels per pixel (2).
 use tile_world;
@@ -16,7 +16,7 @@ fn main() {
   out = args[1] ?? "map.png";
   scale = (args[2] ?? "2") as integer ?? 2;
   if place == "" {
-    println("usage: loft --lib libs tools/map.loft PLACE OUT.png [SCALE]");
+    println("usage: loft tools/map.loft PLACE OUT.png [SCALE]");
     exit(1);
   }
   m = game::new_game("..");

@@ -1,7 +1,7 @@
 // The first climb on whatever this machine has: a desktop window (screen, X11), or a device
 // display.  The keys come from the screen's window where it has them, and from the machine's
 // own keyboard (input) where it does not — a question asked of the machine, not a platform
-// branch.  Run: loft --lib libs main.loft
+// branch.  Run: loft --native main.loft
 use game;
 use screen;
 use tiles;

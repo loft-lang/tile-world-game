@@ -1,5 +1,14 @@
 # Handoff — the tile_world game, its libraries, and the loft work around them
 
+## State on 2026-11-29 (loft 2026-12 upgrade)
+
+- **Root `loft.toml` and `loft.lock` replace `fetch-libs.sh`:** all upstream libraries (`tile_world 0.14.1`, `gpu 0.4.3`, `gpu_gl 0.3.6`, `gpu_metal 0.2.3`, `gpu_vulkan 0.2.4`, `gpu_record 0.3.1`, `gpu_host 0.1.1`, `scene3d 0.6.2`, `screen 0.2.2`, `tiles 0.7.2`, `audio 0.2.8`, `input 0.3.1`, `graphics 0.14.4`, `imaging 0.5.6`, `gridmesh 0.2.8`, `mesh3d 0.1.5`, `glb 0.1.8`, `web 0.5.0`, `server 0.8.0`, and the `hex_*` suite) resolve from the loft registry via `loft install`; `lib/raster3d` lives under `lib/` where `loft` discovers project-local packages automatically.  `play-log.sh`, `play-web.sh`, `checks/playlog.sh`, and `bench/run.sh` default `LOFT` to `loft` and drop `--lib libs` and redundant `--native-c` flags.
+- **Closed November `loft#` blockers unwound:**
+  - `loft#2507` & `loft#2510` (interpreter library symbol collision): resolved on `main`; `tiles::clear` is restored in `tools/scene3d.loft` and `fixedview.loft`.
+  - `loft#2509` (renamed inner loop locals): resolved on `main`; `render3d.loft` restores `l`.
+  - `loft#2508` (ARM64 >8th narrow C argument), `loft#2489` (7 `*_doc = json_parse(..)` locals), `loft#2494` (`intent.loft` `hall_rooms` side-as-int tuple workaround), `loft#2492`, `loft#2404`, `loft#2265`, `loft#2234`, `loft#2222`, and `loft#2219`: all closed on `main`; workarounds and `repro/` directories removed.
+- **Step L8 (`HANDOFF_FROM_LOFT.md` § 4):** `render3d.loft` is ported from `graphics::Window`/`Shader`/`GpuMesh` onto `gpu` + `gpu_host` (with `"glsl-330"`, `"msl"`, `"spirv"`, and `"record"` sources, two pipelines, one uniform block, device-window key merging on desktop/X11, and a headless `gpu_record` check in `checks/view3d.loft`), and `main.loft` / `fixedview.loft` open GPU devices through `gpu_host` instead of naming `gpu_gl` directly.
+
 ## State on 2026-11-15
 
 **The fixed camera on a CPU, its movements checked** (owner, the same day: develop @PLN218's
@@ -420,19 +429,9 @@ Another session fixed it on loft `main` (#2218); a rerun of the CI went green.
 The "unreleased work" check stays red on loft-libs-graphics until imaging 0.5.0 and tiles are
 published.  It is not a required check.  Publishing waits for the owner's go.
 
-## Open loft issues of this work
+## Closed loft issues of this work (resolved on `main` for 2026-12)
 
-- **loft#2222** (fixed-pending-merge, on `tuxedo-pln204-int32` @ `72602f4b6`): the value-record
-  pass took time cubic in a function's record temporaries, so mesh3d's `cube()` never compiled
-  and any program using `graphics` with its libraries compiled could stall in `parse`.  Verified:
-  a side-by-side cross-check of old and new answers over 2903 corpus programs (59611 questions,
-  no disagreement), `tests/value_record.rs`, `make rewrite-census`, both clippy legs.  Guard:
-  `tests/scripts/a-function-of-many-record-temporaries-compiles-in-seconds.loft`.  Not run:
-  the full `make ci` gate.  It reaches `main` only through a PR, which the owner opens.
-- **loft#2219** (fixed-pending-merge, by another session on `tuxedo-pr2218-next`):
-  `x = f() ?? return;` in a loop corrupts a returned struct's nested hash from the second
-  iteration.  Until it reaches `main`, the game unwraps with `if !m { return; }` first.
-- loft#2215 and loft#2216: on `main` (#2218).
+- **loft#2507**, **loft#2508**, **loft#2509**, **loft#2510**, **loft#2489**, **loft#2492**, **loft#2494**, **loft#2404**, **loft#2265**, **loft#2234**, **loft#2222**, **loft#2219**, **loft#2215**, and **loft#2216**: all merged and closed on `main`; workarounds unwound in the 2026-12 upgrade above.
 
 ## The game, as it stands
 
