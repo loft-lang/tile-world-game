@@ -92,9 +92,10 @@ blend round it clear of the house's seat; it stands on its skids.  `TW_DETAILS=1
 
 It stops the walk as everything drawn does, so the walk goes round it; outside the house the feet
 take the ground or what the vehicle draws facing up, whichever a step reaches.  The deck stands 0.44
-over its ground, under the walk's step (0.45).  At house 8 of Orbury, parked at (70.43, -65.91) on
-ground 0.13, `TW_PATH="73.2,-66.3 70.43,-66.3 70.43,-66.9"` steps onto it from the side and down into
-the cockpit (0.13 + its floor 0.23).  Q with the
+over its levelled ground, a centimetre under the walk's step (0.45): where the ground beside the patch
+falls by more, the deck is a climb, and the walk stops at it.  At house 8 of Orbury
+`TW_PATH="73.6,-65.6 71.2,-65.6 70.43,-66.4"` steps onto the deck from the side (0.59) and down into
+the cockpit (0.38); nearer the nose the ground beside it lies a centimetre lower and the walk stops.  Q with the
 eye on the cap close by sends it open (`open` turns) or shut; it swings at the walk's leaf pace on a
 tile of its own.  `TW_CANOPY=0.3` starts it open.
 
