@@ -13,8 +13,8 @@
 # The game's first-person keys: W/up walk forward, S/down back, A/left and D/right turn; the mouse
 # looks round, turning the body too once the head is turned as far as a neck goes.  Walking into
 # a door pushes it open; Q with the eye on it close by pulls it.  Space
-# flies (Q/E up and down, through walls), Esc ends.  F4 marks the place under the mouse pointer (or
-# the cross in the middle): a red pin there, and a MARK line saying what it is, in the play log
+# flies (Q/E up and down, through walls), Esc ends.  F4 marks the place under the cross in the
+# middle: a red pin there, and a MARK line saying what it is, in the play log
 # (logs/house-<date>.log) and house-marks.txt; F9 echoes the log on the terminal.
 # libs/ (not committed) holds the libraries newer than the registry's: hex_draw, hex_edge, hex_roof,
 # hex_ground, hex_way and hex_body from loft-libs-world's main, e.g.

@@ -2245,8 +2245,7 @@ fn pin(q: hex_edge::Quads, x: float, y: float, z: float) {
   }
 }
 
-// The overlay: clear, with a small cross in its middle where F4 points when the pointer is not
-// in the window.
+// The overlay: clear, with a small cross in its middle: where the eye is aimed, and where F4 points.
 fn cross(w: integer, h: integer) -> vector<i32> {
   px: vector<i32> = [];
   mx = w / 2;
@@ -2558,9 +2557,10 @@ fn main(args: vector<text>) {
     mark = (hand && d.key_down(K_MARK)) || scripted;
     if mark && !was_mark {
       marks += 1;
-      // where it points: the pointer where it is in the window, else the cross in the middle
-      mpx = if scripted { mark_at[0] as integer ?? 0 } else { d.pointer_x() };
-      mpy = if scripted { mark_at[1] as integer ?? 0 } else { d.pointer_y() };
+      // where it points: the cross in the middle, which the mouse steers — the pointer itself wanders
+      // as the mouse looks round, so it says nothing of where the eye is aimed
+      mpx = if scripted { mark_at[0] as integer ?? 0 } else { -1 };
+      mpy = if scripted { mark_at[1] as integer ?? 0 } else { -1 };
       if mpx < 0 || mpy < 0 || mpx >= d.width() || mpy >= d.height() {
         mpx = d.width() / 2;
         mpy = d.height() / 2;
