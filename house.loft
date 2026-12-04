@@ -272,7 +272,9 @@ struct Built {
   stairs: vector<hex_draw::Placed>,
   ladders: vector<hex_draw::Placed>,
   /// The doors' leaves, each on its hinge: turned by the walk, drawn and met where they stand.
-  doors: vector<Door>
+  doors: vector<Door>,
+  /// The ground's triangles, cut where the walls stand (`ground_cut`): eleven numbers each.
+  ground_tris: vector<float>
 }
 
 /// A door's leaf as hex_body holds a moving part: a rig of two bones, the first fixed along the wall
@@ -698,35 +700,90 @@ fn ground_for(h: const hexscene::House, outer: const vector<(float, float)>, ns:
 
 // The ground as quads: each cell a fan of six triangles from its centre to its corners, at
 // hex_ground's heights (a triangle a quad with its last corner twice).
-fn ground_quads(q: hex_edge::Quads, g: const hex_ground::Ground, oxs: const vector<float>, oys: const vector<float>) {
+fn ground_quads(q: hex_edge::Quads, tris: const vector<float>) {
+  for t in 0..len(tris) / 11 {
+    k = t * 11 + 2;
+    c: vector<float> = [for i in 0..9 { tris[k + i] ?? 0.0 }];
+    q.qd_xyz += c + [c[6] ?? 0.0, c[7] ?? 0.0, c[8] ?? 0.0];
+    q.qd_mat += [M_GRASS];
+    q.qd_part += [hex_edge::PART_TOP];
+    q.qd_n += 1;
+  }
+}
+
+// The ground's triangles outside the walls (`oxs`, `oys`: the outline the walls' outer faces run on),
+// so it ends against them as the floors do inside: each cell's six about its middle, and those the
+// outline crosses cut along it by hex_roof — the triangle a plane less its holes (`roof_plane_faces`),
+// the holes the outline's convex pieces (`roof_plane_faces` answers them too) laid on that plane.
+// Eleven numbers a triangle: its cell's middle (x, y), then its three corners (x, y, z), turning the
+// way the cell's own do.
+fn ground_cut(g: const hex_ground::Ground, oxs: const vector<float>, oys: const vector<float>) -> vector<float> {
+  pieces = hex_roof::roof_plane_faces(level_at(0.0), oxs, oys);
+  lox = 1000000.0; hix = -1000000.0; loy = 1000000.0; hiy = -1000000.0;
+  for i in 0..len(oxs) {
+    x = oxs[i] ?? 0.0;
+    y = oys[i] ?? 0.0;
+    if x < lox { lox = x; }
+    if x > hix { hix = x; }
+    if y < loy { loy = y; }
+    if y > hiy { hiy = y; }
+  }
   kx = g.gr_step * 0.5;
   my = g.gr_step * 0.28867513459481287;
+  out: vector<float> = [];
   for r in g.gr_r0..g.gr_r0 + g.gr_h {
     for qq in g.gr_q0..g.gr_q0 + g.gr_w {
       c = hex_ground::ground_centre(g.gr_step, qq, r);
-      if inside(oxs, oys, c.0, c.1) { continue; }
       z = hex_field::height_get(g.gr_heights, qq, r);
       k = hex_field::lattice_k(qq, r);
       m = hex_field::lattice_m(qq, r);
       for j in 0..6 {
         j1 = (j + 1) % 6 ?? 0;
-        ak = hex_field::corner_k(j);
-        am = hex_field::corner_m(j);
-        bk = hex_field::corner_k(j1);
-        bm = hex_field::corner_m(j1);
-        ax = c.0 + (ak as float) * kx;
-        ay = c.1 + (am as float) * my;
-        az = hex_ground::ground_corner_height(g, k + ak, m + am);
-        bx = c.0 + (bk as float) * kx;
-        by = c.1 + (bm as float) * my;
-        bz = hex_ground::ground_corner_height(g, k + bk, m + bm);
-        q.qd_xyz += [c.0, c.1, z, ax, ay, az, bx, by, bz, bx, by, bz];
-        q.qd_mat += [M_GRASS];
-        q.qd_part += [hex_edge::PART_TOP];
-        q.qd_n += 1;
+        ax = c.0 + (hex_field::corner_k(j) as float) * kx;
+        ay = c.1 + (hex_field::corner_m(j) as float) * my;
+        az = hex_ground::ground_corner_height(g, k + hex_field::corner_k(j), m + hex_field::corner_m(j));
+        bx = c.0 + (hex_field::corner_k(j1) as float) * kx;
+        by = c.1 + (hex_field::corner_m(j1) as float) * my;
+        bz = hex_ground::ground_corner_height(g, k + hex_field::corner_k(j1), m + hex_field::corner_m(j1));
+        tri = [c.0, c.1, c.0, c.1, z, ax, ay, az, bx, by, bz];
+        // clear of the outline's box: whole
+        if (c.0 < lox && ax < lox && bx < lox) || (c.0 > hix && ax > hix && bx > hix) ||
+           (c.1 < loy && ay < loy && by < loy) || (c.1 > hiy && ay > hiy && by > hiy) {
+          out += tri;
+          continue;
+        }
+        // its plane, z = fa x + fb y + fc, and the outline's pieces laid on it
+        ux = ax - c.0; uy = ay - c.1; uz = az - z;
+        vx = bx - c.0; vy = by - c.1; vz = bz - z;
+        nx = uy * vz - uz * vy;
+        ny = uz * vx - ux * vz;
+        nz = ux * vy - uy * vx;
+        fa = 0.0 - nx / nz ?? 0.0;
+        fb = 0.0 - ny / nz ?? 0.0;
+        fit = hex_roof::RoofFit { rf_kind: hex_roof::ROOF_PLANE, rf_x: fa, rf_y: fb, rf_z: z - fa * c.0 - fb * c.1, rf_slope: 0.0, rf_res: 0.0 };
+        holes = hex_roof::RoofFaces { rfc_n: [for v in pieces.rfc_n { v }], rfc_xyz: [], rfc_seg: [for v in pieces.rfc_seg { v }], rfc_side: [for v in pieces.rfc_side { v }] };
+        for i in 0..len(pieces.rfc_xyz) / 3 {
+          x = pieces.rfc_xyz[i * 3] ?? 0.0;
+          y = pieces.rfc_xyz[i * 3 + 1] ?? 0.0;
+          holes.rfc_xyz += [x, y, hex_roof::roof_eval(fit, x, y)];
+        }
+        cut = hex_roof::roof_plane_faces(fit, [c.0, ax, bx], [c.1, ay, by], holes);
+        // its faces come counter-clockwise; the cell's own turn the way `nz` says
+        at = 0;
+        for f in 0..len(cut.rfc_n) {
+          n = cut.rfc_n[f] ?? 0;
+          for e in 1..n - 1 {
+            out += [c.0, c.1];
+            for v in (if nz > 0.0 { [0, e, e + 1] } else { [0, e + 1, e] }) {
+              out += [cut.rfc_xyz[at + v * 3] ?? 0.0, cut.rfc_xyz[at + v * 3 + 1] ?? 0.0, cut.rfc_xyz[at + v * 3 + 2] ?? 0.0];
+            }
+          }
+          at += n * 3;
+        }
       }
     }
   }
+  out
 }
 
 // A face of `tex`, and its shape in `q` (so F4 can point at it) as material `pick`.
@@ -1516,7 +1573,8 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   // the ground, drawn: none inside the walls, over the cellar
   oxs: vector<float> = [for p in outer { p.0 }];
   oys: vector<float> = [for p in outer { p.1 }];
-  ground_quads(q, gr, oxs, oys);
+  gtris = ground_cut(gr, oxs, oys);
+  ground_quads(q, gtris);
   cx = 0.0;
   cy = 0.0;
   for i in 0..n {
@@ -1531,7 +1589,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
           holes: hex_roof::RoofFaces { rfc_n: [for v in out.do_holes.rfc_n { v }], rfc_xyz: [for v in out.do_holes.rfc_xyz { v }],
                                        rfc_seg: [for v in out.do_holes.rfc_seg { v }], rfc_side: [for v in out.do_holes.rfc_side { v }] },
           stairs: [for p in ds if p.pd_kind == D_STAIR { p }],
-          ladders: [for p in ds if p.pd_kind == D_LADDER { p }], doors: doors }
+          ladders: [for p in ds if p.pd_kind == D_LADDER { p }], doors: doors, ground_tris: gtris }
 }
 
 // --- Pictures and faces for the scene ---
@@ -1684,43 +1742,24 @@ fn light(nx: float, ny: float, nz: float) -> float {
 // triangles).  A corner is lit once for every face it is a corner of.
 fn ground_faces(out: vector<single>, b: const Built, pic: integer) {
   g = b.gr;
-  kx = g.gr_step * 0.5;
   my = g.gr_step * 0.28867513459481287;
   // the picture across a cell: its width the cell's (a step), its height the cell's (two corners' rows apart)
   uw = g.gr_step;
   vh = 4.0 * my;
-  lit_at = fn(x: float, y: float) -> float {
-    n = hex_ground::ground_normal_at(g, x, y);
-    light(n.0, n.1, n.2)
-  };
-  for r in g.gr_r0..g.gr_r0 + g.gr_h {
-    for qq in g.gr_q0..g.gr_q0 + g.gr_w {
-      c = hex_ground::ground_centre(g.gr_step, qq, r);
-      // none inside the walls, over the cellar
-      if inside(b.outer_xs, b.outer_ys, c.0, c.1) { continue; }
-      z = hex_field::height_get(g.gr_heights, qq, r);
-      k = hex_field::lattice_k(qq, r);
-      m = hex_field::lattice_m(qq, r);
-      lc = lit_at(c.0, c.1);
-      for j in 0..6 {
-        j1 = (j + 1) % 6 ?? 0;
-        ak = hex_field::corner_k(j);
-        am = hex_field::corner_m(j);
-        bk = hex_field::corner_k(j1);
-        bm = hex_field::corner_m(j1);
-        ax = c.0 + (ak as float) * kx;
-        ay = c.1 + (am as float) * my;
-        bx = c.0 + (bk as float) * kx;
-        by = c.1 + (bm as float) * my;
-        az = hex_ground::ground_corner_height(g, k + ak, m + am);
-        bz = hex_ground::ground_corner_height(g, k + bk, m + bm);
-        out += [pic as single, -1.0f, 3.0f, 0.0f, 0.0f, scene3d::NO_LIGHT as single, 1.0f];
-        for e in [(c.0, c.1, z, lc), (ax, ay, az, lit_at(ax, ay)), (bx, by, bz, lit_at(bx, by))] {
-          u = 0.5 + (e.0 - c.0) / uw ?? 0.5;
-          v = 0.5 - (e.1 - c.1) / vh ?? 0.5;
-          out += [(e.0 - b.cx) as single, (e.2 - b.ground) as single, (b.cy - e.1) as single, u as single, v as single, e.3 as single];
-        }
-      }
+  tris = b.ground_tris;
+  for t in 0..len(tris) / 11 {
+    k = t * 11;
+    cx = tris[k] ?? 0.0;
+    cy = tris[k + 1] ?? 0.0;
+    out += [pic as single, -1.0f, 3.0f, 0.0f, 0.0f, scene3d::NO_LIGHT as single, 1.0f];
+    for e in 0..3 {
+      x = tris[k + 2 + e * 3] ?? 0.0;
+      y = tris[k + 3 + e * 3] ?? 0.0;
+      z = tris[k + 4 + e * 3] ?? 0.0;
+      n = hex_ground::ground_normal_at(g, x, y);
+      u = 0.5 + (x - cx) / uw ?? 0.5;
+      v = 0.5 - (y - cy) / vh ?? 0.5;
+      out += [(x - b.cx) as single, (z - b.ground) as single, (b.cy - y) as single, u as single, v as single, light(n.0, n.1, n.2) as single];
     }
   }
 }
