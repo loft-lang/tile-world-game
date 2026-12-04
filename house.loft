@@ -1106,7 +1106,7 @@ fn second_gable(ds: vector<hex_draw::Placed>, pr: const PartRoof, sh: const hex_
   }
 }
 
-fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, second: boolean) -> Built {
+fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, second: boolean, park: boolean) -> Built {
   q = hex_edge::quads_new();
   sf = hex_edge::surfaces_new();
   t = OUTER_WALL;
@@ -1200,6 +1200,33 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, 
   }
   // the ground, and the house seated in it
   gr = ground_for(h, outer, ns, door_wall, ground_name, s.storey);
+  // `park`: the hoverbike (VEHICLE.md) parked in front of the door, on the side no tree stands, its nose
+  // to where the walk starts — further out, so the house and it are both in view.  Its ground seated
+  // level at the height it has there on average, before anything reads the ground: it stands as on a
+  // patch of ground levelled for it, the blend round the patch clear of the house's
+  vtext = file("levels/houses/vehicle.json").content() ?? "";
+  vscale = env_variable("TW_SCALE") as float ?? 1.0;
+  vmats = vehicle::VehicleMats { vm_body: M_V_BODY, vm_deck: M_V_DECK, vm_duct: M_V_DUCT, vm_rotor: M_V_ROTOR, vm_glass: M_V_GLASS,
+                                 vm_frame: M_V_FRAME, vm_seat: M_V_SEAT, vm_metal: M_V_METAL };
+  park_at: vector<hex_edge::Frame> = [];
+  if park && have_door {
+    fw = ns[door_wall] ?? (0.0, -1.0);
+    // forward (its +y) along the door's outward normal: its +x that normal turned a quarter clockwise
+    px = door_mid.0 + fw.0 * PARK_OUT + fw.1 * PARK_SIDE;
+    py = door_mid.1 + fw.1 * PARK_OUT - fw.0 * PARK_SIDE;
+    plan = vehicle::vehicle_add(hex_edge::quads_new(), hex_edge::surfaces_new(), vtext, vmats, vscale,
+                                hex_edge::frame_new(px, py, 0.0, fw.1, 0.0 - fw.0));
+    if plan.vb_why != "" {
+      println("vehicle: {plan.vb_why}");
+    } else {
+      pz = hex_ground::ground_height_at(gr, px, py);
+      for k in 0..len(plan.vb_xs) { pz += hex_ground::ground_height_at(gr, plan.vb_xs[k] ?? 0.0, plan.vb_ys[k] ?? 0.0); }
+      pz = pz / ((len(plan.vb_xs) + 1) as float) ?? pz;
+      _ = hex_ground::ground_seat(gr, hex_ground::ground_cells_under(gr, plan.vb_xs, plan.vb_ys), pz,
+                                  hex_ground::ground_measures(s.storey, 6.0, 2.5, SEAT_BLEND));
+      park_at += [hex_edge::frame_new(px, py, pz, fw.1, 0.0 - fw.0)];
+    }
+  }
   // the roof, the libraries': a house of one part gets its gabled roof and details now, so its walls
   // rise to it (a house of more parts keeps flat roofs over walls of their own heights, for now)
   parts = if len(h.parts) > 0 { h.parts } else { [hexscene::Part { xs: h.xs, ys: h.ys, top: h.top, roof: h.roof }] };
@@ -1388,6 +1415,22 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, 
   if (env_variable("TW_DETAILS") ?? "") == "1" {
     for dd in doors { println("door: hinge ({dd.lf_hx:.2}, {dd.lf_hy:.2}), along {dd.lf_dir:.3} turns, {dd.lf_width:.2} wide, {dd.lf_z0:.2} to {dd.lf_z1:.2}"); }
   }
+  // the parked hoverbike, on its seated ground: it stops the walk as all that is drawn does; its floors
+  // are walked as the ground is (`feet_at`)
+  vbs: vector<vehicle::VehicleBuilt> = [];
+  vfloors = hex_walk::walk_floors(hex_edge::quads_new(), 0, FLOOR_CELL);
+  for at in park_at {
+    vq = hex_edge::quads_new();
+    vb = vehicle::vehicle_add(vq, hex_edge::surfaces_new(), vtext, vmats, vscale, at);
+    for i in 0..vq.qd_n { hex_edge::quad_copy(q, vq, i); }
+    vfloors = hex_walk::walk_floors(hex_edge::quads_compose(vq), 0, FLOOR_CELL * vscale, hex_walk::FLOOR_SEAM * vscale);
+    vbs += [vb];
+    fw = ns[door_wall] ?? (0.0, -1.0);
+    start = (door_mid.0 + fw.0 * PARK_VIEW, door_mid.1 + fw.1 * PARK_VIEW, start.2);
+    if (env_variable("TW_DETAILS") ?? "") == "1" {
+      println("vehicle: parked at ({at.fr_x:.2}, {at.fr_y:.2}, {at.fr_z:.2}) on ground {hex_ground::ground_height_at(gr, at.fr_x, at.fr_y):.2} .. {[for k in 0..len(vb.vb_xs) { hex_ground::ground_height_at(gr, vb.vb_xs[k] ?? 0.0, vb.vb_ys[k] ?? 0.0) }]}, forward ({fw.0:.3}, {fw.1:.3}); the walk starts at ({start.0:.2}, {start.1:.2}) heading {start.2:.0}");
+    }
+  }
   blocks = hex_walk::walk_stretches(q, 0, [hex_edge::PART_TOP, hex_edge::PART_GLASS, hex_draw::PART_ITEM_CLIMB, hex_draw::PART_ITEM_UNDER, hex_draw::PART_ITEM_GUARD]);
   // a balustrade (the stair's, the hatch's) stops the body along its line, as a wall would, and not
   // at each baluster: their corners would push a body walking into it sideways along it
@@ -1454,9 +1497,14 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, 
                                        rfc_seg: [for v in out.do_holes.rfc_seg { v }], rfc_side: [for v in out.do_holes.rfc_side { v }] },
           stairs: [for p in ds if p.pd_kind == D_STAIR { p }],
           ladders: [for p in ds if p.pd_kind == D_LADDER { p }], doors: doors, ground_tris: gtris,
-          walk_drawn: false, floors: hex_walk::walk_floors(hex_edge::quads_new(), 0, FLOOR_CELL), spirals: [],
-          wall_tile: "", top_tile: "", vehicle: [] }
+          walk_drawn: false, floors: vfloors, spirals: [], wall_tile: "", top_tile: "", vehicle: vbs }
 }
+
+// Where `park` stands the hoverbike: its middle PARK_OUT m out from the door's middle and PARK_SIDE m
+// to the side the trees leave free; the walk starting PARK_VIEW m out, looking at the door.
+const PARK_OUT = 5.5;
+const PARK_SIDE = 3.5;
+const PARK_VIEW = 12.0;
 
 // The castle (CASTLE.md): its file laid out by `castle::castle_add`, on flat ground reaching
 // CASTLE_REACH lattice units round it, the review's walk on that ground.
@@ -1487,37 +1535,6 @@ fn build_castle(storey: float) -> Built? {
           holes: hex_roof::RoofFaces { rfc_n: [], rfc_xyz: [], rfc_seg: [], rfc_side: [] },
           stairs: [], ladders: [], doors: [], ground_tris: gtris,
           walk_drawn: true, floors: floors, spirals: cb.cb_spirals, wall_tile: cb.cb_wall_tile, top_tile: cb.cb_top_tile, vehicle: [] }
-}
-
-// The vehicle (VEHICLE.md): its file laid out by `vehicle::vehicle_add` at TW_SCALE times its size (1
-// when unset), on flat ground reaching VEHICLE_REACH lattice units round it; walked, at full size, as
-// the castle is — its floors and ladder drawn, its walls every face that stands.
-const VEHICLE_REACH = 10.0;
-
-fn build_vehicle(storey: float) -> Built? {
-  q = hex_edge::quads_new();
-  sf = hex_edge::surfaces_new();
-  m = vehicle::VehicleMats { vm_body: M_V_BODY, vm_deck: M_V_DECK, vm_duct: M_V_DUCT, vm_rotor: M_V_ROTOR, vm_glass: M_V_GLASS,
-                             vm_frame: M_V_FRAME, vm_seat: M_V_SEAT, vm_metal: M_V_METAL };
-  scale = env_variable("TW_SCALE") as float ?? 1.0;
-  vb = vehicle::vehicle_add(q, sf, file("levels/houses/vehicle.json").content() ?? "", m, scale);
-  if vb.vb_why != "" {
-    println("vehicle: {vb.vb_why}");
-    return null;
-  }
-  gr = hex_ground::ground_around(STEP_M, vb.vb_xs, vb.vb_ys, VEHICLE_REACH, 0.0);
-  gtris = hex_ground::ground_triangles(gr, [], []);
-  hex_ground::ground_quads(q, gtris, M_GRASS);
-  blocks = hex_walk::walk_stretches(q, 0, [hex_edge::PART_TOP, hex_edge::PART_GLASS, hex_draw::PART_ITEM_CLIMB]);
-  q = hex_edge::quads_compose(q);
-  if (env_variable("TW_OVERLAPS") ?? "") == "1" { overlaps_report(q, []); }
-  floors = hex_walk::walk_floors(q, 0, FLOOR_CELL * scale, hex_walk::FLOOR_SEAM * scale);
-  Built { q: q, blocks: blocks, inner_xs: [], inner_ys: [], floor: 0.0, ground: 0.0,
-          start: vb.vb_start, cx: 0.0, cy: 0.0, gr: gr, storey: storey, tex: [], trees: [],
-          outer_xs: [], outer_ys: [], cellar: 0.0, storeys: 0, attic: 0.0,
-          holes: hex_roof::RoofFaces { rfc_n: [], rfc_xyz: [], rfc_seg: [], rfc_side: [] },
-          stairs: [], ladders: [], doors: [], ground_tris: gtris,
-          walk_drawn: true, floors: floors, spirals: [], wall_tile: "", top_tile: "", vehicle: [vb] }
 }
 
 // --- Pictures and faces for the scene ---
@@ -2051,7 +2068,12 @@ fn feet_at(b: const Built, x: float, y: float, from: float) -> float {
     }
     return hex_walk::walk_floor(walker(), b.floors, x, y, from, more);
   }
-  if !inside(b.inner_xs, b.inner_ys, x, y) { return hex_ground::ground_height_at(b.gr, x, y); }
+  if !inside(b.inner_xs, b.inner_ys, x, y) {
+    g = hex_ground::ground_height_at(b.gr, x, y);
+    // a vehicle parked outside: what it draws facing up, as well as the ground
+    if len(b.vehicle) > 0 { return hex_walk::walk_floor(walker(), b.floors, x, y, from, [g]); }
+    return g;
+  }
   levels: vector<float> = [b.cellar];
   for st in 0..b.storeys {
     z = b.floor + (st as float) * b.storey;
@@ -2229,33 +2251,35 @@ fn save_frame(dev: const gpu::Device, path: text) -> boolean {
 }
 
 fn main(args: vector<text>) {
-  // `second`: the second house, the review's own (its storeys the place's)
-  second = (args[0] ?? "") == "second";
-  // `castle`: the castle (CASTLE.md), from levels/houses/castle.json
-  is_castle = (args[0] ?? "") == "castle";
-  // `vehicle`: dryopea's quadcopter (VEHICLE.md), from levels/houses/vehicle.json
+  // `vehicle [house] [place] [ground]`: that house (8 of Orbury unset) with dryopea's hoverbike
+  // (VEHICLE.md, levels/houses/vehicle.json) parked on the ground in front of it; the rest as unset
   is_vehicle = (args[0] ?? "") == "vehicle";
-  which = if second { -1 } else if is_castle || is_vehicle { 8 } else { (args[0] ?? "8") as integer ?? 8 };
-  place = args[1] ?? "orbury";
+  a: vector<text> = if is_vehicle { [for i in 1..len(args) { args[i] ?? "" }] } else { [for t in args { t }] };
+  // `second`: the second house, the review's own (its storeys the place's)
+  second = (a[0] ?? "") == "second";
+  // `castle`: the castle (CASTLE.md), from levels/houses/castle.json
+  is_castle = (a[0] ?? "") == "castle";
+  which = if second { -1 } else if is_castle { 8 } else { (a[0] ?? "8") as integer ?? 8 };
+  place = a[1] ?? "orbury";
   g = game::new_game(".") ?? return;
   s = hexscene::load(file("levels/{place}.hex.json").content() ?? "") ?? return;
   if !second && (which < 0 || which >= len(s.houses)) {
-    println("{place} has houses 0 .. {len(s.houses) - 1}, the second house (second), the castle (castle) and the vehicle (vehicle)");
+    println("{place} has houses 0 .. {len(s.houses) - 1}, the second house (second) and the castle (castle); vehicle before any parks the hoverbike there");
     return;
   }
   h = if second { second_house(s) } else { s.houses[which]! };
   // the ground the house stands in: "hill" (the default) or "flat"
-  ground_name = args[2] ?? "hill";
+  ground_name = a[2] ?? "hill";
   // the castle's nullable kept out of the `if`: bound from `?? return` inside it, the closure over `b`
   // below and the `??` would both free it (loft#2756)
-  got: Built? = if is_castle { build_castle(s.storey) } else if is_vehicle { build_vehicle(s.storey) } else { null };
-  if (is_castle || is_vehicle) && got == null { return; }
-  b = if is_castle || is_vehicle { got! } else { build(s, h, ground_name, second) };
+  got: Built? = if is_castle { build_castle(s.storey) } else { null };
+  if is_castle && got == null { return; }
+  b = if is_castle { got! } else { build(s, h, ground_name, second, is_vehicle) };
   storeys = round((h.top - h.floor) / s.storey ?? 1.0) as integer;
   // the window: through Metal on a Mac (TW_GPU=gl for OpenGL), the whole screen with TW_FULL=1
   on_gpu = env_variable("TW_GPU") ?? "";
   table = if gpu_metal::table() != 0 && on_gpu != "gl" { gpu_metal::table() } else { gpu_gl::table() };
-  title = "{if is_castle { "the castle" } else if is_vehicle { "the vehicle" } else if second { "the second house" } else { "house {which} of {place}" }}";
+  title = "{if is_castle { "the castle" } else if second { "the second house" } else { "house {which} of {place}" }}{if is_vehicle { ", the hoverbike parked" } else { "" }}";
   dev = if (env_variable("TW_FULL") ?? "") == "1" { gpu::open_fullscreen(table, title) } else { null };
   if !dev { dev = gpu::open(table, 1600, 960, title); }
   if !dev {

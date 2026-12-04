@@ -5,7 +5,8 @@ SPDX-License-Identifier: LGPL-3.0-or-later
 
 # The hoverbike: the house review's validation of the drawing routines
 
-`./house.sh vehicle` (LIBRARY_MOVE.md § The house review).  Not a house: dryopea's main vehicle, a
+`./house.sh vehicle` (LIBRARY_MOVE.md § The house review): a house, 8 of Orbury unless the arguments after
+`vehicle` name another as `./house.sh` takes them, with dryopea's main vehicle parked in front of it, a
 hoverbike about 3 m long, ridden like a motorcycle with four engines on it (owner, 2026-12-04).  Its
 four rotors turn in round ducts, the back two bigger than the front two, which sit close together
 ahead of the driver: the body is narrow at the nose and wide at the back.  Their body is light plastic
@@ -53,6 +54,7 @@ length, and the vehicle must draw at any scale; headings and lengths do.
 | seat, its back, console | `prism_add` from the file's plans, in the cockpit (the console a bridge over the feet) |
 | cap | rings of glass between inset outlines, each ring bent along the vehicle by its profile (its heights at its back, at the cap's `at`, at its front; flat between); the bands as triangles, the pane in flat pieces between the profile's points, `run_add` frames round its sill and top |
 | cap's hinge | a `hex_body` rig: a root, and a bone on the cap's back edge turning about +x; `canopy_quads` poses the faces through `rig_world_frame3` + `frame_point` |
+| parked | drawn round the origin, stood in its frame by `hex_edge::quads_place` (faces, laid pictures, circles; the cap as it is posed); its ground levelled at its own mean height by `hex_ground::ground_seat` |
 
 ## Drawn at any scale
 
@@ -78,12 +80,20 @@ so the eight points lie off those boundaries.
 
 The walk's own measures — the body's width, step and height, the floors' seam and cells — are the
 walker's: a world drawn at scale s is walked by a walker s times as big, and `walk_floors` takes the
-seam and the cells it is given (`build_vehicle` passes both scaled).
+seam and the cells it is given (`build` passes both scaled for the parked vehicle).
 
-## Walked
+## Parked and walked
 
-The deck stands 0.44 up, under the walk's step (0.45): `TW_PATH="2.2,0.1 0.7,0.1 0.0,0.1 0.0,-0.5"`
-steps onto it from the side, down into the cockpit (floor 0.23) and onto the seat (0.38).  Q with the
+It stands 5.5 m out from the door and 3.5 m to the side no tree takes, its nose towards where the walk
+starts, 12 m out from the door, so the house and it are both in view (`PARK_OUT`, `PARK_SIDE`, `PARK_VIEW`
+in `house.loft`).  Its ground is levelled for it at the height the ground has there on average, the
+blend round it clear of the house's seat; it stands on its skids.  `TW_DETAILS=1` says where.
+
+It stops the walk as everything drawn does, so the walk goes round it; outside the house the feet
+take the ground or what the vehicle draws facing up, whichever a step reaches.  The deck stands 0.44
+over its ground, under the walk's step (0.45).  At house 8 of Orbury, parked at (70.43, -65.91) on
+ground 0.13, `TW_PATH="73.2,-66.3 70.43,-66.3 70.43,-66.9"` steps onto it from the side and down into
+the cockpit (0.13 + its floor 0.23).  Q with the
 eye on the cap close by sends it open (`open` turns) or shut; it swings at the walk's leaf pace on a
 tile of its own.  `TW_CANOPY=0.3` starts it open.
 
