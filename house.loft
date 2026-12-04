@@ -978,6 +978,8 @@ const D_WINDOW = 1;
 const D_GABLE = 2;
 const D_CHIMNEY = 3;
 const D_TREE = 4;
+// half the oak picture's trunk, outline and all, as a part of the picture's width: 3 of its 16 pixels
+const TRUNK = 0.1875;
 const D_ARCH = 5;
 const D_STAIR = 6;
 const D_LADDER = 7;
@@ -987,13 +989,14 @@ const D_LADDER = 7;
 /// set's oak there every frame as the game's first-person view does — two cards a tile square, the
 /// crown's over the trunk's, turned to the eye (`tree_cards`, faces3d's `figure_card`).
 fn tree_add(_c: const hex_draw::DetailCtx, under: fn(float, float) -> hex_draw::Surface, p: const hex_draw::Placed, i: integer, out: hex_draw::DetailOut) {
-  // its foot on the highest of the surface within half a card of its middle: a card turned to the eye
-  // spans that whichever way it turns, so the slope hides none of the picture
+  // its foot on the lowest of the surface under its trunk: the oak's trunk, outline and all, is 6 of
+  // its picture's 16 pixels wide, and a card turned to the eye spans that whichever way it turns; so
+  // the trunk meets the ground on every side and a slope takes its uphill side in, as it would a tree's
   foot = under(p.pd_x, p.pd_y).su_z;
   for k in 0..16 {
     a = (k as float) * PI / 8.0;
-    z = under(p.pd_x + cos(a) * p.pd_w * 0.5, p.pd_y + sin(a) * p.pd_w * 0.5).su_z;
-    if z > foot { foot = z; }
+    z = under(p.pd_x + cos(a) * p.pd_w * TRUNK, p.pd_y + sin(a) * p.pd_w * TRUNK).su_z;
+    if z < foot { foot = z; }
   }
   out.do_anchors += [hex_draw::Anchor { an_detail: i, an_name: "tree", an_x: p.pd_x, an_y: p.pd_y, an_z: foot }];
 }
@@ -1493,6 +1496,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
       u = under(p.pd_x, p.pd_y);
       println("detail {i} {(ks[p.pd_kind] ?? ks[0]).dk_name} at ({p.pd_x:.2}, {p.pd_y:.2}): {to - from} faces from {lo:.2} to {hi:.2}, on {if u.su_host == hex_draw::HOST_ROOF { "the roof" } else { "the ground" }} at {u.su_z:.2}");
     }
+    for a in out.do_anchors { println("anchor {a.an_name} at ({a.an_x:.2}, {a.an_y:.2}): foot {a.an_z:.2}, the surface under it {under(a.an_x, a.an_y).su_z:.2}"); }
   }
   tex: vector<Tex> = [];
   details_into(q, tex, ds, out);
