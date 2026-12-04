@@ -1170,7 +1170,12 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   if (env_variable("TW_DETAILS") ?? "") == "1" {
     for dd in doors { println("door: hinge ({dd.lf_hx:.2}, {dd.lf_hy:.2}), along {dd.lf_dir:.3} turns, {dd.lf_width:.2} wide, {dd.lf_z0:.2} to {dd.lf_z1:.2}"); }
   }
-  blocks = hex_walk::walk_stretches(q, 0, [hex_edge::PART_TOP, hex_edge::PART_GLASS, hex_draw::PART_ITEM_CLIMB, hex_draw::PART_ITEM_UNDER]);
+  blocks = hex_walk::walk_stretches(q, 0, [hex_edge::PART_TOP, hex_edge::PART_GLASS, hex_draw::PART_ITEM_CLIMB, hex_draw::PART_ITEM_UNDER, hex_draw::PART_ITEM_GUARD]);
+  // a balustrade (the stair's, the hatch's) stops the body along its line, as a wall would, and not
+  // at each baluster: their corners would push a body walking into it sideways along it
+  for g in out.do_guards {
+    blocks += [hex_walk::Stretch { sr_ax: g.gd_ax, sr_ay: g.gd_ay, sr_bx: g.gd_bx, sr_by: g.gd_by, sr_z0: g.gd_z0, sr_z1: g.gd_z1 }];
+  }
   // the attic's walls: where its roof comes down to the head, the body is stopped (`HEAD_ROOM` over the
   // eye), along the ridge either side, the gable ends' walls closing them
   if roof != null {
