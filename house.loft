@@ -2505,6 +2505,7 @@ fn main(args: vector<text>) {
         fa = feet_at(b, x, y, fe);
         if fa < fe && on_ladder(b, x, y, fe) >= 0 { fa = fe; }
         feet = fa;
+        if (env_variable("TW_TRACE") ?? "") != "" { println("TRACE {frames} ({tx:.3}, {ty:.3}) -> ({x:.3}, {y:.3})"); }
       }
       ez = feet + EYE;
     }
