@@ -9,7 +9,8 @@ SPDX-License-Identifier: LGPL-3.0-or-later
 `vehicle` name another as `./house.sh` takes them, with dryopea's main vehicle parked in front of it, a
 hoverbike about 3 m long, ridden like a motorcycle with four engines on it (owner, 2026-12-04).  Its
 four rotors turn in round ducts, the back two bigger than the front two, which sit close together
-ahead of the driver: the body is narrow at the nose and wide at the back.  Their body is light plastic
+ahead of the driver: the body is narrow at the nose and wide at the back, and comes in between a
+front rotor and the back one on its side, so the body holds no plastic that no rotor's air needs (owner).  Their body is light plastic
 in the game; a real quadcopter of this kind has foam there, holding the rotors' air down.  The driver
 sits low in a cockpit sunk into the body — the feet reaching to the front rotors, the seat's back
 between the back two — under a cap that swings open to climb in and out.  The cap is low
@@ -34,19 +35,21 @@ Every heading in the file is a multiple of 30°, degrees anticlockwise from +x (
 - the **rotors** go round anticlockwise, each a centre and a radius.  The body's rim is each rotor's
   circle, `rim` wider, and between two of them the line touching both from outside, at whatever angle
   the two give — as a wall between two towers, it adds no limit of its own.  So the body narrows round
-  the smaller front rotors;
+  the smaller front rotors.  A rotor with a `waist` brings the side to the next rotor in: the side is
+  the circle touching both rims from outside whose edge lies `waist` in from the line, a hollow
+  between them, its depth a length of the file and scaled with it;
 - the **struts** stand every `every` degrees from `from`, both multiples of 30°.
 
-A heading off the system, an outline that does not close or a rim that does not go once round the body
-is named and the vehicle not built.  The lattice's own cells are not used: they are 1.5 m apart, a
+A heading off the system, an outline that does not close, a rim that does not go once round the body
+or a waist deeper than the rims either side of it allow is named and the vehicle not built.  The lattice's own cells are not used: they are 1.5 m apart, a
 length, and the vehicle must draw at any scale; headings and lengths do.
 
 ## What draws each part
 
 | Part | Routine |
 |---|---|
-| body's rim | `hex_edge::surf_arc` + `wall_quads` on each rotor's circle, the arc between the lines touching it; `surf_straight` + `wall_quads` along each line |
-| deck, underside | `hex_draw::slab_quads` inside the rim's wall, less a circle round each duct and, the deck, the cockpit (`hex_roof::roof_plane_faces` takes each hole side by side) |
+| body's rim | `hex_edge::surf_arc` + `wall_quads` on each rotor's circle, the arc between the sides touching it; `surf_straight` + `wall_quads` along each straight side, `surf_arc` on the circle of a waisted one, the wall facing out of its hollow |
+| deck, underside | `hex_draw::slab_quads` inside the rim's wall, less a circle round each duct and, the deck, the cockpit (`hex_roof::roof_plane_faces` cuts the waisted outline into convex pieces, then takes each hole side by side) |
 | cockpit | a hole through the deck; its floor the underside's top, its wall a band from the floor to the deck's underside, facing in |
 | ducts | `wall_quads` round the whole circle: the circle the rotor turns in |
 | hub | `hex_edge::prism_add` on the circle's corners (`ARC_PIECES`) |
@@ -94,8 +97,8 @@ It stops the walk as everything drawn does, so the walk goes round it; outside t
 take the ground or what the vehicle draws facing up, whichever a step reaches.  The deck stands 0.44
 over its levelled ground, a centimetre under the walk's step (0.45): where the ground beside the patch
 falls by more, the deck is a climb, and the walk stops at it.  At house 8 of Orbury
-`TW_PATH="73.6,-65.6 71.2,-65.6 70.43,-66.4"` steps onto the deck from the side (0.59) and down into
-the cockpit (0.38); nearer the nose the ground beside it lies a centimetre lower and the walk stops.  Q with the
+`TW_PATH="73.6,-65.6 71.2,-65.6 70.43,-66.4"` steps onto the deck from the side (0.54) and down into
+the cockpit (0.33).  Q with the
 eye on the cap close by sends it open (`open` turns) or shut; it swings at the walk's leaf pace on a
 tile of its own.  `TW_CANOPY=0.3` starts it open.
 
@@ -108,7 +111,8 @@ tile of its own.  `TW_CANOPY=0.3` starts it open.
 - **Helpers that belong in the libraries**, written in `vehicle.loft` for now:
   - an outline from a 30° chain (`chain`);
   - a circle's corners at `ARC_PIECES` (`circle`, also in `castle.loft`), and an arc's (`arc_corners`);
-  - the line touching two circles (`touching`);
+  - the line touching two circles (`touching`), and a circle touching both from outside at a depth
+    (`fillet_at`, `side_of`);
   - an outline bent along a profile (`with_knots`, `profile_at`);
   - an outline inset (`inset`, through a scratch `shell_of`);
   - a band between two outlines (`band_add`);
