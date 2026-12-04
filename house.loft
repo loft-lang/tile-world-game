@@ -38,7 +38,8 @@
 // turns free), and up and down as far as PITCH; the walk goes the body's way, F4 and a pull the head's.
 // The review's own: Space lifts off and lands again (off the ground the eye goes through walls, Q and E take it up and down); walking into
 // the ladder climbs it, walking away from it on the ladder climbs down; walking into a door pushes it
-// open, Q looking at one close by pulls it; F4 marks what is seen (a line in house-marks.txt and on
+// open, Q looking at one close by pulls it; a wall's end — a doorway's side, a corner — turns a body a
+// little off it round it only at GUIDE's pace, so holding the walk on says yes (owner, 2026-12-04); F4 marks what is seen (a line in house-marks.txt and on
 // the terminal); Esc ends.
 // TW_DETAILS=1 lists what each detail answered: its faces, how high they run, what it stands on, and
 // each door's hinge; TW_DOORS="0.25" starts every leaf that far open (turns).
@@ -118,6 +119,10 @@ const DOOR_WIDE = 1.2;
 /// The most the body moves in one step of a walk: less than its half width, so no wall is passed
 /// between two looks at it.
 const SUB = 0.05;
+// How fast a wall's end may turn the walking body round it, across the way it walks (m/s): a body
+// a little off a doorway is turned into it, but slowly enough to be seen and steered from — the
+// full BODY in half a second.
+const GUIDE = 0.4;
 /// The walls' thickness (owner, 2026-12-03): outer walls about a third of the town's 0.75 m, inner
 /// walls half that.  The game's hexsizes.json takes them when the game moves onto the libraries.
 const OUTER_WALL = 0.25;
@@ -1931,36 +1936,52 @@ fn faces_of(out: vector<single>, q: const hex_edge::Quads, i: integer, b: const 
 
 // --- Walking ---
 
-// The body at (x, y) with its feet at `feet`, pushed out of every stretch it stands in.
-fn push_out(b: const Built, more: const vector<Block>, x: float, y: float, feet: float) -> (float, float) {
+// The body at (x, y) with its feet at `feet`, pushed out of every stretch it stands in; and how far
+// the stretches' ends moved it (x, y): a wall's end round which a body is turned, into a doorway or
+// round a corner, which the walk lets happen only at GUIDE's pace.
+fn push_out(b: const Built, more: const vector<Block>, x: float, y: float, feet: float) -> (float, float, float, float) {
   px = x;
   py = y;
+  gx = 0.0;
+  gy = 0.0;
   for _ in 0..3 {
-    for k in b.blocks { (px, py) = push_from(k, px, py, feet); }
-    for k in more { (px, py) = push_from(k, px, py, feet); }
+    for k in b.blocks {
+      (qx, qy, end) = push_from(k, px, py, feet);
+      if end { gx += qx - px; gy += qy - py; }
+      px = qx;
+      py = qy;
+    }
+    for k in more {
+      (qx, qy, end) = push_from(k, px, py, feet);
+      if end { gx += qx - px; gy += qy - py; }
+      px = qx;
+      py = qy;
+    }
   }
-  (px, py)
+  (px, py, gx, gy)
 }
 
-// The body at (px, py), its feet at `feet`, pushed out of block k: BODY from its line.
-fn push_from(k: const Block, px: float, py: float, feet: float) -> (float, float) {
-  if k.z1 <= feet + STEP_UP || k.z0 >= feet + EYE { return (px, py); }
+// The body at (px, py), its feet at `feet`, pushed out of block k: BODY from its line; and whether
+// it was pushed from one of the line's ends rather than square from the line.
+fn push_from(k: const Block, px: float, py: float, feet: float) -> (float, float, boolean) {
+  if k.z1 <= feet + STEP_UP || k.z0 >= feet + EYE { return (px, py, false); }
   dx = k.bx - k.ax;
   dy = k.by - k.ay;
   l2 = dx * dx + dy * dy;
   s = ((px - k.ax) * dx + (py - k.ay) * dy) / l2 ?? 0.0;
+  end = s < 0.0 || s > 1.0;
   if s < 0.0 { s = 0.0; }
   if s > 1.0 { s = 1.0; }
   ex = px - (k.ax + dx * s);
   ey = py - (k.ay + dy * s);
   dl = sqrt(ex * ex + ey * ey) ?? 0.0;
-  if dl >= BODY { return (px, py); }
+  if dl >= BODY { return (px, py, false); }
   if dl < 0.00001 {
     // on the line: out along its normal
     ll = sqrt(l2) ?? 1.0;
-    return (px + dy / ll * BODY ?? 0.0, py - dx / ll * BODY ?? 0.0);
+    return (px + dy / ll * BODY ?? 0.0, py - dx / ll * BODY ?? 0.0, false);
   }
-  (px + ex / dl * (BODY - dl) ?? 0.0, py + ey / dl * (BODY - dl) ?? 0.0)
+  (px + ex / dl * (BODY - dl) ?? 0.0, py + ey / dl * (BODY - dl) ?? 0.0, end)
 }
 
 // --- Doors: a leaf on a hex_body joint, turned by the walk ---
@@ -2501,7 +2522,19 @@ fn main(args: vector<text>) {
           lb[k] = leaf_line(dd, nv);
           leaves_moved = true;
         }
-        (x, y) = push_out(b, lb, tx, ty, fe);
+        // a wall's end turns the body round it, into a doorway or round a corner, no faster than
+        // GUIDE across the walk: until the turn is done the walk holds there and the body drifts
+        // that way while the key is held — holding on is saying yes, letting go or turning away no
+        (px, py, gx, gy) = push_out(b, lb, tx, ty, fe);
+        wg = if go < 0.0 { -1.0 } else { 1.0 };
+        side = gx * (0.0 - fy * wg) + gy * fx * wg;
+        room = GUIDE * dt / (nsub as float) ?? 0.0;
+        if side > room || side < 0.0 - room {
+          sg = if side > 0.0 { 1.0 } else { -1.0 };
+          (px, py, _gx, _gy) = push_out(b, lb, x + (0.0 - fy * wg) * room * sg, y + fx * wg * room * sg, fe);
+        }
+        x = px;
+        y = py;
         fa = feet_at(b, x, y, fe);
         if fa < fe && on_ladder(b, x, y, fe) >= 0 { fa = fe; }
         feet = fa;
