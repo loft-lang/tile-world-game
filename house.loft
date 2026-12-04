@@ -224,6 +224,8 @@ const SECOND_SLOPE = 1.1;
 const SECOND_GABLE = 4.3;
 const SECOND_GABLE_HIGH = 3.3;
 const M_COPING = 41;
+/// A tile stood as a solid (`TW_TILES`): M_TILE + its number in the row, its picture its own.
+const M_TILE = 100;
 /// Its openings on the street, by the middle of each along the front from the left and its width: the
 /// coach-house doors under the gable, the bay window, the front door.
 const SECOND_COACH = -2.15;
@@ -1658,10 +1660,10 @@ fn clip2(p: const Poly2, a: float, b: float, c: float, keep: float) -> Poly2 {
 // picture lies in (`hex_edge::quad_picture`): its width, its height, and where its rows start up the
 // face.  A wall's — any upright face's — a cell (TILE) wide on a grid along it, so the strips round a
 // window carry on its pictures, and a storey high, floor to floor (owner, 2026-12-03), the footing's
-// band below the floor; any other face's a cell square.  A door's leaf lays its own picture over it, a
-// whole leaf to one picture.
+// band below the floor; any other face's a cell square.  A door's leaf and a tile stood as a solid lay
+// their own picture over them, the whole of it one picture.
 fn picture_measure(mat: integer, upright: boolean, b: const Built) -> (float, float, float) {
-  if mat == M_LEAF { return (1.0, 1.0, 0.0); }
+  if mat == M_LEAF || mat >= M_TILE { return (1.0, 1.0, 0.0); }
   if upright { return (TILE, b.storey, b.floor); }
   (TILE, TILE, 0.0)
 }
@@ -1752,6 +1754,44 @@ fn faces_of(out: vector<single>, q: const hex_edge::Quads, i: integer, b: const 
     kc += 1.0;
     cols += 1;
   }
+}
+
+// TW_TILES="sheet:tile:thick ...": each tile of the tile sets read as a solid (`hex_edge::tile_add`) —
+// what is clear in it open, what is drawn solid, pushed `thick` through — a cell (TILE) square, stood
+// in a row across the way 2 m ahead of the start, its front to it, on the ground there: scene tile 5.
+fn tile_row(g: const game::Game, gs: scene3d::Scene, dev: const gpu::Device, b: const Built) {
+  row = (env_variable("TW_TILES") ?? "").split(' ');
+  ts = g.look.tile_size;
+  scratch = tiles::surface(ts, ts) ?? 0;
+  q = hex_edge::quads_new();
+  pics: vector<integer> = [];
+  yaw = b.start.2 * PI / 180.0;
+  (ax, ay) = (sin(yaw), cos(yaw));
+  (rx, ry) = (ay, 0.0 - ax);
+  n = 0;
+  for t in row { if t != "" { n += 1; } }
+  k = 0;
+  for t in row {
+    parts = t.split(':');
+    if len(parts) != 3 { continue; }
+    sp = theme::sprite(g.look, "{parts[0]}:{parts[1]}");
+    if sp < 0 { continue; }
+    tiles::rect(scratch, 0, 0, ts, ts, scene3d::NONE);
+    theme::put(scratch, sp, 0, 0, 0);
+    px = tiles::pixels(scratch, ts, ts);
+    pics += [gs.add_picture(px)];
+    // its left end: the row centred on the way, a cell and a hand's width a tile
+    off = ((k as float) - (n as float) * 0.5) * (TILE + 0.25);
+    x = b.start.0 + ax * 2.0 + rx * off;
+    y = b.start.1 + ay * 2.0 + ry * off;
+    _f = hex_edge::tile_add(q, hex_edge::frame_new(x, y, hex_ground::ground_height_at(b.gr, x, y), rx, ry),
+                            hex_edge::tile_cover(px, scene3d::NONE), ts, (TILE, TILE, parts[2] as float ?? 0.1), M_TILE + k, hex_edge::PART_FACE);
+    k += 1;
+  }
+  out: vector<single> = [];
+  for i in 0..q.qd_n { faces_of(out, q, i, b, pics[(q.qd_mat[i] ?? M_TILE) - M_TILE] ?? 0); }
+  gs.set_tile(dev, 5, out);
+  if k > 0 { println("{k} tiles stood as solids, {q.qd_n} faces, 2 m ahead of the start ({b.start.0:.1}, {b.start.1:.1}) looking {b.start.2:.0}"); }
 }
 
 // --- Walking ---
@@ -2013,6 +2053,7 @@ fn main(args: vector<text>) {
   lf: vector<single> = [];
   for i in 0..lq.qd_n { faces_of(lf, lq, i, b, pic_for(p, M_LEAF)); }
   gs.set_tile(dev!, 4, lf);
+  tile_row(g, gs, dev!, b);
   println("{if second { "the second house" } else { "house {which} of {place}" }}: {b.q.qd_n} quads from hex_edge and hex_roof, {len(b.blocks)} stretches that stop the body");
   println("W/S (or up/down) walk, A/D (or left/right) turn, as in the game's first-person view; the mouse looks round (the body turning past the neck); walk into a door to push it, Q looking at it to pull it; Space flies (Q/E up and down), F4 marks, Esc ends");
   // where the body stands: TW_EYE="x y z yaw [pitch]" (the plan's metres, as a mark gives them), else at the door

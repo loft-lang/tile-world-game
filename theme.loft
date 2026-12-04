@@ -158,8 +158,8 @@ fn pick(f: const Frames, now: integer, low: boolean) -> integer {
   f.frames[(now / FRAME_MS) % n ?? 0] ?? -1
 }
 
-// "sheet:tile" as a sprite, -1 when the sheet is unknown or the text is not one.
-fn sprite(th: const Theme, s: text) -> integer {
+/// "sheet:tile" as a sprite, -1 when the sheet is unknown or the text is not one.
+pub fn sprite(th: const Theme, s: text) -> integer {
   parts = s.split(':');
   if len(parts) != 2 { return -1; }
   sh = th.sheets[parts[0]];
