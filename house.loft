@@ -307,8 +307,6 @@ struct Built {
   ladders: vector<hex_draw::Placed>,
   /// The doors' leaves, each on its hinge: turned by the walk, drawn and met where they stand.
   doors: vector<hex_walk::Leaf>,
-  /// Each leaf's top, where it is not square (`LeafTop`): the coach doors' follow their arch.
-  door_tops: vector<LeafTop>,
   /// The ground's triangles, cut where the walls stand (`hex_ground::ground_triangles`): eleven numbers each.
   ground_tris: vector<float>
 }
@@ -852,12 +850,6 @@ fn arch_kind() -> hex_draw::DetailKind {
 // and meeting in the middle, the second the first's mirror (`hex_walk`'s hand -1), their tops
 // following the arch as it is cut (`hex_edge::feature_head`).
 
-/// A leaf's top where it is not square: (distance from its hinge, height) pairs, its whole width; none
-/// for a square leaf, drawn as `hex_walk::leaves_quads` draws one.
-struct LeafTop {
-  lt: vector<float>,
-}
-
 // The coach doors' cut: the opening `pd_w` wide about its point, from `pd_z` up `pd_h` to the arch's
 // crown, the arch rising `pd_d` over its sides; its head offered as "head".
 fn coach_cut(c: const hex_draw::DetailCtx, _under: fn(float, float) -> hex_draw::Surface, p: const hex_draw::Placed, i: integer, out: hex_draw::DetailOut) {
@@ -900,12 +892,12 @@ fn coach_kind() -> hex_draw::DetailKind {
   hex_draw::DetailKind { dk_name: "coach doors", dk_reach: 1.0, dk_cut: coach_cut, dk_add: coach_add }
 }
 
-// The coach doors' two leaves, shut, into `doors` and their tops into `tops`: `hex_edge::feature_leaf`'s
+// The coach doors' two leaves, shut, into `doors`: `hex_edge::feature_leaf`'s
 // leaf split in the middle, `LEAF_PLAY` between the two, the first hung at the first post as that leaf
 // is, the second its mirror at the other post; each leaf's top the play under the arch's frame, taken
 // at its hinge, at each of the arch's bends across it and at its edge.
 fn coach_leaves(sf: const hex_edge::Surfaces, fs: const hex_edge::Features, f: integer, thick: float, mat: integer,
-                doors: vector<hex_walk::Leaf>, tops: vector<LeafTop>) {
+                doors: vector<hex_walk::Leaf>) {
   (hx, hy, ux, uy, wd, z0, _) = hex_edge::feature_leaf(sf, fs, f, thick);
   if wd <= 0.0 { return; }
   a = fs.fe_s0[f] ?? 0.0;
@@ -929,45 +921,9 @@ fn coach_leaves(sf: const hex_edge::Surfaces, fs: const hex_edge::Features, f: i
       if z > hi { hi = z; }
     }
     off = st - (a + fw + pl);
-    doors += [hex_walk::leaf_of((hx + ux * off, hy + uy * off, ux * side, uy * side, half, z0, hi), hex_edge::LEAF_THICK, mat, side)];
-    tops += [LeafTop { lt: lt }];
+    doors += [hex_walk::leaf_of((hx + ux * off, hy + uy * off, ux * side, uy * side, half, z0, hi), hex_edge::LEAF_THICK, mat, side,
+                                hex_edge::LEAF_PLAY, lt)];
   }
-}
-
-// Every leaf where it stands into `q`, part `PART_LEAF`: a square one as `hex_walk::leaves_quads` draws
-// it, one with a top (`LeafTop`) a slice between each two of its points, its thickness where the walk
-// has it (to the right of its way, the left for a mirrored leaf).  Answers, for each quad, the leaf it
-// is a slice of — its two ends on the plan, its foot and its highest top — for `faces_of` to lay one
-// picture over the whole leaf; zeros for a square leaf's.
-fn leaves_draw(ls: const vector<hex_walk::Leaf>, tops: const vector<LeafTop>, q: hex_edge::Quads) -> vector<(float, float, float, float, float, float)> {
-  frames: vector<(float, float, float, float, float, float)> = [];
-  for k in 0..len(ls) {
-    l = ls[k]!;
-    lt = tops[k].lt;
-    from = q.qd_n;
-    if len(lt) < 4 {
-      _s = hex_walk::leaves_quads([l], q);
-      for _ in from..q.qd_n { frames += [(0.0, 0.0, 0.0, 0.0, 0.0, 0.0)]; }
-      continue;
-    }
-    (x0, y0, x1, y1) = hex_walk::leaf_ends(l, l.lf_value);
-    lx = (x1 - x0) / l.lf_width ?? 1.0;
-    ly = (y1 - y0) / l.lf_width ?? 0.0;
-    n = if l.lf_hand < 0.0 { (0.0 - l.lf_thick, 0.0) } else { (0.0, l.lf_thick) };
-    // its slices composed: the faces between two of them are inside the leaf
-    sl = hex_edge::quads_new();
-    for j in 0..len(lt) / 2 - 1 {
-      hex_edge::beam_add(sl, x0, y0, lx, ly, (lt[j * 2] ?? 0.0, lt[j * 2 + 2] ?? 0.0), n,
-                         (l.lf_z0, lt[j * 2 + 1] ?? l.lf_z1), (l.lf_z0, lt[j * 2 + 3] ?? l.lf_z1), l.lf_mat, hex_edge::PART_LEAF);
-    }
-    sl = hex_edge::quads_compose(sl);
-    q.qd_xyz += sl.qd_xyz;
-    q.qd_mat += sl.qd_mat;
-    q.qd_part += sl.qd_part;
-    q.qd_n = q.qd_n + sl.qd_n;
-    for _ in from..q.qd_n { frames += [(x0, y0, x1, y1, l.lf_z0, l.lf_z1)]; }
-  }
-  frames
 }
 
 fn kinds() -> vector<hex_draw::DetailKind> {
@@ -1050,10 +1006,7 @@ fn details_into(q: hex_edge::Quads, tex: vector<Tex>, ds: const vector<hex_draw:
       // a door's leaf moves: it is drawn and met where its joint has it (`hex_walk::Leaf`), not where it was hung
       else if (dq.qd_part[f] ?? 0) == hex_edge::PART_LEAF { }
       else {
-        q.qd_xyz += [for k in 0..12 { dq.qd_xyz[f * 12 + k] ?? 0.0 }];
-        q.qd_mat += [mat];
-        q.qd_part += [dq.qd_part[f] ?? 0];
-        q.qd_n += 1;
+        hex_edge::quad_copy(q, dq, f);
       }
     }
   }
@@ -1389,19 +1342,17 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, 
   // each door's leaf as hex_edge hangs it (`feature_leaf`), on a hex_body rig: the wall's direction,
   // fixed, then the leaf on its hinge, shut to a quarter turn open
   doors: vector<hex_walk::Leaf> = [];
-  door_tops: vector<LeafTop> = [];
   for i in 0..len(ds) {
     p = ds[i]!;
     fe = out.do_feature[i] ?? -1;
     if (p.pd_kind != D_DOOR && p.pd_kind != D_COACH) || fe < 0 || p.pd_wall < 0 || p.pd_wall >= len(walls) { continue; }
     if p.pd_kind == D_COACH {
-      coach_leaves(sf, out.do_features, fe, (walls[p.pd_wall]!).dw_thick, p.pd_mat, doors, door_tops);
+      coach_leaves(sf, out.do_features, fe, (walls[p.pd_wall]!).dw_thick, p.pd_mat, doors);
       continue;
     }
     fl = hex_edge::feature_leaf(sf, out.do_features, fe, (walls[p.pd_wall]!).dw_thick);
     if fl.4 <= 0.0 { continue; }
     doors += [hex_walk::leaf_of(fl, hex_edge::LEAF_THICK, p.pd_mat)];
-    door_tops += [LeafTop { lt: [] }];
   }
   if (env_variable("TW_DETAILS") ?? "") == "1" {
     for dd in doors { println("door: hinge ({dd.lf_hx:.2}, {dd.lf_hy:.2}), along {dd.lf_dir:.3} turns, {dd.lf_width:.2} wide, {dd.lf_z0:.2} to {dd.lf_z1:.2}"); }
@@ -1463,7 +1414,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, 
   // drawn composed: the faces between touching pieces taken away (hex_edge::quads_compose; owner,
   // 2026-12-04: the inside faces optimised away), so no place is drawn twice
   q = hex_edge::quads_compose(q);
-  if (env_variable("TW_OVERLAPS") ?? "") == "1" { overlaps_report(q, doors, door_tops); }
+  if (env_variable("TW_OVERLAPS") ?? "") == "1" { overlaps_report(q, doors); }
   Built { q: q, blocks: blocks, inner_xs: ixs, inner_ys: iys, floor: h.floor, ground: h.base,
           start: start, cx: cx, cy: cy, gr: gr, storey: s.storey, tex: tex,
           trees: [for a in out.do_anchors if a.an_name == "tree" { (a.an_x, a.an_y, a.an_z) }],
@@ -1471,7 +1422,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, 
           holes: hex_roof::RoofFaces { rfc_n: [for v in out.do_holes.rfc_n { v }], rfc_xyz: [for v in out.do_holes.rfc_xyz { v }],
                                        rfc_seg: [for v in out.do_holes.rfc_seg { v }], rfc_side: [for v in out.do_holes.rfc_side { v }] },
           stairs: [for p in ds if p.pd_kind == D_STAIR { p }],
-          ladders: [for p in ds if p.pd_kind == D_LADDER { p }], doors: doors, door_tops: door_tops, ground_tris: gtris }
+          ladders: [for p in ds if p.pd_kind == D_LADDER { p }], doors: doors, ground_tris: gtris }
 }
 
 // --- Pictures and faces for the scene ---
@@ -1703,67 +1654,47 @@ fn clip2(p: const Poly2, a: float, b: float, c: float, keep: float) -> Poly2 {
   Poly2 { xs: ox, ys: oy }
 }
 
-// An upright face as the demo lays a wall's picture: a cell (TILE) wide on a grid along the wall, so
-// the strips round a window carry on its pictures, and a storey high, floor to floor (owner,
-// 2026-12-03); below the floor the footing its own band.  Any convex upright face: a wall rising
-// under a gable is cut on the same grid.  Answers false for a face with no extent.
-fn wall_faces(out: vector<single>, p: const vector<(float, float, float)>, rx: float, ry: float, b: const Built, pic: integer, lit: float) -> boolean {
-  base = p[0];
-  bs = base.0 * rx + base.1 * ry;
-  // the face on its own plane: s along the wall, z up; corners in place twice are taken once
-  poly = Poly2 { xs: [], ys: [] };
-  for e in p {
-    sv = e.0 * rx + e.1 * ry;
-    n = len(poly.xs);
-    if n > 0 && (poly.xs[n - 1] ?? 0.0) - sv < 0.000001 && sv - (poly.xs[n - 1] ?? 0.0) < 0.000001
-       && (poly.ys[n - 1] ?? 0.0) - e.2 < 0.000001 && e.2 - (poly.ys[n - 1] ?? 0.0) < 0.000001 { continue; }
-    poly.xs += [sv];
-    poly.ys += [e.2];
-  }
-  if len(poly.xs) < 3 { return false; }
-  s0 = poly.xs[0] ?? 0.0; s1 = s0; z0 = poly.ys[0] ?? 0.0; z1 = z0;
-  for k in 0..len(poly.xs) {
-    if (poly.xs[k] ?? 0.0) < s0 { s0 = poly.xs[k] ?? s0; }
-    if (poly.xs[k] ?? 0.0) > s1 { s1 = poly.xs[k] ?? s1; }
-    if (poly.ys[k] ?? 0.0) < z0 { z0 = poly.ys[k] ?? z0; }
-    if (poly.ys[k] ?? 0.0) > z1 { z1 = poly.ys[k] ?? z1; }
-  }
-  if s1 - s0 < 0.000001 || z1 - z0 < 0.000001 { return false; }
-  kc = floor(s0 / TILE ?? 0.0);
-  while kc * TILE < s1 - 0.000001 {
-    sa = kc * TILE;
-    col = clip2(clip2(poly, 1.0, 0.0, sa, 1.0), 1.0, 0.0, sa + TILE, -1.0);
-    band = b.floor + floor((z0 - b.floor) / b.storey ?? 0.0) * b.storey;
-    while band < z1 - 0.000001 {
-      piece = clip2(clip2(col, 0.0, 1.0, band, 1.0), 0.0, 1.0, band + b.storey, -1.0);
-      if len(piece.xs) >= 3 {
-        out += [pic as single, -1.0f, len(piece.xs) as single, 0.0f, 0.0f, scene3d::NO_LIGHT as single, 1.0f];
-        for k in 0..len(piece.xs) {
-          sv = piece.xs[k] ?? 0.0;
-          zv = piece.ys[k] ?? 0.0;
-          x = base.0 + rx * (sv - bs);
-          y = base.1 + ry * (sv - bs);
-          // the floor above this band: a storey's picture from there down (the footing's band below the floor)
-          top = band + b.storey;
-          out += [(x - b.cx) as single, (zv - b.ground) as single, (b.cy - y) as single,
-                  ((sv - sa) / TILE ?? 0.0) as single, ((top - zv) / b.storey ?? 0.0) as single, lit as single];
-        }
-      }
-      band += b.storey;
-    }
-    kc += 1.0;
-  }
-  true
+// How the demo measures a picture on a face of material `mat`, in the measure of the frame the face's
+// picture lies in (`hex_edge::quad_picture`): its width, its height, and where its rows start up the
+// face.  A wall's — any upright face's — a cell (TILE) wide on a grid along it, so the strips round a
+// window carry on its pictures, and a storey high, floor to floor (owner, 2026-12-03), the footing's
+// band below the floor; any other face's a cell square.  A door's leaf lays its own picture over it, a
+// whole leaf to one picture.
+fn picture_measure(mat: integer, upright: boolean, b: const Built) -> (float, float, float) {
+  if mat == M_LEAF { return (1.0, 1.0, 0.0); }
+  if upright { return (TILE, b.storey, b.floor); }
+  (TILE, TILE, 0.0)
 }
 
-fn faces_of(out: vector<single>, q: const hex_edge::Quads, i: integer, b: const Built, pic: integer,
-            leaf: (float, float, float, float, float, float) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)) {
+// The polygon of (across, up, x, y, z) corners cut where its across (`axis` 0) or its up (1) is `c`:
+// the part over it (`keep` 1) or under it (-1), a corner on the cut its picture's place and its own
+// taken between its two ends alike.
+fn cut_at(p: const vector<(float, float, float, float, float)>, axis: integer, c: float, keep: float) -> vector<(float, float, float, float, float)> {
+  out: vector<(float, float, float, float, float)> = [];
+  n = len(p);
+  for i in 0..n {
+    e0 = p[i]!;
+    e1 = p[(i + 1) % n ?? 0]!;
+    s0 = ((if axis == 0 { e0.0 } else { e0.1 }) - c) * keep;
+    s1 = ((if axis == 0 { e1.0 } else { e1.1 }) - c) * keep;
+    if s0 >= 0.0 { out += [e0]; }
+    if (s0 > 0.0 && s1 < 0.0) || (s0 < 0.0 && s1 > 0.0) {
+      f = s0 / (s0 - s1) ?? 0.0;
+      out += [(e0.0 + (e1.0 - e0.0) * f, e0.1 + (e1.1 - e0.1) * f, e0.2 + (e1.2 - e0.2) * f, e0.3 + (e1.3 - e0.3) * f, e0.4 + (e1.4 - e0.4) * f)];
+    }
+  }
+  out
+}
+
+// Face `i` of `q` as the scene's: its picture where `hex_edge::quad_picture` lays it, cut on the grid of
+// its measure (`picture_measure`) so each piece shows one picture's part — the pieces of one face, and
+// faces in one plane, carry one picture across — lit by the way it faces.
+fn faces_of(out: vector<single>, q: const hex_edge::Quads, i: integer, b: const Built, pic: integer) {
   k = i * 12;
   p: vector<(float, float, float)> = [for m in 0..4 { (q.qd_xyz[k + m * 3] ?? 0.0, q.qd_xyz[k + m * 3 + 1] ?? 0.0, q.qd_xyz[k + m * 3 + 2] ?? 0.0) }];
   a = p[0];
   bb = p[1];
   c = p[2];
-  d = p[3];
   // its normal, from the first three corners (a triangle's fourth corner is its third)
   ux = bb.0 - a.0; uy = bb.1 - a.1; uz = bb.2 - a.2;
   vx = c.0 - a.0; vy = c.1 - a.1; vz = c.2 - a.2;
@@ -1772,71 +1703,54 @@ fn faces_of(out: vector<single>, q: const hex_edge::Quads, i: integer, b: const 
   nz = ux * vy - uy * vx;
   nl = sqrt(nx * nx + ny * ny + nz * nz) ?? 0.0;
   if nl < 0.0000001 { return; }
+  mat = q.qd_mat[i] ?? 0;
   lit = light(nx / nl ?? 0.0, ny / nl ?? 0.0, nz / nl ?? 0.0);
-  if (q.qd_mat[i] ?? 0) == M_CEILING || (q.qd_mat[i] ?? 0) == M_INNER || (q.qd_mat[i] ?? 0) == M_PLASTER { lit = lit * 0.9; }
-  if (q.qd_mat[i] ?? 0) == M_GLASS { lit = 1.0; }
-  // the picture upright on a wall: across from the corner at its lowest left, up from its foot
-  vertical = (nz / nl ?? 0.0) < 0.5 && (nz / nl ?? 0.0) > -0.5;
-  // a wall's face: its pictures on the wall's grid, a storey high (a door's leaf is one picture)
-  if vertical && (q.qd_part[i] ?? 0) != hex_edge::PART_LEAF
-     && wall_faces(out, p, 0.0 - ny / nl ?? 0.0, nx / nl ?? 0.0, b, pic, lit) { return; }
-  n_u = 1;
-  n_v = 1;
-  du = sqrt((bb.0 - a.0) * (bb.0 - a.0) + (bb.1 - a.1) * (bb.1 - a.1) + (bb.2 - a.2) * (bb.2 - a.2)) ?? 0.0;
-  dv = sqrt((d.0 - a.0) * (d.0 - a.0) + (d.1 - a.1) * (d.1 - a.1) + (d.2 - a.2) * (d.2 - a.2)) ?? 0.0;
-  triangle = d.0 == c.0 && d.1 == c.1 && d.2 == c.2;
-  // a door's leaf is one picture of a door, whatever its size; a triangle (its last corner twice)
-  // is laid a tile at a time like a quad, its tiles narrowing to its point
-  _ = triangle;
-  if (q.qd_part[i] ?? 0) != hex_edge::PART_LEAF {
-    n_u = ceil(du / TILE ?? 1.0) as integer;
-    n_v = ceil(dv / TILE ?? 1.0) as integer;
-    if n_u < 1 { n_u = 1; }
-    if n_v < 1 { n_v = 1; }
-  }
-  for iu in 0..n_u {
-    for iv in 0..n_v {
-      cell: vector<(float, float, float, float, float)> = [];
-      for e in [(iu, iv), (iu + 1, iv), (iu + 1, iv + 1), (iu, iv + 1)] {
-        s = (e.0 as float) / (n_u as float) ?? 0.0;
-        t = (e.1 as float) / (n_v as float) ?? 0.0;
-        x = (a.0 * (1.0 - s) + bb.0 * s) * (1.0 - t) + (d.0 * (1.0 - s) + c.0 * s) * t;
-        y = (a.1 * (1.0 - s) + bb.1 * s) * (1.0 - t) + (d.1 * (1.0 - s) + c.1 * s) * t;
-        z = (a.2 * (1.0 - s) + bb.2 * s) * (1.0 - t) + (d.2 * (1.0 - s) + c.2 * s) * t;
-        cell += [(x, y, z, if e.0 == iu { 0.0 } else { 1.0 }, if e.1 == iv { 0.0 } else { 1.0 })];
-      }
-      if vertical {
-        // u across, v down from the top: from the corners' own place, so every face reads upright
-        hi = cell[0]!.2;
-        for e in cell { if e.2 > hi { hi = e.2; } }
-        rx = 0.0 - ny / nl ?? 0.0;
-        ry = nx / nl ?? 0.0;
-        lo_s = cell[0]!.0 * rx + cell[0]!.1 * ry;
-        hi_s = lo_s;
-        lo_z = cell[0]!.2;
-        for e in cell {
-          sv = e.0 * rx + e.1 * ry;
-          if sv < lo_s { lo_s = sv; }
-          if sv > hi_s { hi_s = sv; }
-          if e.2 < lo_z { lo_z = e.2; }
-        }
-        // a leaf drawn in slices (`leaves_draw`): one picture over the whole leaf, its ends (x0, y0)
-        // and (x1, y1) as the face sees them, from its foot up to its highest top
-        if leaf.4 < leaf.5 {
-          ea = leaf.0 * rx + leaf.1 * ry;
-          eb = leaf.2 * rx + leaf.3 * ry;
-          lo_s = if ea < eb { ea } else { eb };
-          hi_s = if ea < eb { eb } else { ea };
-          lo_z = leaf.4;
-          hi = leaf.5;
-        }
-        cell = [for e in cell { (e.0, e.1, e.2, ((e.0 * rx + e.1 * ry - lo_s) / (hi_s - lo_s)) ?? 0.0, ((hi - e.2) / (hi - lo_z)) ?? 0.0) }];
-      }
-      out += [pic as single, -1.0f, 4.0f, 0.0f, 0.0f, scene3d::NO_LIGHT as single, 1.0f];
-      for e in cell {
-        out += [(e.0 - b.cx) as single, (e.2 - b.ground) as single, (b.cy - e.1) as single, e.3 as single, e.4 as single, lit as single];
-      }
+  if mat == M_CEILING || mat == M_INNER || mat == M_PLASTER { lit = lit * 0.9; }
+  if mat == M_GLASS { lit = 1.0; }
+  (su, sv, v0) = picture_measure(mat, (nz / nl ?? 0.0) < 0.5 && (nz / nl ?? 0.0) > -0.5, b);
+  // the face on its picture, a corner in one place twice taken once
+  uv = hex_edge::quad_picture(q, i);
+  poly: vector<(float, float, float, float, float)> = [];
+  for m in 0..4 {
+    e = p[m];
+    f = uv[m] ?? (0.0, 0.0);
+    n = len(poly);
+    if n > 0 {
+      l = poly[n - 1]!;
+      if l.0 - f.0 < 0.000001 && f.0 - l.0 < 0.000001 && l.1 - f.1 < 0.000001 && f.1 - l.1 < 0.000001 { continue; }
     }
+    poly += [(f.0, f.1, e.0, e.1, e.2)];
+  }
+  u0 = poly[0]!.0; u1 = u0; w0 = poly[0]!.1; w1 = w0;
+  for e in poly {
+    if e.0 < u0 { u0 = e.0; }
+    if e.0 > u1 { u1 = e.0; }
+    if e.1 < w0 { w0 = e.1; }
+    if e.1 > w1 { w1 = e.1; }
+  }
+  // the columns and rows of the grid it crosses, one at least (a face seen edge on in its frame)
+  kc = floor(u0 / su ?? 0.0);
+  cols = 0;
+  while cols == 0 || kc * su < u1 - 0.000001 {
+    sa = kc * su;
+    col = cut_at(cut_at(poly, 0, sa, 1.0), 0, sa + su, -1.0);
+    band = v0 + floor((w0 - v0) / sv ?? 0.0) * sv;
+    rows = 0;
+    while rows == 0 || band < w1 - 0.000001 {
+      piece = cut_at(cut_at(col, 1, band, 1.0), 1, band + sv, -1.0);
+      if len(piece) >= 3 {
+        out += [pic as single, -1.0f, len(piece) as single, 0.0f, 0.0f, scene3d::NO_LIGHT as single, 1.0f];
+        // the picture's top at the row's top
+        for e in piece {
+          out += [(e.2 - b.cx) as single, (e.4 - b.ground) as single, (b.cy - e.3) as single,
+                  ((e.0 - sa) / su ?? 0.0) as single, ((band + sv - e.1) / sv ?? 0.0) as single, lit as single];
+        }
+      }
+      band += sv;
+      rows += 1;
+    }
+    kc += 1.0;
+    cols += 1;
   }
 }
 
@@ -1923,7 +1837,7 @@ fn in_hole(b: const Built, x: float, y: float, z: float) -> boolean {
 // TW_OVERLAPS=1: every two faces of the house drawn in one place (`hex_edge::quads_overlaps`), the
 // doors' leaves shut among them — what the composition must not draw (owner, 2026-12-04: two things
 // cannot be in one place).  By what the two are: how many, their area, and the first one's middle.
-fn overlaps_report(q: const hex_edge::Quads, doors: const vector<hex_walk::Leaf>, tops: const vector<LeafTop>) {
+fn overlaps_report(q: const hex_edge::Quads, doors: const vector<hex_walk::Leaf>) {
   all = hex_edge::quads_new();
   for i in 0..q.qd_n {
     hex_edge::quad_add(all, (q.qd_xyz[i * 12] ?? 0.0, q.qd_xyz[i * 12 + 1] ?? 0.0, q.qd_xyz[i * 12 + 2] ?? 0.0),
@@ -1932,7 +1846,7 @@ fn overlaps_report(q: const hex_edge::Quads, doors: const vector<hex_walk::Leaf>
                        (q.qd_xyz[i * 12 + 9] ?? 0.0, q.qd_xyz[i * 12 + 10] ?? 0.0, q.qd_xyz[i * 12 + 11] ?? 0.0),
                        (0.0, 0.0, 0.0), q.qd_mat[i] ?? 0, q.qd_part[i] ?? 0);
   }
-  _f = leaves_draw(doors, tops, all);
+  _s = hex_walk::leaves_quads(doors, all);
   o = hex_edge::quads_overlaps(all);
   kinds: vector<text> = [];
   counts: vector<integer> = [];
@@ -2095,9 +2009,9 @@ fn main(args: vector<text>) {
   }
   // the leaves' boxes: tile 4, redrawn as they move, and pointed at by F4
   lq = hex_edge::quads_new();
-  lfr = leaves_draw(pl.pl_leaves, b.door_tops, lq);
+  _s = hex_walk::leaves_quads(pl.pl_leaves, lq);
   lf: vector<single> = [];
-  for i in 0..lq.qd_n { faces_of(lf, lq, i, b, pic_for(p, M_LEAF), lfr[i] ?? (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)); }
+  for i in 0..lq.qd_n { faces_of(lf, lq, i, b, pic_for(p, M_LEAF)); }
   gs.set_tile(dev!, 4, lf);
   println("{if second { "the second house" } else { "house {which} of {place}" }}: {b.q.qd_n} quads from hex_edge and hex_roof, {len(b.blocks)} stretches that stop the body");
   println("W/S (or up/down) walk, A/D (or left/right) turn, as in the game's first-person view; the mouse looks round (the body turning past the neck); walk into a door to push it, Q looking at it to pull it; Space flies (Q/E up and down), F4 marks, Esc ends");
@@ -2223,9 +2137,9 @@ fn main(args: vector<text>) {
     if hex_walk::leaves_swing(w, pl, me, dt, flying) { leaves_moved = true; }
     if leaves_moved {
       lq = hex_edge::quads_new();
-      lfr = leaves_draw(pl.pl_leaves, b.door_tops, lq);
+      _s = hex_walk::leaves_quads(pl.pl_leaves, lq);
       lf = [];
-      for i in 0..lq.qd_n { faces_of(lf, lq, i, b, pic_for(p, M_LEAF), lfr[i] ?? (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)); }
+      for i in 0..lq.qd_n { faces_of(lf, lq, i, b, pic_for(p, M_LEAF)); }
       gs.set_tile(d, 4, lf);
     }
     scripted = hold_key != "" && frames + 1 >= hold_frames && len(mark_at) == 2;
