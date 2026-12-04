@@ -1124,6 +1124,9 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   hex_draw::details_add(ks, ctx, under, ds, out);
   // TW_DETAILS=1: what each detail answered — its faces, how high they run, what it stands on
   if (env_variable("TW_DETAILS") ?? "") == "1" {
+    println("floor {h.floor:.2}, top {h.top:.2}, base {h.base:.2}, {storeys} storeys of {s.storey:.2}, roof peak {peak:.2} slope {slope:.2}");
+    println("inside the walls: {[for p in inner { "({p.0:.2}, {p.1:.2})" }]}");
+    for pw in plans { println("a wall of the plan ({pw.ax:.2}, {pw.ay:.2}) to ({pw.bx:.2}, {pw.by:.2}), doors {[for dr in pw.doors { "{dr.0:.2}-{dr.1:.2}" }]}"); }
     for i in 0..len(ds) {
       p = ds[i]!;
       from = out.do_quad_from[i] ?? 0;
