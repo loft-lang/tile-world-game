@@ -1,18 +1,18 @@
 {
   "name": "castle",
-  "about": "curtain walls, round towers, a keep and a gatehouse, after Conwy: the outer ward wider than the inner, its walls at multiples of 30 degrees (CASTLE.md)",
+  "about": "curtain walls, round towers, a keep and a gatehouse, after Conwy: the outer ward wider than the inner, its towers on hex cells and its walls at multiples of 30 degrees (CASTLE.md)",
   "towers": [
     { "name": "sw",   "at": [0.0, 0.0],    "radius": 5.0, "door": 45.0 },
-    { "name": "s",    "at": [40.0, 0.0],   "radius": 5.0, "door": 135.0, "turret": 1.4 },
-    { "name": "bend", "at": [57.32, 10.0], "radius": 5.0, "door": 90.0 },
-    { "name": "se",   "at": [84.0, 10.0],  "radius": 5.5, "door": 135.0, "turret": 1.4 },
-    { "name": "ne",   "at": [84.0, 40.0],  "radius": 5.5, "door": 225.0, "turret": 1.4 },
-    { "name": "n",    "at": [40.0, 40.0],  "radius": 5.0, "door": 225.0, "turret": 1.4 },
-    { "name": "nw",   "at": [0.0, 40.0],   "radius": 5.0, "door": 315.0 },
-    { "name": "gn",   "at": [0.0, 25.5],   "radius": 3.5, "door": 0.0 },
-    { "name": "gs",   "at": [0.0, 14.5],   "radius": 3.5, "door": 0.0 }
+    { "name": "s",    "at": [40.5, 0.0],   "radius": 5.0, "door": 135.0, "turret": 1.4 },
+    { "name": "bend", "at": [58.5, 10.39], "radius": 5.0, "door": 90.0 },
+    { "name": "se",   "at": [84.0, 10.39],  "radius": 5.5, "door": 135.0, "turret": 1.4 },
+    { "name": "ne",   "at": [84.0, 38.97],  "radius": 5.5, "door": 225.0, "turret": 1.4 },
+    { "name": "n",    "at": [40.5, 38.97],  "radius": 5.0, "door": 225.0, "turret": 1.4 },
+    { "name": "nw",   "at": [0.0, 38.97],   "radius": 5.0, "door": 315.0 },
+    { "name": "gn",   "at": [0.0, 25.98],   "radius": 3.5, "door": 0.0 },
+    { "name": "gs",   "at": [0.0, 12.99],   "radius": 3.5, "door": 0.0 }
   ],
-  "gatehouse": { "at": [1.0, 20.0], "facing": 180.0, "width": 6.0, "depth": 8.0, "drums": ["gn", "gs"],
+  "gatehouse": { "at": [1.0, 19.49], "facing": 180.0, "width": 6.0, "depth": 8.0, "drums": ["gn", "gs"],
                  "gate": [3.0, 4.5], "storeys": 2, "storey": 5.5 },
   "keep": { "at": [68.0, 25.0], "size": [14.0, 14.0], "storeys": 4, "storey": 4.5, "wall": 3.0,
             "door": 180.0, "turret": 2.2 },

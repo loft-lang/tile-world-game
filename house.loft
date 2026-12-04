@@ -1453,11 +1453,12 @@ fn build_castle(storey: float) -> Built? {
   q = hex_edge::quads_new();
   sf = hex_edge::surfaces_new();
   m = castle::CastleMats { cm_stone: M_CASTLE, cm_floor: M_FLOOR, cm_ceiling: M_CEILING, cm_edge: M_FLOOR_EDGE, cm_roof: M_CASTLE };
-  cb = castle::castle_add(q, sf, file("levels/houses/castle.json").content() ?? "", m);
+  cb = castle::castle_add(q, sf, file("levels/houses/castle.json").content() ?? "", m, STEP_M);
   if cb.cb_why != "" {
     println("castle: {cb.cb_why}");
     return null;
   }
+  println("castle: {cb.cb_edges} edges of the hex plan, {cb.cb_doors} of them doorways");
   gr = hex_ground::ground_around(STEP_M, cb.cb_xs, cb.cb_ys, CASTLE_REACH, 0.0);
   gtris = hex_ground::ground_triangles(gr, [], []);
   hex_ground::ground_quads(q, gtris, M_GRASS);

@@ -26,7 +26,7 @@ As crawler's STENCILS.md § Composition has it: **nodes** are towers, the gateho
 
 | Field | What it is |
 |---|---|
-| `towers` | each `name`, `at` (x east, y north, metres), `radius` (outer), `door` (the heading, degrees anticlockwise from east, of its door at the ward's level), `turret` (a watch turret's radius on top, 0 none) |
+| `towers` | each `name`, `at` (x east, y north, metres: the tower stands on the centre of the hex cell this falls in), `radius` (outer), `door` (the heading, degrees anticlockwise from east, of its door at the ward's level), `turret` (a watch turret's radius on top, 0 none) |
 | `gatehouse` | its passage's `at`, `facing` (the way out, degrees), `width` and `depth` (outside), the two drum towers it stands between (`drums`, tower names), the gate's width and height |
 | `keep` | `at` (its middle), `size`, `storeys`, its `door` side, a `turret` on every corner |
 | `curtain` | the runs: pairs of node names; the castle's inside is the side the towers' middle lies on |
@@ -36,9 +36,33 @@ As crawler's STENCILS.md § Composition has it: **nodes** are towers, the gateho
 
 **The rules** checked when the file is read, each named and the castle not built when broken:
 
-- a run's heading between its two nodes is a multiple of 30° (within 0.05°);
+- a run's heading between its two nodes is a multiple of 30°, decided exactly on their cells
+  (§ On the hex lattice);
 - the wall-walk is at one of the towers' floors (a whole number of storeys up), as it enters them;
-- a doorway onto a wall-walk opens into its tower, not into the tower's stair well.
+- a doorway onto a wall-walk opens into its tower, not into the tower's stair well;
+- on the ground's plan, every way out of a tower's middle meets a wall, and one within half a cell
+  of its door meets a doorway.
+
+## On the hex lattice
+
+The castle stands on the game's hex lattice (cells 1.5 m apart), as a house does on its cells:
+
+- **Each tower on a cell's centre.**  On the lattice a centre is (k √3/2, m/2), so the heading
+  between two towers is atan2(dm, dk √3): a multiple of 30° exactly when dk or dm is 0, or dm is ±dk
+  or ±3 dk — whole numbers, no tolerance.  A run along 0° is a whole number of cells (1.5 m), one
+  along 30° a whole number of 2.598 m steps.  The keep's corner turrets stand where the keep puts
+  them; they are no node of the graph.
+- **The ground's plan on the edges.**  Every wall standing on the ground — a tower's ring, a stair's
+  well, a curtain, the gatehouse's and the keep's walls — puts its surface on the lattice's edges
+  (`hex_edge::edges_surface`): a ring is its circle, never a polygon of cells, and where two walls
+  reach one edge the nearer surface owns it.  The doors at the ground open their edges
+  (`apply_features` with the plan's open material; a doorway a storey up opens nothing there).
+  This is the castle as the hex game reads it — movement, sight and sound on the cells — and the
+  castle checks it as it is built (the last rule above).
+- **The walk meets a round wall round.**  Each face `wall_quads` draws on an arc says which circle
+  it stands for (`hex_edge::quad_bend`), and the walk meets that circle, not the 48 flat pieces it
+  is drawn in (`hex_walk` arc stretches): along a tower's inside the body keeps exactly 0.2 from
+  the wall.
 
 ## What draws each part
 
@@ -48,7 +72,7 @@ Operators only (COMPOSITION.md § operators); no castle shape is a constant in c
 |---|---|
 | a curtain wall | `hex_edge::wall_quads` on a straight surface between its two towers' centres, each side running into the tower's wall to where it meets the tower's middle circle |
 | battlements | a parapet: `wall_quads` again, thinner, on the outer edge of the wall-walk or a tower's top, its crenels openings that reach its top (the top is left open over them) |
-| a round tower | `wall_quads` on `hex_edge::surf_arc` (@FR-HE-Wall-Arc): a ring, its door an arched opening |
+| a round tower | `wall_quads` on `hex_edge::surf_arc` (@FR-HE-Wall-Arc): a ring, its door an arched opening, each face knowing its circle (@FR-HE-Bend) |
 | a tower's floors and roof | `hex_draw::slab_quads` over the ring's middle circle (48 corners) |
 | the gatehouse | a block (`hex_draw::shell_of`) between two drum towers, its passage arched through the front and back walls (`feature_set_arch`), a chamber over it |
 | the keep | a block of `storeys`, its floors slabs, battlements on top, a round turret at every corner |
