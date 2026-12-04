@@ -11,7 +11,10 @@ hoverbike about 3 m long, ridden like a motorcycle with four engines on it (owne
 four rotors turn in round ducts, the back two bigger than the front two, which sit close together
 ahead of the driver: the body is narrow at the nose and wide at the back.  Between a front rotor and
 the back one on its side the body's side is straight, parallel to the cap's sides, and set in, so
-the four rotors' shields stand out past it and the body holds no plastic no rotor's air needs (owner).  Their body is light plastic
+the four rotors' shields stand out past it and the body holds no plastic no rotor's air needs (owner).
+Round the cockpit the body rises into a hull the cap stands on, so the cap grows out of the body; the
+rim's top edge is bevelled, its lower part a dark skirt, as the underside is; each duct has a lip
+standing over the deck; headlights at the nose and tail lights at the back say which way it faces.  Their body is light plastic
 in the game; a real quadcopter of this kind has foam there, holding the rotors' air down.  The driver
 sits low in a cockpit sunk into the body — the feet reaching to the front rotors, the seat's back
 between the back two — under a cap that swings open to climb in and out.  The cap is low
@@ -44,7 +47,9 @@ Every heading in the file is a multiple of 30°, degrees anticlockwise from +x (
 - the **struts** stand every `every` degrees from `from`, both multiples of 30°.
 
 A heading off the system, an outline that does not close, a rim that does not go once round the body,
-a side's two lines that do not meet between their rotors or an `in` past a rotor's rim is named and the vehicle not built.  The lattice's own cells are not used: they are 1.5 m apart, a
+a side's two lines that do not meet between their rotors, an `in` past a rotor's rim, a bevel that
+ends inside the wall, a hull without a height at each of the cap's profile points, a cap ring not over
+the hull, or a light not on its rotor's arc is named and the vehicle not built.  The lattice's own cells are not used: they are 1.5 m apart, a
 length, and the vehicle must draw at any scale; headings and lengths do.
 
 ## What draws each part
@@ -53,7 +58,12 @@ length, and the vehicle must draw at any scale; headings and lengths do.
 |---|---|
 | body's rim | `hex_edge::surf_arc` + `wall_quads` on each rotor's circle, the arc between the sides touching it; `surf_straight` + `wall_quads` along each straight line of a side, mitred where two meet and where a set-in line meets its rim |
 | deck, underside | `hex_draw::slab_quads` inside the rim's wall, less a circle round each duct and, the deck, the cockpit (`hex_roof::roof_plane_faces` cuts the outline, which turns in at each side's corner, into convex pieces, then takes each hole side by side) |
+| bevel | a band, a triangle pair a side, from the outline at the wall's top (`bevel` down) to the deck's edge (`bevel` in); on each arc the edge's corners share out the outline's, so the two have as many |
+| skirt, underside | the rim's wall from its foot to `skirt` up drawn apart in `trim`; the underside's bottom in `trim` |
 | cockpit | a hole through the deck; its floor the underside's top, its wall a band from the floor to the deck's underside, facing in |
+| hull | `hull`: a band from the cap's outline `out` wider on the deck (`outset`) up to the cap's outline at its heights (the cap's profile points, as a ring's); inside, the cockpit's wall on up to it; on top, between the cap's foot and the cockpit, `roof_plane_faces` flat between each two profile points.  The cap's foot and hinge stand on it |
+| duct lips | `wall_quads` round the whole circle from the deck up `lip`, from where the rotor turns `lip` wide |
+| lights | `prism_add`, a lamp on a rotor's rim at a 30° heading round it, `wide` along it and `out` past it; it must lie on that rotor's arc |
 | ducts | `wall_quads` round the whole circle: the circle the rotor turns in |
 | hub | `hex_edge::prism_add` on the circle's corners (`ARC_PIECES`) |
 | struts, skids | `hex_edge::run_add` (a section along a path; the skids' tips turned up) |

@@ -238,6 +238,9 @@ const M_V_GLASS = 54;
 const M_V_FRAME = 55;
 const M_V_SEAT = 56;
 const M_V_METAL = 57;
+const M_V_TRIM = 58;
+const M_V_LIGHT = 59;
+const M_V_TAIL = 60;
 /// A tile stood as a solid (`TW_TILES`): M_TILE + its number in the row, its picture its own.
 const M_TILE = 100;
 /// Its openings on the street, by the middle of each along the front from the left and its width: the
@@ -1207,7 +1210,8 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, 
   vtext = file("levels/houses/vehicle.json").content() ?? "";
   vscale = env_variable("TW_SCALE") as float ?? 1.0;
   vmats = vehicle::VehicleMats { vm_body: M_V_BODY, vm_deck: M_V_DECK, vm_duct: M_V_DUCT, vm_rotor: M_V_ROTOR, vm_glass: M_V_GLASS,
-                                 vm_frame: M_V_FRAME, vm_seat: M_V_SEAT, vm_metal: M_V_METAL };
+                                 vm_frame: M_V_FRAME, vm_seat: M_V_SEAT, vm_metal: M_V_METAL, vm_trim: M_V_TRIM, vm_light: M_V_LIGHT,
+                                 vm_tail: M_V_TAIL };
   park_at: vector<hex_edge::Frame> = [];
   if park && have_door {
     fw = ns[door_wall] ?? (0.0, -1.0);
@@ -2209,6 +2213,9 @@ fn what(mat: integer, part: integer) -> text {
   if mat == M_V_FRAME { return if part == hex_edge::PART_FRAME { "the cap's frame" } else { "the console" }; }
   if mat == M_V_SEAT { return "the seat"; }
   if mat == M_V_METAL { return "the hoverbike's metal (a hub, a strut, a skid)"; }
+  if mat == M_V_TRIM { return "the hoverbike's skirt, its {piece}"; }
+  if mat == M_V_LIGHT { return "a headlight"; }
+  if mat == M_V_TAIL { return "a tail light"; }
   "ground"
 }
 

@@ -1,7 +1,7 @@
 {
   "name": "the hoverbike",
   "note": "metres at full size, forward +y, headings degrees anticlockwise from +x and every one a multiple of 30; an outline is a start and its sides, each a heading and a length, and closes; the rotors go round anticlockwise, and the body's rim between two of them is the line touching both rims, at the angle they give, or, where a rotor gives its side to the next two headings, the line at the first touching it and the line at the second touching the next, meeting at a corner; a side's `in` sets its lines that far in from touching, so the rotors stand out past it",
-  "body": {"rim": 0.08, "duct": 0.03, "foot": 0.2, "top": 0.44, "skin": 0.03},
+  "body": {"rim": 0.08, "duct": 0.03, "foot": 0.2, "top": 0.44, "skin": 0.03, "bevel": [0.04, 0.03], "skirt": 0.08},
   "rotors": [
     {"name": "front right", "at": [0.38, 1.42],   "radius": 0.3,  "blades": 3},
     {"name": "front left",  "at": [-0.38, 1.42],  "radius": 0.3,  "blades": 3, "side": [270, 240], "in": 0.12},
@@ -10,6 +10,7 @@
   ],
   "rotor": {
     "hub": [0.07, 0.22, 0.42],
+    "lip": [0.04, 0.04],
     "blade": {"wide": 0.07, "thick": 0.015, "at": 0.36, "pitch": 0.015, "clear": 0.02},
     "strut": {"at": 0.27, "section": [[-0.012, -0.012], [0.012, -0.012], [0.012, 0.012], [-0.012, 0.012]], "from": 90, "every": 120}
   },
@@ -17,6 +18,14 @@
     "start": [-0.38, -0.9],
     "sides": [[0, 0.76], [90, 1.638], [120, 0.36], [180, 0.4], [240, 0.36], [270, 1.638]]
   },
+  "hull": {"note": "the body risen round the cap's foot, its heights over the deck as a ring's, its foot `out` wider",
+           "out": 0.04, "heights": [0.04, 0.12, 0.1, 0.02]},
+  "lights": [
+    {"rotor": 0, "at": 60,  "wide": 0.12, "from": 0.3, "to": 0.36, "out": 0.01, "mat": "light"},
+    {"rotor": 1, "at": 120, "wide": 0.12, "from": 0.3, "to": 0.36, "out": 0.01, "mat": "light"},
+    {"rotor": 2, "at": 240, "wide": 0.14, "from": 0.3, "to": 0.35, "out": 0.01, "mat": "tail"},
+    {"rotor": 3, "at": 300, "wide": 0.14, "from": 0.3, "to": 0.35, "out": 0.01, "mat": "tail"}
+  ],
   "items": [
     {"name": "seat",    "mat": "seat",  "plan": [[-0.3, -0.76], [0.3, -0.76], [0.3, -0.3], [-0.3, -0.3]], "foot": 0.23, "top": 0.38},
     {"name": "back",    "mat": "seat",  "plan": [[-0.28, -0.88], [0.28, -0.88], [0.28, -0.76], [-0.28, -0.76]], "foot": 0.23, "top": 0.95},
@@ -41,7 +50,8 @@
   },
   "paint": {
     "body": "0xE6A8", "deck": "0xCE27", "duct": "0x4208", "rotor": "0xD69A",
-    "glass": "glass", "frame": "0x2945", "seat": "0x2104", "metal": "0xAD55"
+    "glass": "glass", "frame": "0x2945", "seat": "0x2104", "metal": "0xAD55",
+    "trim": "0x39C7", "light": "0xFFFA", "tail": "0xE8A3"
   },
   "start": [2.4, 2.9, 219]
 }
