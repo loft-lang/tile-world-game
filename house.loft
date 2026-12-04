@@ -228,9 +228,9 @@ const SECOND_GABLE_HIGH = 3.3;
 const M_COPING = 41;
 /// The castle's stone (CASTLE.md): its faces and its tops each the tile its file names.
 const M_CASTLE = 42;
-/// The vehicle's (VEHICLE.md): its hull, its deck, its ducts, its rotors' blades, its canopy's glass and
-/// frame, its seat and its metal (hubs, struts, skids, ladder), each painted the colour its file gives.
-const M_V_HULL = 50;
+/// The hoverbike's (VEHICLE.md): its body (light plastic), its deck, its ducts, its rotors' blades, its
+/// cap's glass and frame, its seat and its metal (hubs, struts, skids), each painted the colour its file gives.
+const M_V_BODY = 50;
 const M_V_DECK = 51;
 const M_V_DUCT = 52;
 const M_V_ROTOR = 53;
@@ -1497,7 +1497,7 @@ const VEHICLE_REACH = 10.0;
 fn build_vehicle(storey: float) -> Built? {
   q = hex_edge::quads_new();
   sf = hex_edge::surfaces_new();
-  m = vehicle::VehicleMats { vm_hull: M_V_HULL, vm_deck: M_V_DECK, vm_duct: M_V_DUCT, vm_rotor: M_V_ROTOR, vm_glass: M_V_GLASS,
+  m = vehicle::VehicleMats { vm_body: M_V_BODY, vm_deck: M_V_DECK, vm_duct: M_V_DUCT, vm_rotor: M_V_ROTOR, vm_glass: M_V_GLASS,
                              vm_frame: M_V_FRAME, vm_seat: M_V_SEAT, vm_metal: M_V_METAL };
   scale = env_variable("TW_SCALE") as float ?? 1.0;
   vb = vehicle::vehicle_add(q, sf, file("levels/houses/vehicle.json").content() ?? "", m, scale);
@@ -2179,14 +2179,14 @@ fn what(mat: integer, part: integer) -> text {
   if mat == M_ARCH { return "window's arch, its {piece}"; }
   if mat == M_COPING { return "gable's stone top"; }
   if mat == M_TREE_LOW || mat == M_TREE_TOP { return "tree"; }
-  if mat == M_V_HULL { return "the vehicle's hull, its {piece}"; }
-  if mat == M_V_DECK { return "the vehicle's deck"; }
+  if mat == M_V_BODY { return "the hoverbike's body (light plastic), its {piece}"; }
+  if mat == M_V_DECK { return "the hoverbike's deck"; }
   if mat == M_V_DUCT { return "a rotor's duct, its {piece}"; }
   if mat == M_V_ROTOR { return "a rotor's blade"; }
-  if mat == M_V_GLASS { return "the canopy's glass"; }
-  if mat == M_V_FRAME { return if part == hex_edge::PART_FRAME { "the canopy's frame" } else { "the console" }; }
+  if mat == M_V_GLASS { return "the cap's glass"; }
+  if mat == M_V_FRAME { return if part == hex_edge::PART_FRAME { "the cap's frame" } else { "the console" }; }
   if mat == M_V_SEAT { return "the seat"; }
-  if mat == M_V_METAL { return "the vehicle's metal (a hub, a strut, a skid, the ladder)"; }
+  if mat == M_V_METAL { return "the hoverbike's metal (a hub, a strut, a skid)"; }
   "ground"
 }
 

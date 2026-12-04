@@ -1,15 +1,17 @@
 // Copyright (c) 2026 Jurjen Stellingwerff
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //
-// The vehicle of the house review (VEHICLE.md): dryopea's quadcopter — a cockpit on a hull, four
-// rotors in round ducts, the back two bigger, and a canopy that swings open on its hinge — read from
-// its file (levels/houses/vehicle.json) and laid out with the libraries' routines alone: each duct a
-// `hex_edge::wall_quads` ring on an arc, its rotor's hub, struts and blades `hex_edge::prism_add` and
-// `run_add`, the hull and the cockpit `hex_draw::shell_of`, the deck `hex_draw::slab_quads`, the canopy
-// posed by a `hex_body` hinge.  Every outline is a chain of sides at multiples of 30°, and each rotor
-// stands on a heading from the hull's middle that is one, its arm along it (VEHICLE.md § The 30°
-// system).  No length is a constant here: each is the file's, times the scale it is drawn at, so the
-// vehicle drawn at any scale is the full-size one scaled (VEHICLE.md § Drawn at any scale).
+// The vehicle of the house review (VEHICLE.md): dryopea's hoverbike — about 3 m long, ridden like a
+// motorcycle, four rotors in round ducts in a body of light plastic, the back two bigger, the driver's
+// seat on a spine down the middle under a cap that swings open on its hinge — read from its file
+// (levels/houses/vehicle.json) and laid out with the libraries' routines alone: the body's rim the
+// rotors' circles (`hex_edge::surf_arc` + `wall_quads`) joined by the lines touching both, its deck
+// and underside `hex_draw::slab_quads` less a hole round each duct, each duct a `wall_quads` ring, its
+// rotor's hub, struts and blades `hex_edge::prism_add` and `run_add`, the cap's glass `face_add`
+// bands posed by a `hex_body` hinge.  Every heading is a multiple of 30°: each outline's sides, and the
+// rim's lines between the rotors (VEHICLE.md § The 30° system).  No length is a constant here: each is
+// the file's, times the scale it is drawn at, so the vehicle drawn at any scale is the full-size one
+// scaled (VEHICLE.md § Drawn at any scale).
 use hex_edge;
 use hex_draw;
 use hex_roof;
@@ -18,7 +20,7 @@ use hex_walk;
 
 /// The materials the vehicle's faces are of, by the names its file paints them with.
 pub struct VehicleMats {
-  pub vm_hull: integer,
+  pub vm_body: integer,
   pub vm_deck: integer,
   pub vm_duct: integer,
   pub vm_rotor: integer,
@@ -128,25 +130,53 @@ fn band_add(q: hex_edge::Quads, lo: const vector<(float, float, float)>, hi: con
 
 fn at_z(ps: const vector<(float, float)>, z: float) -> vector<(float, float, float)> { [for p in ps { (p.0, p.1, z) }] }
 
-// Where the ray from the origin at heading `h` (radians) leaves the convex outline `ps`: its distance.
-fn ray_out(ps: const vector<(float, float)>, h: float) -> float {
-  ux = cos(h);
-  uy = sin(h);
-  best = 0.0;
-  n = len(ps);
-  for k in 0..n {
-    a = ps[k] ?? (0.0, 0.0);
-    b = ps[(k + 1) % n ?? 0] ?? a;
-    // a + t (b - a) = r u: solved for r with t in [0, 1]
-    ex = b.0 - a.0;
-    ey = b.1 - a.1;
-    det = ux * (0.0 - ey) + ex * uy;
-    if det < 0.0000001 && det > -0.0000001 { continue; }
-    r = (a.0 * (0.0 - ey) + ex * a.1) / det ?? 0.0;
-    t = (ux * a.1 - uy * a.0) / det ?? 0.0;
-    if t >= 0.0 && t <= 1.0 && r > best { best = r; }
+// A rotor's circle on the body's rim: its middle and its rim's radius.
+struct Rim {
+  rm_x: float,
+  rm_y: float,
+  rm_r: float
+}
+
+// The outward normal of the line touching rims a and b on their outside, the body on its left going
+// from a to b (anticlockwise round the body): n with n·a + a.r = n·b + b.r.
+fn touching(a: const Rim, b: const Rim) -> (float, float) {
+  dx = b.rm_x - a.rm_x;
+  dy = b.rm_y - a.rm_y;
+  l = sqrt(dx * dx + dy * dy) ?? 1.0;
+  ux = dx / l ?? 1.0;
+  uy = dy / l ?? 0.0;
+  k = (a.rm_r - b.rm_r) / l ?? 0.0;
+  c = k;
+  sn = sqrt(1.0 - k * k) ?? 0.0;
+  // the way from a to b turned clockwise by the angle whose cosine is k
+  (ux * c + uy * sn, uy * c - ux * sn)
+}
+
+// The corners of the arc of radius r round (x, y) from angle a0 anticlockwise to a1: its ends, and
+// between them every angle an arc's wall breaks at (`hex_edge::ARC_PIECES` a turn, the first at 0).
+fn arc_corners(x: float, y: float, r: float, a0: float, a1: float) -> vector<(float, float)> {
+  out: vector<(float, float)> = [(x + r * cos(a0), y + r * sin(a0))];
+  step = 2.0 * PI / (hex_edge::ARC_PIECES as float);
+  k = floor(a0 / step ?? 0.0) + 1.0;
+  while k * step < a1 - 0.0000001 {
+    out += [(x + r * cos(k * step), y + r * sin(k * step))];
+    k += 1.0;
   }
-  best
+  out += [(x + r * cos(a1), y + r * sin(a1))];
+  out
+}
+
+// Holes in a slab at height z: a circle round each rotor, as `hex_roof` takes them.
+fn holes_at(rs: const vector<Rim>, r_of: const vector<float>, z: float) -> hex_roof::RoofFaces {
+  h = no_holes();
+  for i in 0..len(rs) {
+    c = circle(rs[i]!.rm_x, rs[i]!.rm_y, r_of[i] ?? 0.0);
+    h.rfc_n += [len(c)];
+    for p in c { h.rfc_xyz += [p.0, p.1, z]; }
+    h.rfc_seg += [0];
+    h.rfc_side += [1];
+  }
+  h
 }
 
 fn paint_of(v: const JsonValue, name: text, mat: integer) -> (integer, integer) {
@@ -164,11 +194,12 @@ fn paint_of(v: const JsonValue, name: text, mat: integer) -> (integer, integer) 
 }
 
 /// The vehicle in `text` (its file's) drawn `scale` times its full size, laid out into `q` with its
-/// surfaces in `sf`, its middle at the origin, its foot on the ground (z 0): the hull, the four ducts
-/// with their rotors and arms, the skids, the cockpit and its seat and console, the ladder.  Its
-/// canopy is not in `q` but in `vb_canopy`, shut, posed open or shut by `canopy_quads`.  Answers what
-/// is wrong with the file instead when an outline or a heading is off the 30° system, an outline does
-/// not close, or a duct does not stand clear of the hull.
+/// surfaces in `sf`, its middle at the origin, its foot on the ground (z 0): the body round the
+/// four rotors — its rim the rotors' circles and the lines touching them, a hole through it for each
+/// rotor — the rotors in their holes, the spine with the seat and the console on it, the skids.  Its
+/// cap is not in `q` but in `vb_canopy`, shut, posed open or shut by `canopy_quads`.  Answers what is
+/// wrong with the file instead when an outline, a line of the rim or a strut's heading is off the 30°
+/// system, an outline does not close, or the rim does not go round the body.
 pub fn vehicle_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, mats: const VehicleMats, scale: float) -> VehicleBuilt {
   none = VehicleBuilt { vb_why: "", vb_start: (0.0, 0.0, 0.0), vb_xs: [], vb_ys: [], vb_canopy: hex_edge::quads_new(),
                         vb_hinge: hex_body::rig_new(), vb_open: 0.0, vb_ladders: [], vb_deck: 0.0, vb_paint: [] };
@@ -176,108 +207,140 @@ pub fn vehicle_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, mats:
   v = json_parse(text);
   if v.kind() != "JObject" { none.vb_why = "the vehicle's file is not a JSON object"; return none; }
   f = hex_edge::features_new();
-  // the hull: its outline's walls from over the skirt up to the deck, the skirt a band from the foot's
-  // outline (inset) up to the outline, its foot a face, its deck a slab inside the walls
-  hv = v.field("hull");
-  (xs, ys, why) = chain(hv, s);
-  if why != "" { none.vb_why = "the hull: {why}"; return none; }
-  foot = num(hv.field("foot"), 0.7) * s;
-  skirt_in = num(hv.field("skirt").item(0), 0.0) * s;
-  skirt_up = num(hv.field("skirt").item(1), 0.0) * s;
-  deck = num(hv.field("deck"), 1.5) * s;
-  skin = num(hv.field("skin"), 0.06) * s;
-  sh = hex_draw::shell_of(sf, xs, ys, skin);
-  for w in 0..len(sh.sh_surf) { _ = hex_draw::shell_wall_quads(q, sf, f, sh, w, (foot + skirt_up, deck), (mats.vm_hull, mats.vm_hull)); }
-  outline = [for k in 0..len(xs) { (xs[k] ?? 0.0, ys[k] ?? 0.0) }];
-  under = inset(xs, ys, skirt_in);
-  band_add(q, at_z(under, foot), at_z(outline, foot + skirt_up), mats.vm_hull, hex_edge::PART_FACE);
-  hex_edge::face_add(q, at_z(under, foot), (0.0, 0.0, -1.0), mats.vm_hull, hex_edge::PART_FACE);
-  // the deck inside the walls, their tops the rest of it (as a castle block's floors)
-  ixs: vector<float> = [for p in sh.sh_inner { p.0 }];
-  iys: vector<float> = [for p in sh.sh_inner { p.1 }];
-  hex_draw::slab_quads(q, level(deck), ixs, iys, no_holes(), skin, (mats.vm_deck, mats.vm_hull, mats.vm_hull));
-  // round it, for the ground: the hull's corners and each duct's reach past its middle
-  rxs: vector<float> = [for x in xs { x }];
-  rys: vector<float> = [for y in ys { y }];
-  // the ducts: each round its middle on its heading from the hull's, its rim a ring on the arc of the
-  // rim's middle, open top and bottom; in it the rotor's hub, its struts out to the rim (the first along
-  // the arm, the rest every `every` degrees on) and its blades, pitched; the arm along the heading from
-  // the hull wall's middle line to the rim's middle circle, as a curtain wall runs into a tower
-  dv = v.field("duct");
-  rim = num(dv.field("rim"), 0.12) * s;
-  dfoot = num(dv.field("foot"), 0.95) * s;
-  dtop = num(dv.field("top"), 1.45) * s;
-  hub_r = num(dv.field("hub").item(0), 0.18) * s;
-  hub_lo = num(dv.field("hub").item(1), 1.0) * s;
-  hub_hi = num(dv.field("hub").item(2), 1.4) * s;
-  bv = dv.field("blade");
-  bwide = num(bv.field("wide"), 0.16) * s;
-  bthick = num(bv.field("thick"), 0.03) * s;
-  bat = num(bv.field("at"), 1.27) * s;
-  bpitch = num(bv.field("pitch"), 0.04) * s;
-  bclear = num(bv.field("clear"), 0.04) * s;
-  stv = dv.field("strut");
-  st_at = num(stv.field("at"), 1.08) * s;
+  world = hex_edge::frame_new(0.0, 0.0, 0.0, 1.0, 0.0);
+  bv = v.field("body");
+  rim = num(bv.field("rim"), 0.08) * s;
+  duct = num(bv.field("duct"), 0.03) * s;
+  foot = num(bv.field("foot"), 0.2) * s;
+  top = num(bv.field("top"), 0.44) * s;
+  skin = num(bv.field("skin"), 0.03) * s;
+  // the rotors, anticlockwise round the body: each one's rim a circle `rim` past its blades' reach
+  rv = v.field("rotors");
+  n = rv.len();
+  if n < 3 { none.vb_why = "the body goes round fewer than three rotors"; return none; }
+  rims: vector<Rim> = [];
+  radii: vector<float> = [];
+  for i in 0..n {
+    r = rv.item(i);
+    rad = num(r.field("radius"), 0.4) * s;
+    radii += [rad];
+    rims += [Rim { rm_x: num(r.field("at").item(0), 0.0) * s, rm_y: num(r.field("at").item(1), 0.0) * s, rm_r: rad + rim }];
+  }
+  // the body's rim, light plastic (a real quadcopter's is foam, holding the rotors' air down): from each rotor's circle to the next's along the line touching both, which runs at a
+  // multiple of 30°; on each circle the arc from where the line in leaves it to where the line out does
+  outs: vector<(float, float)> = [];
+  for i in 0..n {
+    a = rims[i]!;
+    b = rims[(i + 1) % n ?? 0]!;
+    (nx, ny) = touching(a, b);
+    hd = atan2((b.rm_y + b.rm_r * ny) - (a.rm_y + a.rm_r * ny), (b.rm_x + b.rm_r * nx) - (a.rm_x + a.rm_r * nx)) * 180.0 / PI;
+    if hd < 0.0 { hd += 360.0; }
+    if !on_30(hd) {
+      none.vb_why = "the rim from rotor {rv.item(i).field("name").as_text()} to {rv.item((i + 1) % n ?? 0).field("name").as_text()} runs at {hd:.3}°, not a multiple of 30°";
+      return none;
+    }
+    outs += [(nx, ny)];
+  }
+  outline: vector<(float, float)> = [];
+  inner: vector<(float, float)> = [];
+  turned = 0.0;
+  for i in 0..n {
+    c = rims[i]!;
+    nin = outs[(i + n - 1) % n ?? 0] ?? (0.0, 1.0);
+    nout = outs[i] ?? (0.0, 1.0);
+    a0 = atan2(nin.1, nin.0);
+    a1 = atan2(nout.1, nout.0);
+    while a1 < a0 { a1 += 2.0 * PI; }
+    turned += a1 - a0;
+    // the rim's wall on its circle, `skin` thick inside it, from the body's foot to its top
+    mid = c.rm_r - skin * 0.5;
+    id = hex_edge::surf_arc(sf, c.rm_x, c.rm_y, mid);
+    _ = hex_edge::wall_quads(q, sf, f, id, a0 * mid, a1 * mid, a0 * mid, a1 * mid, foot, top, skin, mats.vm_body);
+    outline += arc_corners(c.rm_x, c.rm_y, c.rm_r, a0, a1);
+    inner += arc_corners(c.rm_x, c.rm_y, c.rm_r - skin, a0, a1);
+    // the straight wall on to the next circle
+    d = rims[(i + 1) % n ?? 0]!;
+    sid = hex_edge::surf_straight(sf, nout.0, nout.1, nout.0 * c.rm_x + nout.1 * c.rm_y + c.rm_r - skin * 0.5);
+    ta = hex_edge::surf_param(sf, sid, c.rm_x + nout.0 * mid, c.rm_y + nout.1 * mid);
+    tb = hex_edge::surf_param(sf, sid, d.rm_x + nout.0 * (d.rm_r - skin * 0.5), d.rm_y + nout.1 * (d.rm_r - skin * 0.5));
+    (lo, hi) = if ta < tb { (ta, tb) } else { (tb, ta) };
+    if hi - lo > skin * 0.001 { _ = hex_edge::wall_quads(q, sf, f, sid, lo, hi, lo, hi, foot, top, skin, mats.vm_body); }
+  }
+  // the arcs turn once round, so the rim goes round the body and never back on itself
+  if turned > 2.0 * PI + 0.000001 { none.vb_why = "the rim does not go round the body: it turns {turned * 180.0 / PI:.1}°"; return none; }
+  // the deck and the underside: slabs inside the rim's wall, less a hole round each rotor's duct
+  ixs: vector<float> = [for p in inner { p.0 }];
+  iys: vector<float> = [for p in inner { p.1 }];
+  douter: vector<float> = [for r in radii { r + duct }];
+  hex_draw::slab_quads(q, level(top), ixs, iys, holes_at(rims, douter, top), skin, (mats.vm_deck, mats.vm_body, mats.vm_body));
+  hex_draw::slab_quads(q, level(foot + skin), ixs, iys, holes_at(rims, douter, foot + skin), skin, (mats.vm_body, mats.vm_body, mats.vm_body));
+  // in each hole: its duct, a ring round the whole circle `duct` thick, the rotor turning inside it;
+  // the rotor's hub, its struts from the hub to the duct (from `from` degrees, every `every`), its
+  // blades — a plate each, from the hub to `clear` short of the duct, its leading edge `pitch` up
+  ro = v.field("rotor");
+  hub_r = num(ro.field("hub").item(0), 0.07) * s;
+  hub_lo = num(ro.field("hub").item(1), 0.22) * s;
+  hub_hi = num(ro.field("hub").item(2), 0.42) * s;
+  bl = ro.field("blade");
+  bwide = num(bl.field("wide"), 0.07) * s;
+  bthick = num(bl.field("thick"), 0.015) * s;
+  bat = num(bl.field("at"), 0.36) * s;
+  bpitch = num(bl.field("pitch"), 0.015) * s;
+  bclear = num(bl.field("clear"), 0.02) * s;
+  stv = ro.field("strut");
+  st_at = num(stv.field("at"), 0.27) * s;
   st_sec: vector<(float, float)> = [for i in 0..stv.field("section").len() {
     (num(stv.field("section").item(i).item(0), 0.0) * s, num(stv.field("section").item(i).item(1), 0.0) * s) }];
+  st_from = num(stv.field("from"), 90.0);
   st_every = num(stv.field("every"), 120.0);
-  if !on_30(st_every) || st_every <= 0.0 { none.vb_why = "the struts stand every {st_every}°, not a multiple of 30°"; return none; }
-  av = v.field("arm");
-  arm_at = num(av.field("at"), 1.2) * s;
-  arm_sec: vector<(float, float)> = [for i in 0..av.field("section").len() {
-    (num(av.field("section").item(i).item(0), 0.0) * s, num(av.field("section").item(i).item(1), 0.0) * s) }];
-  world = hex_edge::frame_new(0.0, 0.0, 0.0, 1.0, 0.0);
-  rv = v.field("rotors");
-  for i in 0..rv.len() {
-    r = rv.item(i);
-    name = r.field("name").as_text();
-    hd = num(r.field("heading"), -1.0);
-    if !on_30(hd) { none.vb_why = "rotor {name} stands at {hd}°, not a multiple of 30°"; return none; }
-    h = hd * PI / 180.0;
-    reach = num(r.field("reach"), 3.0) * s;
-    rad = num(r.field("radius"), 1.0) * s;
-    cx = reach * cos(h);
-    cy = reach * sin(h);
-    mid = rad + rim * 0.5;
-    wall_out = ray_out(outline, h);
-    if reach - rad - rim <= wall_out { none.vb_why = "rotor {name}'s duct stands into the hull"; return none; }
-    id = hex_edge::surf_arc(sf, cx, cy, mid);
-    _ = hex_edge::wall_quads(q, sf, f, id, 0.0 - PI * mid, PI * mid, 0.0 - PI * mid, PI * mid, dfoot, dtop, rim, mats.vm_duct);
-    for a in 0..4 {
-      rxs += [cx + (rad + rim) * cos((a as float) * PI * 0.5)];
-      rys += [cy + (rad + rim) * sin((a as float) * PI * 0.5)];
-    }
-    hex_edge::prism_add(q, world, circle(cx, cy, hub_r), [hub_lo], [hub_hi], mats.vm_metal, hex_edge::PART_FACE);
-    // the struts: from the hub to the rim's inside, the first back along the arm
-    sa = hd + 180.0;
-    while sa < hd + 540.0 - 0.001 {
-      sr = sa * PI / 180.0;
-      ux = cos(sr);
-      uy = sin(sr);
-      path = [(cx + ux * hub_r * 0.5, cy + uy * hub_r * 0.5, st_at), (cx + ux * (rad + rim * 0.5), cy + uy * (rad + rim * 0.5), st_at)];
-      hex_edge::run_add(q, world, path, st_sec, mats.vm_metal, hex_edge::PART_FACE);
+  if !on_30(st_from) || !on_30(st_every) || st_every <= 0.0 { none.vb_why = "the struts stand from {st_from}° every {st_every}°, not multiples of 30°"; return none; }
+  for i in 0..n {
+    c = rims[i]!;
+    rad = radii[i] ?? 0.0;
+    dm = rad + duct * 0.5;
+    did = hex_edge::surf_arc(sf, c.rm_x, c.rm_y, dm);
+    _ = hex_edge::wall_quads(q, sf, f, did, 0.0 - PI * dm, PI * dm, 0.0 - PI * dm, PI * dm, foot, top, duct, mats.vm_duct);
+    hex_edge::prism_add(q, world, circle(c.rm_x, c.rm_y, hub_r), [hub_lo], [hub_hi], mats.vm_metal, hex_edge::PART_FACE);
+    sa = st_from;
+    while sa < st_from + 360.0 - 0.001 {
+      ux = cos(sa * PI / 180.0);
+      uy = sin(sa * PI / 180.0);
+      hex_edge::run_add(q, world, [(c.rm_x + ux * hub_r * 0.5, c.rm_y + uy * hub_r * 0.5, st_at), (c.rm_x + ux * dm, c.rm_y + uy * dm, st_at)],
+                        st_sec, mats.vm_metal, hex_edge::PART_FACE);
       sa += st_every;
     }
-    // the blades: `blades` of them evenly round from the arm's heading, each a plate from the hub to
-    // `clear` short of the rim, its leading edge `pitch` over its middle and its trailing edge under
-    nb = num(r.field("blades"), 3.0) as integer;
+    nb = num(rv.item(i).field("blades"), 3.0) as integer;
     for k in 0..nb {
-      ba = h + 2.0 * PI * (k as float) / (nb as float) ?? 0.0;
-      fr = hex_edge::frame_new(cx, cy, 0.0, cos(ba), sin(ba));
+      ba = st_from * PI / 180.0 + 2.0 * PI * (k as float) / (nb as float) ?? 0.0;
+      fr = hex_edge::frame_new(c.rm_x, c.rm_y, 0.0, cos(ba), sin(ba));
       plan = [(hub_r * 0.5, 0.0 - bwide * 0.5), (rad - bclear, 0.0 - bwide * 0.5), (rad - bclear, bwide * 0.5), (hub_r * 0.5, bwide * 0.5)];
-      lo = [bat - bpitch, bat - bpitch, bat + bpitch, bat + bpitch];
-      hex_edge::prism_add(q, fr, plan, lo, [for z in lo { z + bthick }], mats.vm_rotor, hex_edge::PART_FACE);
+      under = [bat - bpitch, bat - bpitch, bat + bpitch, bat + bpitch];
+      hex_edge::prism_add(q, fr, plan, under, [for z in under { z + bthick }], mats.vm_rotor, hex_edge::PART_FACE);
     }
-    // the arm, from the hull wall's middle line to the rim's middle circle
-    from_r = ray_out(sh.sh_mid, h);
-    hex_edge::run_add(q, world, [(from_r * cos(h), from_r * sin(h), arm_at), ((reach - mid) * cos(h), (reach - mid) * sin(h), arm_at)],
-                      arm_sec, mats.vm_hull, hex_edge::PART_FACE);
   }
-  // the skids: along the hull (heading 90°) each side, their tips turned up, on struts up to the foot
+  // the spine down the middle, from the deck up to its top, and what stands on it
+  sp = v.field("spine");
+  (sxs, sys, swhy) = chain(sp, s);
+  if swhy != "" { none.vb_why = "the spine: {swhy}"; return none; }
+  spine_top = num(sp.field("top"), 0.75) * s;
+  hex_edge::prism_add(q, world, [for k in 0..len(sxs) { (sxs[k] ?? 0.0, sys[k] ?? 0.0) }], [top], [spine_top], mats.vm_body, hex_edge::PART_FACE, -1, 0);
+  iv = v.field("items");
+  for i in 0..iv.len() {
+    it = iv.item(i);
+    m = it.field("mat").as_text();
+    mat = if m == "seat" { mats.vm_seat } else if m == "frame" { mats.vm_frame } else if m == "metal" { mats.vm_metal } else { mats.vm_body };
+    plan: vector<(float, float)> = [for k in 0..it.field("plan").len() {
+      (num(it.field("plan").item(k).item(0), 0.0) * s, num(it.field("plan").item(k).item(1), 0.0) * s) }];
+    ifoot = num(it.field("foot"), 0.0) * s;
+    tops: vector<float> = if it.field("top").kind() == "JArray" { [for k in 0..it.field("top").len() { num(it.field("top").item(k), 0.0) * s }] }
+                          else { [num(it.field("top"), 0.1) * s] };
+    hex_edge::prism_add(q, world, plan, [ifoot], tops, mat, hex_edge::PART_FACE, -1, 0);
+  }
+  // the skids: along the body (heading 90°) each side, their tips turned up, on struts up to its foot
   kv = v.field("skids");
   k_sec: vector<(float, float)> = [for i in 0..kv.field("section").len() {
     (num(kv.field("section").item(i).item(0), 0.0) * s, num(kv.field("section").item(i).item(1), 0.0) * s) }];
-  k_strut = num(kv.field("strut"), 0.08) * s * 0.5;
+  k_strut = num(kv.field("strut"), 0.04) * s * 0.5;
   for a in 0..kv.field("across").len() {
     kx = num(kv.field("across").item(a), 0.0) * s;
     path: vector<(float, float, float)> = [for i in 0..kv.field("path").len() {
@@ -290,86 +353,39 @@ pub fn vehicle_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, mats:
                           [z0], [foot], mats.vm_metal, hex_edge::PART_FACE);
     }
   }
-  // the cockpit: a tub on the deck, its walls as high as its sill, a step over; its seat and console
-  cv = v.field("cockpit");
-  (txs, tys, twhy) = chain(cv, s);
-  if twhy != "" { none.vb_why = "the cockpit: {twhy}"; return none; }
-  sill = deck + num(cv.field("sill"), 0.42) * s;
-  tsh = hex_draw::shell_of(sf, txs, tys, num(cv.field("wall"), 0.05) * s);
-  for w in 0..len(tsh.sh_surf) { _ = hex_draw::shell_wall_quads(q, sf, f, tsh, w, (deck, sill), (mats.vm_hull, mats.vm_seat)); }
-  iv = cv.field("items");
-  for i in 0..iv.len() {
-    it = iv.item(i);
-    m = it.field("mat").as_text();
-    mat = if m == "seat" { mats.vm_seat } else if m == "frame" { mats.vm_frame } else if m == "metal" { mats.vm_metal } else { mats.vm_hull };
-    plan: vector<(float, float)> = [for k in 0..it.field("plan").len() {
-      (num(it.field("plan").item(k).item(0), 0.0) * s, num(it.field("plan").item(k).item(1), 0.0) * s) }];
-    tops: vector<float> = if it.field("top").kind() == "JArray" { [for k in 0..it.field("top").len() { deck + num(it.field("top").item(k), 0.0) * s }] }
-                          else { [deck + num(it.field("top"), 0.4) * s] };
-    hex_edge::prism_add(q, world, plan, [deck], tops, mat, hex_edge::PART_FACE, -1, 0);
-  }
-  // the canopy, shut: glass from the sill's outline up through its rings (each inset and risen), a
-  // flat pane at the top, its frame round the sill and round the top ring; its hinge along the
-  // cockpit's back edge (the lowest y of its outline), at the sill
-  pv = v.field("canopy");
+  // the cap, shut: on the deck round the seat, glass from its outline up through its rings (each
+  // inset and risen), a pane on top, its frame round its foot and round its top ring; its hinge along
+  // its back edge (the lowest y of its outline), on the deck
+  pv = v.field("cap");
+  (cxs, cys, cwhy) = chain(pv, s);
+  if cwhy != "" { none.vb_why = "the cap: {cwhy}"; return none; }
   cq = hex_edge::quads_new();
-  base = [for k in 0..len(txs) { (txs[k] ?? 0.0, tys[k] ?? 0.0) }];
-  was = at_z(base, sill);
-  fw = num(pv.field("frame").item(0), 0.05) * s;
-  fh = num(pv.field("frame").item(1), 0.04) * s;
+  base = [for k in 0..len(cxs) { (cxs[k] ?? 0.0, cys[k] ?? 0.0) }];
+  was = at_z(base, top);
+  fw = num(pv.field("frame").item(0), 0.03) * s;
+  fh = num(pv.field("frame").item(1), 0.03) * s;
   fsec = [(0.0 - fw, 0.0), (0.0, 0.0), (0.0, fh), (0.0 - fw, fh)];
   hex_edge::run_add(cq, world, was, fsec, mats.vm_frame, hex_edge::PART_FRAME, true);
   rings = pv.field("rings");
   for i in 0..rings.len() {
-    ring = at_z(inset(txs, tys, num(rings.item(i).item(0), 0.0) * s), sill + num(rings.item(i).item(1), 0.0) * s);
+    ring = at_z(inset(cxs, cys, num(rings.item(i).item(0), 0.0) * s), top + num(rings.item(i).item(1), 0.0) * s);
     band_add(cq, was, ring, mats.vm_glass, hex_edge::PART_GLASS);
     was = ring;
   }
   hex_edge::face_add(cq, was, (0.0, 0.0, 1.0), mats.vm_glass, hex_edge::PART_GLASS);
   hex_edge::run_add(cq, world, was, fsec, mats.vm_frame, hex_edge::PART_FRAME, true);
   back = 1000000.0;
-  for y in tys { if y < back { back = y; } }
+  for y in cys { if y < back { back = y; } }
   rig = hex_body::rig_new();
   rig = hex_body::rig_bone3(rig, -1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
-  open = num(pv.field("open"), 0.25);
-  rig = hex_body::rig_bone3(rig, 0, 0.0, back, sill, 0.0, 1.0, 0.0, 0.0, 0.0, open);
-  // the ladder: on the hull wall facing `facing`, `along` from its middle, from the ground to the deck,
-  // its rails and its rungs as near `rung` apart as a whole number of spaces comes
-  lv = v.field("ladder");
-  lf = num(lv.field("facing"), 0.0);
-  if !on_30(lf) { none.vb_why = "the ladder faces {lf}°, not a multiple of 30°"; return none; }
-  ladders: vector<hex_walk::Ladder> = [];
-  nx = cos(lf * PI / 180.0);
-  ny = sin(lf * PI / 180.0);
-  for w in 0..len(sh.sh_surf) {
-    nm = sh.sh_normal[w] ?? (0.0, 0.0);
-    if nm.0 * nx + nm.1 * ny < 0.9999 { continue; }
-    a = outline[(w + len(outline) - 1) % len(outline) ?? 0] ?? (0.0, 0.0);
-    b = outline[w] ?? a;
-    along = num(lv.field("along"), 0.0) * s;
-    lx = (a.0 + b.0) * 0.5 - ny * along;
-    ly = (a.1 + b.1) * 0.5 + nx * along;
-    wide = num(lv.field("wide"), 0.45) * s;
-    rw = num(lv.field("rail").item(0), 0.04) * s;
-    rd = num(lv.field("rail").item(1), 0.05) * s;
-    lfr = hex_edge::frame_new(lx, ly, 0.0, nx, ny);
-    for sd in [-1.0, 1.0] {
-      hex_edge::prism_add(q, lfr, [(0.0, sd * wide * 0.5), (rd, sd * wide * 0.5), (rd, sd * (wide * 0.5 - rw)), (0.0, sd * (wide * 0.5 - rw))],
-                          [0.0], [deck + rw * 4.0], mats.vm_metal, hex_draw::PART_ITEM_CLIMB);
-    }
-    for st in hex_edge::stations_along([(0.0, 0.0, 0.0), (deck, 0.0, 0.0)], num(lv.field("rung"), 0.3) * s, false) {
-      hex_edge::run_add(q, lfr, [(rd * 0.5, wide * 0.5 - rw, st.0), (rd * 0.5, rw - wide * 0.5, st.0)],
-                        [(0.0 - rw * 0.5, 0.0 - rw * 0.5), (rw * 0.5, 0.0 - rw * 0.5), (rw * 0.5, rw * 0.5), (0.0 - rw * 0.5, rw * 0.5)],
-                        mats.vm_metal, hex_draw::PART_ITEM_CLIMB);
-    }
-    ladders += [hex_walk::Ladder { ld_x: lx, ld_y: ly, ld_z: 0.0, ld_nx: nx, ld_ny: ny, ld_width: wide, ld_h: deck }];
-  }
-  if len(ladders) == 0 { none.vb_why = "no wall of the hull faces {lf}°, where the ladder goes"; return none; }
+  open = num(pv.field("open"), 0.3);
+  rig = hex_body::rig_bone3(rig, 0, 0.0, back, top, 0.0, 1.0, 0.0, 0.0, 0.0, open);
   pt = v.field("paint");
   st = v.field("start");
-  VehicleBuilt { vb_why: "", vb_start: (num(st.item(0), 5.0) * s, num(st.item(1), 5.0) * s, num(st.item(2), 0.0)),
-                 vb_xs: rxs, vb_ys: rys, vb_canopy: cq, vb_hinge: rig, vb_open: open, vb_ladders: ladders, vb_deck: deck,
-                 vb_paint: [paint_of(pt, "hull", mats.vm_hull), paint_of(pt, "deck", mats.vm_deck), paint_of(pt, "duct", mats.vm_duct),
+  VehicleBuilt { vb_why: "", vb_start: (num(st.item(0), 3.0) * s, num(st.item(1), 3.0) * s, num(st.item(2), 0.0)),
+                 vb_xs: [for p in outline { p.0 }], vb_ys: [for p in outline { p.1 }], vb_canopy: cq, vb_hinge: rig, vb_open: open,
+                 vb_ladders: [], vb_deck: top,
+                 vb_paint: [paint_of(pt, "body", mats.vm_body), paint_of(pt, "deck", mats.vm_deck), paint_of(pt, "duct", mats.vm_duct),
                             paint_of(pt, "rotor", mats.vm_rotor), paint_of(pt, "glass", mats.vm_glass), paint_of(pt, "frame", mats.vm_frame),
                             paint_of(pt, "seat", mats.vm_seat), paint_of(pt, "metal", mats.vm_metal)] }
 }
