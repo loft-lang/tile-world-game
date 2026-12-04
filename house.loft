@@ -284,7 +284,7 @@ struct Built {
   ladders: vector<hex_draw::Placed>,
   /// The doors' leaves, each on its hinge: turned by the walk, drawn and met where they stand.
   doors: vector<hex_walk::Leaf>,
-  /// The ground's triangles, cut where the walls stand (`ground_cut`): eleven numbers each.
+  /// The ground's triangles, cut where the walls stand (`hex_ground::ground_triangles`): eleven numbers each.
   ground_tris: vector<float>
 }
 
@@ -568,27 +568,6 @@ fn split_at(deep: float, side: const vector<(float, float)>, ht: float) -> float
 // terrace, which are walked on (owner, 2026-12-03: a proper roof).
 fn hipped(kind: integer) -> boolean { kind != 1 && kind != 4 }
 
-// How far (x, y) lies from the nearest side of the outline.
-fn outline_distance(xs: const vector<float>, ys: const vector<float>, x: float, y: float) -> float {
-  n = len(xs);
-  best = 1000000.0;
-  for i in 0..n {
-    j = (i + n - 1) % n ?? 0;
-    ax = xs[j] ?? 0.0; ay = ys[j] ?? 0.0;
-    dx = (xs[i] ?? 0.0) - ax;
-    dy = (ys[i] ?? 0.0) - ay;
-    l2 = dx * dx + dy * dy;
-    t = ((x - ax) * dx + (y - ay) * dy) / l2 ?? 0.0;
-    if t < 0.0 { t = 0.0; }
-    if t > 1.0 { t = 1.0; }
-    ex = x - ax - dx * t;
-    ey = y - ay - dy * t;
-    d = sqrt(ex * ex + ey * ey) ?? 0.0;
-    if d < best { best = d; }
-  }
-  best
-}
-
 // How high a round hill of height 1 stands `d` from its top, HILL_RADIUS to its foot (hex_ground's
 // ground_hill: a cosine).
 fn hill_at(d: float) -> float {
@@ -604,24 +583,12 @@ fn ground_for(h: const hexscene::House, outer: const vector<(float, float)>, ns:
               front: integer, name: text, storey: float) -> hex_ground::Ground {
   xs: vector<float> = [for p in outer { p.0 }];
   ys: vector<float> = [for p in outer { p.1 }];
-  lo_x = xs[0] ?? 0.0; hi_x = lo_x; lo_y = ys[0] ?? 0.0; hi_y = lo_y;
   cx = 0.0;
   cy = 0.0;
   for p in outer {
-    if p.0 < lo_x { lo_x = p.0; }
-    if p.0 > hi_x { hi_x = p.0; }
-    if p.1 < lo_y { lo_y = p.1; }
-    if p.1 > hi_y { hi_y = p.1; }
     cx += p.0 / (len(outer) as float) ?? 0.0;
     cy += p.1 / (len(outer) as float) ?? 0.0;
   }
-  c0 = hex_ground::ground_cell_near(STEP_M, lo_x - REACH, lo_y - REACH);
-  c1 = hex_ground::ground_cell_near(STEP_M, hi_x + REACH, hi_y + REACH);
-  q0 = c0.0 - 1;
-  r0 = c0.1 - 1;
-  w = c1.0 - q0 + 2;
-  hh = c1.1 - r0 + 2;
-  g = hex_ground::ground_new(q0, r0, w, hh, STEP_M, 0);
   level = h.base;
   rise = 0.0;
   top = (cx, cy);
@@ -641,111 +608,12 @@ fn ground_for(h: const hexscene::House, outer: const vector<(float, float)>, ns:
     rise = (HILL_BACK + HILL_FRONT) / (at_back - at_front) ?? 0.0;
     level = h.base + HILL_BACK - rise * at_back;
   }
-  for r in r0..r0 + hh { for q in q0..q0 + w { hex_field::height_set(g.gr_heights, q, r, level); } }
+  g = hex_ground::ground_around(STEP_M, xs, ys, REACH, level);
   if rise > 0.0 { hex_ground::ground_hill(g, top.0, top.1, HILL_RADIUS, rise); }
-  // the house seated: its cells — those inside its outline and those its walls stand on, within half
-  // a step of their outer faces — at its walls' foot, the ground blended back round it.  Only the
-  // cells inside left the walls' outer half on blending ground: 0.56 m under the threshold at the
-  // front door on the hill, a step no one takes
-  cells = hex_field::hexset_chunk(q0, r0, w, hh);
-  for r in r0..r0 + hh {
-    for q in q0..q0 + w {
-      cc = hex_ground::ground_centre(STEP_M, q, r);
-      if inside(xs, ys, cc.0, cc.1) || outline_distance(xs, ys, cc.0, cc.1) < STEP_M * 0.5 {
-        hex_field::hexset_set(cells, q, r, true);
-      }
-    }
-  }
-  _ = hex_ground::ground_seat(g, cells, h.base, hex_ground::ground_measures(storey, 6.0, 2.5, SEAT_BLEND));
+  // the house seated on the cells of its outline and of its walls' outer half, at its walls' foot,
+  // the ground blended back round it
+  _ = hex_ground::ground_seat(g, hex_ground::ground_cells_under(g, xs, ys), h.base, hex_ground::ground_measures(storey, 6.0, 2.5, SEAT_BLEND));
   g
-}
-
-// The ground as quads: each cell a fan of six triangles from its centre to its corners, at
-// hex_ground's heights (a triangle a quad with its last corner twice).
-fn ground_quads(q: hex_edge::Quads, tris: const vector<float>) {
-  for t in 0..len(tris) / 11 {
-    k = t * 11 + 2;
-    c: vector<float> = [for i in 0..9 { tris[k + i] ?? 0.0 }];
-    q.qd_xyz += c + [c[6] ?? 0.0, c[7] ?? 0.0, c[8] ?? 0.0];
-    q.qd_mat += [M_GRASS];
-    q.qd_part += [hex_edge::PART_TOP];
-    q.qd_n += 1;
-  }
-}
-
-// The ground's triangles outside the walls (`oxs`, `oys`: the outline the walls' outer faces run on),
-// so it ends against them as the floors do inside: each cell's six about its middle, and those the
-// outline crosses cut along it by hex_roof — the triangle a plane less its holes (`roof_plane_faces`),
-// the holes the outline's convex pieces (`roof_plane_faces` answers them too) laid on that plane.
-// Eleven numbers a triangle: its cell's middle (x, y), then its three corners (x, y, z), turning the
-// way the cell's own do.
-fn ground_cut(g: const hex_ground::Ground, oxs: const vector<float>, oys: const vector<float>) -> vector<float> {
-  pieces = hex_roof::roof_plane_faces(level_at(0.0), oxs, oys);
-  lox = 1000000.0; hix = -1000000.0; loy = 1000000.0; hiy = -1000000.0;
-  for i in 0..len(oxs) {
-    x = oxs[i] ?? 0.0;
-    y = oys[i] ?? 0.0;
-    if x < lox { lox = x; }
-    if x > hix { hix = x; }
-    if y < loy { loy = y; }
-    if y > hiy { hiy = y; }
-  }
-  kx = g.gr_step * 0.5;
-  my = g.gr_step * 0.28867513459481287;
-  out: vector<float> = [];
-  for r in g.gr_r0..g.gr_r0 + g.gr_h {
-    for qq in g.gr_q0..g.gr_q0 + g.gr_w {
-      c = hex_ground::ground_centre(g.gr_step, qq, r);
-      z = hex_field::height_get(g.gr_heights, qq, r);
-      k = hex_field::lattice_k(qq, r);
-      m = hex_field::lattice_m(qq, r);
-      for j in 0..6 {
-        j1 = (j + 1) % 6 ?? 0;
-        ax = c.0 + (hex_field::corner_k(j) as float) * kx;
-        ay = c.1 + (hex_field::corner_m(j) as float) * my;
-        az = hex_ground::ground_corner_height(g, k + hex_field::corner_k(j), m + hex_field::corner_m(j));
-        bx = c.0 + (hex_field::corner_k(j1) as float) * kx;
-        by = c.1 + (hex_field::corner_m(j1) as float) * my;
-        bz = hex_ground::ground_corner_height(g, k + hex_field::corner_k(j1), m + hex_field::corner_m(j1));
-        tri = [c.0, c.1, c.0, c.1, z, ax, ay, az, bx, by, bz];
-        // clear of the outline's box: whole
-        if (c.0 < lox && ax < lox && bx < lox) || (c.0 > hix && ax > hix && bx > hix) ||
-           (c.1 < loy && ay < loy && by < loy) || (c.1 > hiy && ay > hiy && by > hiy) {
-          out += tri;
-          continue;
-        }
-        // its plane, z = fa x + fb y + fc, and the outline's pieces laid on it
-        ux = ax - c.0; uy = ay - c.1; uz = az - z;
-        vx = bx - c.0; vy = by - c.1; vz = bz - z;
-        nx = uy * vz - uz * vy;
-        ny = uz * vx - ux * vz;
-        nz = ux * vy - uy * vx;
-        fa = 0.0 - nx / nz ?? 0.0;
-        fb = 0.0 - ny / nz ?? 0.0;
-        fit = hex_roof::RoofFit { rf_kind: hex_roof::ROOF_PLANE, rf_x: fa, rf_y: fb, rf_z: z - fa * c.0 - fb * c.1, rf_slope: 0.0, rf_res: 0.0 };
-        holes = hex_roof::RoofFaces { rfc_n: [for v in pieces.rfc_n { v }], rfc_xyz: [], rfc_seg: [for v in pieces.rfc_seg { v }], rfc_side: [for v in pieces.rfc_side { v }] };
-        for i in 0..len(pieces.rfc_xyz) / 3 {
-          x = pieces.rfc_xyz[i * 3] ?? 0.0;
-          y = pieces.rfc_xyz[i * 3 + 1] ?? 0.0;
-          holes.rfc_xyz += [x, y, hex_roof::roof_eval(fit, x, y)];
-        }
-        cut = hex_roof::roof_plane_faces(fit, [c.0, ax, bx], [c.1, ay, by], holes);
-        // its faces come counter-clockwise; the cell's own turn the way `nz` says
-        at = 0;
-        for f in 0..len(cut.rfc_n) {
-          n = cut.rfc_n[f] ?? 0;
-          for e in 1..n - 1 {
-            out += [c.0, c.1];
-            for v in (if nz > 0.0 { [0, e, e + 1] } else { [0, e + 1, e] }) {
-              out += [cut.rfc_xyz[at + v * 3] ?? 0.0, cut.rfc_xyz[at + v * 3 + 1] ?? 0.0, cut.rfc_xyz[at + v * 3 + 2] ?? 0.0];
-            }
-          }
-          at += n * 3;
-        }
-      }
-    }
-  }
-  out
 }
 
 // A face of `tex`, and its shape in `q` (so F4 can point at it) as material `pick`.
@@ -1501,8 +1369,8 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
   // the ground, drawn: none inside the walls, over the cellar
   oxs: vector<float> = [for p in outer { p.0 }];
   oys: vector<float> = [for p in outer { p.1 }];
-  gtris = ground_cut(gr, oxs, oys);
-  ground_quads(q, gtris);
+  gtris = hex_ground::ground_triangles(gr, oxs, oys);
+  hex_ground::ground_quads(q, gtris, M_GRASS);
   cx = 0.0;
   cy = 0.0;
   for i in 0..n {
