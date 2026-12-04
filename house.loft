@@ -901,9 +901,9 @@ fn coach_kind() -> hex_draw::DetailKind {
 }
 
 // The coach doors' two leaves, shut, into `doors` and their tops into `tops`: `hex_edge::feature_leaf`'s
-// leaf split in the middle, the first hung at the first post as that leaf is, the second its mirror at
-// the other post; each leaf's top FRAME_WIDTH under the arch, taken at its hinge, at each of the arch's
-// bends across it and at its edge.
+// leaf split in the middle, `LEAF_PLAY` between the two, the first hung at the first post as that leaf
+// is, the second its mirror at the other post; each leaf's top the play under the arch's frame, taken
+// at its hinge, at each of the arch's bends across it and at its edge.
 fn coach_leaves(sf: const hex_edge::Surfaces, fs: const hex_edge::Features, f: integer, thick: float, mat: integer,
                 doors: vector<hex_walk::Leaf>, tops: vector<LeafTop>) {
   (hx, hy, ux, uy, wd, z0, _) = hex_edge::feature_leaf(sf, fs, f, thick);
@@ -911,9 +911,10 @@ fn coach_leaves(sf: const hex_edge::Surfaces, fs: const hex_edge::Features, f: i
   a = fs.fe_s0[f] ?? 0.0;
   b = fs.fe_s1[f] ?? 0.0;
   fw = hex_edge::FRAME_WIDTH;
-  half = wd * 0.5;
+  pl = hex_edge::LEAF_PLAY;
+  half = (wd - pl) * 0.5;
   for side in [1.0, -1.0] {
-    st = if side > 0.0 { a + fw } else { b - fw };
+    st = if side > 0.0 { a + fw + pl } else { b - fw - pl };
     ds: vector<float> = [0.0, half];
     for k in 1..hex_edge::ARCH_PIECES {
       d = (a + (b - a) * (k as float) / (hex_edge::ARCH_PIECES as float) - st) * side ?? 0.0;
@@ -923,11 +924,11 @@ fn coach_leaves(sf: const hex_edge::Surfaces, fs: const hex_edge::Features, f: i
     lt: vector<float> = [];
     hi = z0;
     for d in ds {
-      z = hex_edge::feature_head(fs, f, st + side * d) - fw;
+      z = hex_edge::feature_head(fs, f, st + side * d) - fw - pl;
       lt += [d, z];
       if z > hi { hi = z; }
     }
-    off = st - (a + fw);
+    off = st - (a + fw + pl);
     doors += [hex_walk::leaf_of((hx + ux * off, hy + uy * off, ux * side, uy * side, half, z0, hi), hex_edge::LEAF_THICK, mat, side)];
     tops += [LeafTop { lt: lt }];
   }
@@ -953,10 +954,17 @@ fn leaves_draw(ls: const vector<hex_walk::Leaf>, tops: const vector<LeafTop>, q:
     lx = (x1 - x0) / l.lf_width ?? 1.0;
     ly = (y1 - y0) / l.lf_width ?? 0.0;
     n = if l.lf_hand < 0.0 { (0.0 - l.lf_thick, 0.0) } else { (0.0, l.lf_thick) };
+    // its slices composed: the faces between two of them are inside the leaf
+    sl = hex_edge::quads_new();
     for j in 0..len(lt) / 2 - 1 {
-      hex_edge::beam_add(q, x0, y0, lx, ly, (lt[j * 2] ?? 0.0, lt[j * 2 + 2] ?? 0.0), n,
+      hex_edge::beam_add(sl, x0, y0, lx, ly, (lt[j * 2] ?? 0.0, lt[j * 2 + 2] ?? 0.0), n,
                          (l.lf_z0, lt[j * 2 + 1] ?? l.lf_z1), (l.lf_z0, lt[j * 2 + 3] ?? l.lf_z1), l.lf_mat, hex_edge::PART_LEAF);
     }
+    sl = hex_edge::quads_compose(sl);
+    q.qd_xyz += sl.qd_xyz;
+    q.qd_mat += sl.qd_mat;
+    q.qd_part += sl.qd_part;
+    q.qd_n = q.qd_n + sl.qd_n;
     for _ in from..q.qd_n { frames += [(x0, y0, x1, y1, l.lf_z0, l.lf_z1)]; }
   }
   frames
@@ -1132,7 +1140,6 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, 
   ids = sh.sh_surf;
   outer = sh.sh_outer;
   inner = sh.sh_inner;
-  mid = sh.sh_mid;
   storeys = round((h.top - h.floor) / s.storey ?? 1.0) as integer;
   if storeys < 1 { storeys = 1; }
   // the doors and windows, each a detail on its wall (a wall's number among the details' walls is its
@@ -1422,11 +1429,12 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, 
   // each less what the details opened in it (the stair's well, the hatch)
   ixs: vector<float> = [for p in inner { p.0 }];
   iys: vector<float> = [for p in inner { p.1 }];
-  mxs: vector<float> = [for p in mid { p.0 }];
-  mys: vector<float> = [for p in mid { p.1 }];
-  hex_draw::slab_quads(q, level_at(cellar), mxs, mys, out.do_holes, FLOOR_THICK, (M_CELLAR, M_CEILING, M_FLOOR_EDGE));
-  for st in 0..storeys { hex_draw::slab_quads(q, level_at(h.floor + (st as float) * s.storey), mxs, mys, out.do_holes, FLOOR_THICK, (M_FLOOR, M_CEILING, M_FLOOR_EDGE)); }
-  hex_draw::slab_quads(q, level_at(h.top), mxs, mys, out.do_holes, FLOOR_THICK, (M_ATTIC, M_CEILING, M_FLOOR_EDGE));
+  // each stops at the walls' inner faces: the walls run through from their footing to their top, and a
+  // floor reaching into them would lie on the footing's top and under the wall's (owner, 2026-12-04:
+  // two things cannot be in one place)
+  hex_draw::slab_quads(q, level_at(cellar), ixs, iys, out.do_holes, FLOOR_THICK, (M_CELLAR, M_CEILING, M_FLOOR_EDGE));
+  for st in 0..storeys { hex_draw::slab_quads(q, level_at(h.floor + (st as float) * s.storey), ixs, iys, out.do_holes, FLOOR_THICK, (M_FLOOR, M_CEILING, M_FLOOR_EDGE)); }
+  hex_draw::slab_quads(q, level_at(h.top), ixs, iys, out.do_holes, FLOOR_THICK, (M_ATTIC, M_CEILING, M_FLOOR_EDGE));
   // the roofs, hex_roof's: on each part of four corners the demo village's gabled roof (owner,
   // 2026-12-03: as the demo, less steep, a gable over each door, a chimney); a roof garden or
   // terrace flat, walked on
@@ -1452,6 +1460,9 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, 
     cy += (h.ys[i] ?? 0.0) / (n as float) ?? 0.0;
   }
   if !have_door { start = (cx, cy - 10.0, 0.0); }
+  // drawn composed: the faces between touching pieces taken away (hex_edge::quads_compose; owner,
+  // 2026-12-04: the inside faces optimised away), so no place is drawn twice
+  q = hex_edge::quads_compose(q);
   if (env_variable("TW_OVERLAPS") ?? "") == "1" { overlaps_report(q, doors, door_tops); }
   Built { q: q, blocks: blocks, inner_xs: ixs, inner_ys: iys, floor: h.floor, ground: h.base,
           start: start, cx: cx, cy: cy, gr: gr, storey: s.storey, tex: tex,
@@ -1947,6 +1958,11 @@ fn overlaps_report(q: const hex_edge::Quads, doors: const vector<hex_walk::Leaf>
     mx = 0.0; my = 0.0; mz = 0.0;
     for c in 0..4 { mx += (all.qd_xyz[v.ov_a * 12 + c * 3] ?? 0.0) * 0.25; my += (all.qd_xyz[v.ov_a * 12 + c * 3 + 1] ?? 0.0) * 0.25; mz += (all.qd_xyz[v.ov_a * 12 + c * 3 + 2] ?? 0.0) * 0.25; }
     println("@overlap {counts[j] ?? 0} x {areas[j] ?? 0.0:.3} m2  {kinds[j]}  e.g. at ({mx:.2}, {my:.2}, {mz:.2})");
+    for f in [v.ov_a, v.ov_b] {
+      cs = "";
+      for c in 0..4 { cs += " ({all.qd_xyz[f * 12 + c * 3] ?? 0.0:.3}, {all.qd_xyz[f * 12 + c * 3 + 1] ?? 0.0:.3}, {all.qd_xyz[f * 12 + c * 3 + 2] ?? 0.0:.3})"; }
+      println("@overlap   face {f}:{cs}");
+    }
   }
 }
 
