@@ -228,6 +228,9 @@ const M_COPING = 41;
 /// coach-house doors under the gable, the bay window, the front door.
 const SECOND_COACH = -2.15;
 const SECOND_COACH_WIDE = 2.2;
+/// The coach-house doors' crown over the floor, and how far their arch rises over its sides.
+const SECOND_COACH_HIGH = 2.4;
+const SECOND_COACH_RISE = 0.35;
 const SECOND_BAY = 0.95;
 const SECOND_BAY_WIDE = 2.0;
 const SECOND_DOOR = 3.1;
@@ -304,6 +307,8 @@ struct Built {
   ladders: vector<hex_draw::Placed>,
   /// The doors' leaves, each on its hinge: turned by the walk, drawn and met where they stand.
   doors: vector<hex_walk::Leaf>,
+  /// Each leaf's top, where it is not square (`LeafTop`): the coach doors' follow their arch.
+  door_tops: vector<LeafTop>,
   /// The ground's triangles, cut where the walls stand (`hex_ground::ground_triangles`): eleven numbers each.
   ground_tris: vector<float>
 }
@@ -780,6 +785,7 @@ const TRUNK = 0.1875;
 const D_ARCH = 5;
 const D_STAIR = 6;
 const D_LADDER = 7;
+const D_COACH = 8;
 
 /// A tree, the game's: an item on the surface under it.  It adds no faces that stay: it offers where it
 /// stands (an anchor "tree", its foot on the surface round its middle), and the view stands the tile
@@ -837,9 +843,128 @@ fn arch_kind() -> hex_draw::DetailKind {
   hex_draw::DetailKind { dk_name: "arch", dk_reach: 1.0, dk_cut: hex_draw::cuts_nothing, dk_add: arch_add }
 }
 
+// --- The coach-house doors: the game's, fitted to the arch hex_edge cuts ---
+//
+// A pair of doors under a segmental arch, as the second house's coach house has them (owner,
+// 2026-12-04: the arch routines general, in the libraries; this application of them the game's).  The
+// opening is a door cut square and arched (`hex_edge::feature_set_arch`); its frame a post at each side
+// up to the arch and a member along it (`hex_edge::arch_add`); its leaves two, one hung at each post
+// and meeting in the middle, the second the first's mirror (`hex_walk`'s hand -1), their tops
+// following the arch as it is cut (`hex_edge::feature_head`).
+
+/// A leaf's top where it is not square: (distance from its hinge, height) pairs, its whole width; none
+/// for a square leaf, drawn as `hex_walk::leaves_quads` draws one.
+struct LeafTop {
+  lt: vector<float>,
+}
+
+// The coach doors' cut: the opening `pd_w` wide about its point, from `pd_z` up `pd_h` to the arch's
+// crown, the arch rising `pd_d` over its sides; its head offered as "head".
+fn coach_cut(c: const hex_draw::DetailCtx, _under: fn(float, float) -> hex_draw::Surface, p: const hex_draw::Placed, i: integer, out: hex_draw::DetailOut) {
+  w = c.dc_walls[p.pd_wall] ?? return;
+  tc = hex_edge::surf_param(c.dc_surfaces, w.dw_surf, p.pd_x, p.pd_y);
+  f = hex_edge::feature_add(out.do_features, w.dw_surf, tc - p.pd_w * 0.5, tc + p.pd_w * 0.5, p.pd_z, p.pd_z + p.pd_h, hex_edge::FEAT_DOOR, p.pd_mat);
+  hex_edge::feature_set_arch(out.do_features, f, p.pd_d);
+  out.do_feature[i] = f;
+  out.do_anchors += [hex_draw::Anchor { an_detail: i, an_name: "head", an_x: p.pd_x, an_y: p.pd_y, an_z: p.pd_z + p.pd_h }];
+}
+
+// The coach doors' frame, of `pd_mat2`, as deep as the wall: a post each side, its top under the
+// arch's member, and that member along the arch the opening is cut to.  The leaves are the walk's
+// (`coach_leaves`), drawn where they stand.
+fn coach_add(c: const hex_draw::DetailCtx, _under: fn(float, float) -> hex_draw::Surface, p: const hex_draw::Placed, i: integer, out: hex_draw::DetailOut) {
+  w = c.dc_walls[p.pd_wall] ?? return;
+  f = out.do_feature[i] ?? -1;
+  if f < 0 { return; }
+  sf = c.dc_surfaces;
+  nx = sf.sf_a[w.dw_surf] ?? 0.0;
+  ny = sf.sf_b[w.dw_surf] ?? 0.0;
+  o = sf.sf_c[w.dw_surf] ?? 0.0;
+  fs = out.do_features;
+  a = fs.fe_s0[f] ?? 0.0;
+  b = fs.fe_s1[f] ?? 0.0;
+  za = fs.fe_z0[f] ?? 0.0;
+  zb = fs.fe_z1[f] ?? 0.0;
+  h = w.dw_thick * 0.5;
+  fw = hex_edge::FRAME_WIDTH;
+  for pt in [(a, a + fw), (b - fw, b)] {
+    hex_edge::beam_add(out.do_quads, o * nx, o * ny, 0.0 - ny, nx, pt, (0.0 - h, h),
+                       (za, hex_edge::feature_head(fs, f, pt.0) - fw), (za, hex_edge::feature_head(fs, f, pt.1) - fw), p.pd_mat2, hex_edge::PART_FRAME);
+  }
+  // the arch as cut: its crown the head, its sides where the cut springs from
+  hex_edge::arch_add(out.do_quads, o * nx, o * ny, 0.0 - ny, nx, a, b, zb, zb - hex_edge::feature_head(fs, f, a),
+                     (0.0 - fw, 0.0), (0.0 - h, h), p.pd_mat2, hex_edge::PART_FRAME);
+}
+
+fn coach_kind() -> hex_draw::DetailKind {
+  hex_draw::DetailKind { dk_name: "coach doors", dk_reach: 1.0, dk_cut: coach_cut, dk_add: coach_add }
+}
+
+// The coach doors' two leaves, shut, into `doors` and their tops into `tops`: `hex_edge::feature_leaf`'s
+// leaf split in the middle, the first hung at the first post as that leaf is, the second its mirror at
+// the other post; each leaf's top FRAME_WIDTH under the arch, taken at its hinge, at each of the arch's
+// bends across it and at its edge.
+fn coach_leaves(sf: const hex_edge::Surfaces, fs: const hex_edge::Features, f: integer, thick: float, mat: integer,
+                doors: vector<hex_walk::Leaf>, tops: vector<LeafTop>) {
+  (hx, hy, ux, uy, wd, z0, _) = hex_edge::feature_leaf(sf, fs, f, thick);
+  if wd <= 0.0 { return; }
+  a = fs.fe_s0[f] ?? 0.0;
+  b = fs.fe_s1[f] ?? 0.0;
+  fw = hex_edge::FRAME_WIDTH;
+  half = wd * 0.5;
+  for side in [1.0, -1.0] {
+    st = if side > 0.0 { a + fw } else { b - fw };
+    ds: vector<float> = [0.0, half];
+    for k in 1..hex_edge::ARCH_PIECES {
+      d = (a + (b - a) * (k as float) / (hex_edge::ARCH_PIECES as float) - st) * side ?? 0.0;
+      if d > 0.0 && d < half { ds += [d]; }
+    }
+    ds.sort();
+    lt: vector<float> = [];
+    hi = z0;
+    for d in ds {
+      z = hex_edge::feature_head(fs, f, st + side * d) - fw;
+      lt += [d, z];
+      if z > hi { hi = z; }
+    }
+    off = st - (a + fw);
+    doors += [hex_walk::leaf_of((hx + ux * off, hy + uy * off, ux * side, uy * side, half, z0, hi), hex_edge::LEAF_THICK, mat, side)];
+    tops += [LeafTop { lt: lt }];
+  }
+}
+
+// Every leaf where it stands into `q`, part `PART_LEAF`: a square one as `hex_walk::leaves_quads` draws
+// it, one with a top (`LeafTop`) a slice between each two of its points, its thickness where the walk
+// has it (to the right of its way, the left for a mirrored leaf).  Answers, for each quad, the leaf it
+// is a slice of — its two ends on the plan, its foot and its highest top — for `faces_of` to lay one
+// picture over the whole leaf; zeros for a square leaf's.
+fn leaves_draw(ls: const vector<hex_walk::Leaf>, tops: const vector<LeafTop>, q: hex_edge::Quads) -> vector<(float, float, float, float, float, float)> {
+  frames: vector<(float, float, float, float, float, float)> = [];
+  for k in 0..len(ls) {
+    l = ls[k]!;
+    lt = tops[k].lt;
+    from = q.qd_n;
+    if len(lt) < 4 {
+      _s = hex_walk::leaves_quads([l], q);
+      for _ in from..q.qd_n { frames += [(0.0, 0.0, 0.0, 0.0, 0.0, 0.0)]; }
+      continue;
+    }
+    (x0, y0, x1, y1) = hex_walk::leaf_ends(l, l.lf_value);
+    lx = (x1 - x0) / l.lf_width ?? 1.0;
+    ly = (y1 - y0) / l.lf_width ?? 0.0;
+    n = if l.lf_hand < 0.0 { (0.0 - l.lf_thick, 0.0) } else { (0.0, l.lf_thick) };
+    for j in 0..len(lt) / 2 - 1 {
+      hex_edge::beam_add(q, x0, y0, lx, ly, (lt[j * 2] ?? 0.0, lt[j * 2 + 2] ?? 0.0), n,
+                         (l.lf_z0, lt[j * 2 + 1] ?? l.lf_z1), (l.lf_z0, lt[j * 2 + 3] ?? l.lf_z1), l.lf_mat, hex_edge::PART_LEAF);
+    }
+    for _ in from..q.qd_n { frames += [(x0, y0, x1, y1, l.lf_z0, l.lf_z1)]; }
+  }
+  frames
+}
+
 fn kinds() -> vector<hex_draw::DetailKind> {
   [hex_draw::door_kind(), hex_draw::window_kind(), hex_draw::gable_kind(), hex_draw::chimney_kind(), tree_kind(), arch_kind(),
-   hex_draw::stair_kind(), hex_draw::ladder_kind()]
+   hex_draw::stair_kind(), hex_draw::ladder_kind(), coach_kind()]
 }
 
 fn level_at(z: float) -> hex_roof::RoofFit {
@@ -1039,7 +1164,11 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, 
         ds += [hex_draw::placed(D_WINDOW, hex_draw::ON_WALL, mx, my, z0 + SILL, nm.0, nm.1, 1.6, WINDOW_HIGH - SILL, 0.0, gp.wall, M_GLASS, M_FRAME)];
       } else if gp.kind == 1 || gp.kind == GAP_COACH {
         if st > 0 { continue; }
-        ds += [hex_draw::placed(D_DOOR, hex_draw::ON_WALL, mx, my, z0, nm.0, nm.1, wide, DOOR_HIGH, 0.0, gp.wall, M_LEAF, M_FRAME)];
+        if gp.kind == GAP_COACH {
+          ds += [hex_draw::placed(D_COACH, hex_draw::ON_WALL, mx, my, z0, nm.0, nm.1, wide, SECOND_COACH_HIGH, SECOND_COACH_RISE, gp.wall, M_LEAF, M_FRAME)];
+        } else {
+          ds += [hex_draw::placed(D_DOOR, hex_draw::ON_WALL, mx, my, z0, nm.0, nm.1, wide, DOOR_HIGH, 0.0, gp.wall, M_LEAF, M_FRAME)];
+        }
         door_mids += [(mx, my, wide)];
         if !have_door {
           // stand 4 m out from the door, looking at it
@@ -1253,13 +1382,19 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, 
   // each door's leaf as hex_edge hangs it (`feature_leaf`), on a hex_body rig: the wall's direction,
   // fixed, then the leaf on its hinge, shut to a quarter turn open
   doors: vector<hex_walk::Leaf> = [];
+  door_tops: vector<LeafTop> = [];
   for i in 0..len(ds) {
     p = ds[i]!;
     fe = out.do_feature[i] ?? -1;
-    if p.pd_kind != D_DOOR || fe < 0 || p.pd_wall < 0 || p.pd_wall >= len(walls) { continue; }
+    if (p.pd_kind != D_DOOR && p.pd_kind != D_COACH) || fe < 0 || p.pd_wall < 0 || p.pd_wall >= len(walls) { continue; }
+    if p.pd_kind == D_COACH {
+      coach_leaves(sf, out.do_features, fe, (walls[p.pd_wall]!).dw_thick, p.pd_mat, doors, door_tops);
+      continue;
+    }
     fl = hex_edge::feature_leaf(sf, out.do_features, fe, (walls[p.pd_wall]!).dw_thick);
     if fl.4 <= 0.0 { continue; }
     doors += [hex_walk::leaf_of(fl, hex_edge::LEAF_THICK, p.pd_mat)];
+    door_tops += [LeafTop { lt: [] }];
   }
   if (env_variable("TW_DETAILS") ?? "") == "1" {
     for dd in doors { println("door: hinge ({dd.lf_hx:.2}, {dd.lf_hy:.2}), along {dd.lf_dir:.3} turns, {dd.lf_width:.2} wide, {dd.lf_z0:.2} to {dd.lf_z1:.2}"); }
@@ -1324,7 +1459,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, 
           holes: hex_roof::RoofFaces { rfc_n: [for v in out.do_holes.rfc_n { v }], rfc_xyz: [for v in out.do_holes.rfc_xyz { v }],
                                        rfc_seg: [for v in out.do_holes.rfc_seg { v }], rfc_side: [for v in out.do_holes.rfc_side { v }] },
           stairs: [for p in ds if p.pd_kind == D_STAIR { p }],
-          ladders: [for p in ds if p.pd_kind == D_LADDER { p }], doors: doors, ground_tris: gtris }
+          ladders: [for p in ds if p.pd_kind == D_LADDER { p }], doors: doors, door_tops: door_tops, ground_tris: gtris }
 }
 
 // --- Pictures and faces for the scene ---
@@ -1609,7 +1744,8 @@ fn wall_faces(out: vector<single>, p: const vector<(float, float, float)>, rx: f
   true
 }
 
-fn faces_of(out: vector<single>, q: const hex_edge::Quads, i: integer, b: const Built, pic: integer) {
+fn faces_of(out: vector<single>, q: const hex_edge::Quads, i: integer, b: const Built, pic: integer,
+            leaf: (float, float, float, float, float, float) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)) {
   k = i * 12;
   p: vector<(float, float, float)> = [for m in 0..4 { (q.qd_xyz[k + m * 3] ?? 0.0, q.qd_xyz[k + m * 3 + 1] ?? 0.0, q.qd_xyz[k + m * 3 + 2] ?? 0.0) }];
   a = p[0];
@@ -1671,6 +1807,16 @@ fn faces_of(out: vector<single>, q: const hex_edge::Quads, i: integer, b: const 
           if sv < lo_s { lo_s = sv; }
           if sv > hi_s { hi_s = sv; }
           if e.2 < lo_z { lo_z = e.2; }
+        }
+        // a leaf drawn in slices (`leaves_draw`): one picture over the whole leaf, its ends (x0, y0)
+        // and (x1, y1) as the face sees them, from its foot up to its highest top
+        if leaf.4 < leaf.5 {
+          ea = leaf.0 * rx + leaf.1 * ry;
+          eb = leaf.2 * rx + leaf.3 * ry;
+          lo_s = if ea < eb { ea } else { eb };
+          hi_s = if ea < eb { eb } else { ea };
+          lo_z = leaf.4;
+          hi = leaf.5;
         }
         cell = [for e in cell { (e.0, e.1, e.2, ((e.0 * rx + e.1 * ry - lo_s) / (hi_s - lo_s)) ?? 0.0, ((hi - e.2) / (hi - lo_z)) ?? 0.0) }];
       }
@@ -1891,9 +2037,9 @@ fn main(args: vector<text>) {
   }
   // the leaves' boxes: tile 4, redrawn as they move, and pointed at by F4
   lq = hex_edge::quads_new();
-  _lb = hex_walk::leaves_quads(pl.pl_leaves, lq);
+  lfr = leaves_draw(pl.pl_leaves, b.door_tops, lq);
   lf: vector<single> = [];
-  for i in 0..lq.qd_n { faces_of(lf, lq, i, b, pic_for(p, M_LEAF)); }
+  for i in 0..lq.qd_n { faces_of(lf, lq, i, b, pic_for(p, M_LEAF), lfr[i] ?? (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)); }
   gs.set_tile(dev!, 4, lf);
   println("{if second { "the second house" } else { "house {which} of {place}" }}: {b.q.qd_n} quads from hex_edge and hex_roof, {len(b.blocks)} stretches that stop the body");
   println("W/S (or up/down) walk, A/D (or left/right) turn, as in the game's first-person view; the mouse looks round (the body turning past the neck); walk into a door to push it, Q looking at it to pull it; Space flies (Q/E up and down), F4 marks, Esc ends");
@@ -2019,9 +2165,9 @@ fn main(args: vector<text>) {
     if hex_walk::leaves_swing(w, pl, me, dt, flying) { leaves_moved = true; }
     if leaves_moved {
       lq = hex_edge::quads_new();
-      _lb = hex_walk::leaves_quads(pl.pl_leaves, lq);
+      lfr = leaves_draw(pl.pl_leaves, b.door_tops, lq);
       lf = [];
-      for i in 0..lq.qd_n { faces_of(lf, lq, i, b, pic_for(p, M_LEAF)); }
+      for i in 0..lq.qd_n { faces_of(lf, lq, i, b, pic_for(p, M_LEAF), lfr[i] ?? (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)); }
       gs.set_tile(d, 4, lf);
     }
     scripted = hold_key != "" && frames + 1 >= hold_frames && len(mark_at) == 2;
