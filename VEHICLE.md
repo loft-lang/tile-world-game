@@ -9,8 +9,10 @@ SPDX-License-Identifier: LGPL-3.0-or-later
 hoverbike about 3 m long, ridden like a motorcycle with four engines on it (owner, 2026-12-04).  Its
 four rotors turn in round ducts, the back two bigger than the front two.  Their body is light plastic
 in the game; a real quadcopter of this kind has foam there, holding the rotors' air down.  The driver
-sits on a seat on a spine down the middle, under a cap that swings open to climb in and out.  What it
-must be:
+sits low in a cockpit sunk into the body between the rotors — the feet between the front two, the
+seat's back between the back two — under a cap that swings open to climb in and out.  The cap is low
+over the feet and high over the head, falling to a tail behind the seat: a streamlined form (owner).
+What it must be:
 
 - **Drawn with the hex routines as they are**: the circles of a round wall for the body's rim round
   the rotors and for the insides where the rotors turn; the 30° system connecting everything (owner).
@@ -23,13 +25,14 @@ must be:
 
 Every heading in the file is a multiple of 30°, degrees anticlockwise from +x (forward is +y):
 
-- an **outline** (the spine, the cap) is a start and its sides, each `[heading, length]`; it must close
-  (to a millionth of its length).  An inset outline (the cap's rings) keeps every side parallel, so
-  the system holds inside it too;
-- the **rotors** go round anticlockwise, each a centre and a radius.  The body's rim is each rotor's
-  circle, `rim` wider, and between two of them the line touching both from outside.  That line must run
-  at a multiple of 30°: with the back rotors 0.1 bigger, the sides stand at 90° when the front rotors
-  stand 0.1 further out than the back ones (0.86 against 0.76);
+- an **outline** (the cockpit, the cap) is a start and its sides, each `[heading, length]`; it must
+  close (to a millionth of its length).  An inset outline (the cap's rings) keeps every side parallel,
+  so the system holds inside it too;
+- the **rotors** go round anticlockwise, each a centre, a radius and its own `rim` (the body's
+  otherwise).  The body's rim is each rotor's circle, its rim wider, and between two of them the line
+  touching both from outside.  That line must run at a multiple of 30°: the sides stand at 90° when a
+  front rotor's centre plus its rim's radius reaches as far out as a back one's (0.70 + 0.63 against
+  0.82 + 0.51) — the smaller front rotors sit in a wider rim, closer to the cockpit;
 - the **struts** stand every `every` degrees from `from`, both multiples of 30°.
 
 A heading off the system, an outline that does not close or a rim that does not go once round the body
@@ -41,13 +44,14 @@ length, and the vehicle must draw at any scale; headings and lengths do.
 | Part | Routine |
 |---|---|
 | body's rim | `hex_edge::surf_arc` + `wall_quads` on each rotor's circle, the arc between the lines touching it; `surf_straight` + `wall_quads` along each line |
-| deck, underside | `hex_draw::slab_quads` inside the rim's wall, less a circle round each duct (`hex_roof::roof_plane_faces` takes each hole side by side) |
+| deck, underside | `hex_draw::slab_quads` inside the rim's wall, less a circle round each duct and, the deck, the cockpit (`hex_roof::roof_plane_faces` takes each hole side by side) |
+| cockpit | a hole through the deck; its floor the underside's top, its wall a band from the floor to the deck's underside, facing in |
 | ducts | `wall_quads` round the whole circle: the circle the rotor turns in |
 | hub | `hex_edge::prism_add` on the circle's corners (`ARC_PIECES`) |
 | struts, skids | `hex_edge::run_add` (a section along a path; the skids' tips turned up) |
 | blades | `prism_add`, a plate whose foot and top are planes pitched along its width |
-| spine, seat, its back, console | `prism_add` from the file's outline and plans |
-| cap | rings of glass `face_add` bands between inset outlines, a pane on top, `run_add` frames round its sill and top |
+| seat, its back, console | `prism_add` from the file's plans, in the cockpit (the console a bridge over the feet) |
+| cap | rings of glass between inset outlines, each ring bent along the vehicle by its profile (its heights at its back, at the cap's `at`, at its front; flat between); the bands as triangles, the pane in flat pieces between the profile's points, `run_add` frames round its sill and top |
 | cap's hinge | a `hex_body` rig: a root, and a bone on the cap's back edge turning about +x; `canopy_quads` poses the faces through `rig_world_frame3` + `frame_point` |
 
 ## Drawn at any scale
@@ -74,9 +78,10 @@ seam and the cells it is given (`build_vehicle` passes both scaled).
 
 ## Walked
 
-The deck stands 0.44 up, under the walk's step (0.45): the walk steps onto it from the ground, onto the
-spine (0.75) and the seat (0.85).  Q with the eye on the cap close by sends it open (`open` turns) or
-shut; it swings at the walk's leaf pace on a tile of its own.  `TW_CANOPY=0.3` starts it open.
+The deck stands 0.44 up, under the walk's step (0.45): `TW_PATH="2.2,0.1 1.0,0.1 0.0,0.1 0.0,-0.5"`
+steps onto it from the side, down into the cockpit (floor 0.23) and onto the seat (0.38).  Q with the
+eye on the cap close by sends it open (`open` turns) or shut; it swings at the walk's leaf pace on a
+tile of its own.  `TW_CANOPY=0.3` starts it open.
 
 ## Owed
 
@@ -88,6 +93,7 @@ shut; it swings at the walk's leaf pace on a tile of its own.  `TW_CANOPY=0.3` s
   - an outline from a 30° chain (`chain`);
   - a circle's corners at `ARC_PIECES` (`circle`, also in `castle.loft`), and an arc's (`arc_corners`);
   - the line touching two circles (`touching`);
+  - an outline bent along a profile (`with_knots`, `profile_at`);
   - an outline inset (`inset`, through a scratch `shell_of`);
   - a band between two outlines (`band_add`);
   - faces posed through a `hex_body` frame (`canopy_quads`; `hex_walk::leaves_quads` turns leaves alike).
