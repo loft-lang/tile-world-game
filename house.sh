@@ -7,6 +7,8 @@
 #   ./house.sh 4            # another of Orbury's houses (0 .. 20)
 #   ./house.sh 8 orbury     # a house of a place's hex version (levels/<place>.hex.json)
 #   ./house.sh 8 orbury flat   # on flat ground; the default is a hill rising behind the house
+#   ./house.sh vehicle      # dryopea's quadcopter (VEHICLE.md); TW_SCALE=0.25 draws it a quarter the size,
+#                           # TW_CANOPY=0.28 starts its canopy open (Q on it opens and shuts it)
 #   TW_GPU=gl ./house.sh    # through OpenGL on a Mac (Metal otherwise); TW_FULL=1 the whole screen
 #   TW_EYE="70 -57 4.2 100" ./house.sh   # stand there (x y eye-height yaw), as a mark gives it
 #   TW_PATH="2.9,2.9 1,1" ./house.sh castle   # walk to those points in turn with no hand: the feet

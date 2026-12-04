@@ -72,6 +72,7 @@ use hex_walk;
 use playlog;
 use faces3d;
 use castle;
+use vehicle;
 
 /// A picture spans this much of a face each way, in metres (as the game's 3D view lays them).
 const TILE = 1.5;
@@ -227,6 +228,16 @@ const SECOND_GABLE_HIGH = 3.3;
 const M_COPING = 41;
 /// The castle's stone (CASTLE.md): its faces and its tops each the tile its file names.
 const M_CASTLE = 42;
+/// The vehicle's (VEHICLE.md): its hull, its deck, its ducts, its rotors' blades, its canopy's glass and
+/// frame, its seat and its metal (hubs, struts, skids, ladder), each painted the colour its file gives.
+const M_V_HULL = 50;
+const M_V_DECK = 51;
+const M_V_DUCT = 52;
+const M_V_ROTOR = 53;
+const M_V_GLASS = 54;
+const M_V_FRAME = 55;
+const M_V_SEAT = 56;
+const M_V_METAL = 57;
 /// A tile stood as a solid (`TW_TILES`): M_TILE + its number in the row, its picture its own.
 const M_TILE = 100;
 /// Its openings on the street, by the middle of each along the front from the left and its width: the
@@ -270,7 +281,9 @@ struct Pics {
   /// the walls inside, white; the floors, grey; the roof's underside and edges, wood
   plaster: integer,
   floor_grey: integer,
-  roof_wood: integer
+  roof_wood: integer,
+  /// the vehicle's paint: each material with its picture
+  paint: vector<(integer, integer)>
 }
 
 /// A face with its pictures' places given: a material, its corners (x, y, z on the plan, u, v; five
@@ -324,7 +337,9 @@ struct Built {
   spirals: vector<hex_draw::Spiral>,
   /// The tiles ("sheet:tile") the castle's file names for its stone's faces and its tops.
   wall_tile: text,
-  top_tile: text
+  top_tile: text,
+  /// The vehicle, when it is the vehicle (VEHICLE.md): its canopy, hinge, ladders and paint.
+  vehicle: vector<vehicle::VehicleBuilt>
 }
 
 // --- Laying the house out from its record ---
@@ -1440,7 +1455,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, 
           stairs: [for p in ds if p.pd_kind == D_STAIR { p }],
           ladders: [for p in ds if p.pd_kind == D_LADDER { p }], doors: doors, ground_tris: gtris,
           walk_drawn: false, floors: hex_walk::walk_floors(hex_edge::quads_new(), 0, FLOOR_CELL), spirals: [],
-          wall_tile: "", top_tile: "" }
+          wall_tile: "", top_tile: "", vehicle: [] }
 }
 
 // The castle (CASTLE.md): its file laid out by `castle::castle_add`, on flat ground reaching
@@ -1471,7 +1486,38 @@ fn build_castle(storey: float) -> Built? {
           outer_xs: [], outer_ys: [], cellar: 0.0, storeys: 0, attic: 0.0,
           holes: hex_roof::RoofFaces { rfc_n: [], rfc_xyz: [], rfc_seg: [], rfc_side: [] },
           stairs: [], ladders: [], doors: [], ground_tris: gtris,
-          walk_drawn: true, floors: floors, spirals: cb.cb_spirals, wall_tile: cb.cb_wall_tile, top_tile: cb.cb_top_tile }
+          walk_drawn: true, floors: floors, spirals: cb.cb_spirals, wall_tile: cb.cb_wall_tile, top_tile: cb.cb_top_tile, vehicle: [] }
+}
+
+// The vehicle (VEHICLE.md): its file laid out by `vehicle::vehicle_add` at TW_SCALE times its size (1
+// when unset), on flat ground reaching VEHICLE_REACH lattice units round it; walked, at full size, as
+// the castle is — its floors and ladder drawn, its walls every face that stands.
+const VEHICLE_REACH = 10.0;
+
+fn build_vehicle(storey: float) -> Built? {
+  q = hex_edge::quads_new();
+  sf = hex_edge::surfaces_new();
+  m = vehicle::VehicleMats { vm_hull: M_V_HULL, vm_deck: M_V_DECK, vm_duct: M_V_DUCT, vm_rotor: M_V_ROTOR, vm_glass: M_V_GLASS,
+                             vm_frame: M_V_FRAME, vm_seat: M_V_SEAT, vm_metal: M_V_METAL };
+  scale = env_variable("TW_SCALE") as float ?? 1.0;
+  vb = vehicle::vehicle_add(q, sf, file("levels/houses/vehicle.json").content() ?? "", m, scale);
+  if vb.vb_why != "" {
+    println("vehicle: {vb.vb_why}");
+    return null;
+  }
+  gr = hex_ground::ground_around(STEP_M, vb.vb_xs, vb.vb_ys, VEHICLE_REACH, 0.0);
+  gtris = hex_ground::ground_triangles(gr, [], []);
+  hex_ground::ground_quads(q, gtris, M_GRASS);
+  blocks = hex_walk::walk_stretches(q, 0, [hex_edge::PART_TOP, hex_edge::PART_GLASS, hex_draw::PART_ITEM_CLIMB]);
+  q = hex_edge::quads_compose(q);
+  if (env_variable("TW_OVERLAPS") ?? "") == "1" { overlaps_report(q, []); }
+  floors = hex_walk::walk_floors(q, 0, FLOOR_CELL * scale, hex_walk::FLOOR_SEAM * scale);
+  Built { q: q, blocks: blocks, inner_xs: [], inner_ys: [], floor: 0.0, ground: 0.0,
+          start: vb.vb_start, cx: 0.0, cy: 0.0, gr: gr, storey: storey, tex: [], trees: [],
+          outer_xs: [], outer_ys: [], cellar: 0.0, storeys: 0, attic: 0.0,
+          holes: hex_roof::RoofFaces { rfc_n: [], rfc_xyz: [], rfc_seg: [], rfc_side: [] },
+          stairs: [], ladders: [], doors: [], ground_tris: gtris,
+          walk_drawn: true, floors: floors, spirals: [], wall_tile: "", top_tile: "", vehicle: [vb] }
 }
 
 // --- Pictures and faces for the scene ---
@@ -1579,8 +1625,18 @@ fn pics(g: const game::Game, gs: scene3d::Scene, storeys: integer, b: const Buil
     tree_top: picture_of(g, gs, scratch, sprite_of(g, "oak", "top")),
     plaster: plain(gs, 0xFFFF, 0xEF7D),
     floor_grey: plain(gs, 0x8C51, 0x7BCF),
-    roof_wood: plain(gs, 0x7A87, 0x5A05)
+    roof_wood: plain(gs, 0x7A87, 0x5A05),
+    paint: paint_pictures(gs, b)
   }
+}
+
+// The vehicle's paint as pictures: each material its file colours plain, or glass.
+fn paint_pictures(gs: scene3d::Scene, b: const Built) -> vector<(integer, integer)> {
+  out: vector<(integer, integer)> = [];
+  for v in b.vehicle {
+    for c in v.vb_paint { out += [(c.0, if c.1 < 0 { glass(gs) } else { plain(gs, c.1, c.1) })]; }
+  }
+  out
 }
 
 // The tile set's autotile piece `k` of a material by name (the demo's roof: caps 0 .. 2, shingles 3 .. 5).
@@ -1599,6 +1655,7 @@ fn pic_for_part(p: const Pics, mat: integer, part: integer) -> integer {
 }
 
 fn pic_for(p: const Pics, mat: integer) -> integer {
+  for c in p.paint { if c.0 == mat { return c.1; } }
   if mat == M_WALL { return p.wall; }
   if mat == M_INNER || mat == M_PLASTER { return p.plaster; }
   if mat == M_ROOF_UNDER || mat == M_ROOF_EDGE { return p.roof_wood; }
@@ -1939,6 +1996,8 @@ const STAIR_VIEW_UP = 1.2;
 const STAIR_FIGURE = 1.6;
 /// The scene's tile of stair k's cut-away faces, and the actor id of the figure.
 const STAIR_TILE = 10;
+/// The vehicle's canopy's tile: redrawn as it swings.
+const CANOPY_TILE = 6;
 const STAIR_HERO = 1;
 
 // Where stair sp's side view looks from on the plan, and its way from there to the newel (unit).
@@ -2120,6 +2179,14 @@ fn what(mat: integer, part: integer) -> text {
   if mat == M_ARCH { return "window's arch, its {piece}"; }
   if mat == M_COPING { return "gable's stone top"; }
   if mat == M_TREE_LOW || mat == M_TREE_TOP { return "tree"; }
+  if mat == M_V_HULL { return "the vehicle's hull, its {piece}"; }
+  if mat == M_V_DECK { return "the vehicle's deck"; }
+  if mat == M_V_DUCT { return "a rotor's duct, its {piece}"; }
+  if mat == M_V_ROTOR { return "a rotor's blade"; }
+  if mat == M_V_GLASS { return "the canopy's glass"; }
+  if mat == M_V_FRAME { return if part == hex_edge::PART_FRAME { "the canopy's frame" } else { "the console" }; }
+  if mat == M_V_SEAT { return "the seat"; }
+  if mat == M_V_METAL { return "the vehicle's metal (a hub, a strut, a skid, the ladder)"; }
   "ground"
 }
 
@@ -2166,12 +2233,14 @@ fn main(args: vector<text>) {
   second = (args[0] ?? "") == "second";
   // `castle`: the castle (CASTLE.md), from levels/houses/castle.json
   is_castle = (args[0] ?? "") == "castle";
-  which = if second { -1 } else if is_castle { 8 } else { (args[0] ?? "8") as integer ?? 8 };
+  // `vehicle`: dryopea's quadcopter (VEHICLE.md), from levels/houses/vehicle.json
+  is_vehicle = (args[0] ?? "") == "vehicle";
+  which = if second { -1 } else if is_castle || is_vehicle { 8 } else { (args[0] ?? "8") as integer ?? 8 };
   place = args[1] ?? "orbury";
   g = game::new_game(".") ?? return;
   s = hexscene::load(file("levels/{place}.hex.json").content() ?? "") ?? return;
   if !second && (which < 0 || which >= len(s.houses)) {
-    println("{place} has houses 0 .. {len(s.houses) - 1}, the second house (second) and the castle (castle)");
+    println("{place} has houses 0 .. {len(s.houses) - 1}, the second house (second), the castle (castle) and the vehicle (vehicle)");
     return;
   }
   h = if second { second_house(s) } else { s.houses[which]! };
@@ -2179,14 +2248,14 @@ fn main(args: vector<text>) {
   ground_name = args[2] ?? "hill";
   // the castle's nullable kept out of the `if`: bound from `?? return` inside it, the closure over `b`
   // below and the `??` would both free it (loft#2756)
-  got: Built? = if is_castle { build_castle(s.storey) } else { null };
-  if is_castle && got == null { return; }
-  b = if is_castle { got! } else { build(s, h, ground_name, second) };
+  got: Built? = if is_castle { build_castle(s.storey) } else if is_vehicle { build_vehicle(s.storey) } else { null };
+  if (is_castle || is_vehicle) && got == null { return; }
+  b = if is_castle || is_vehicle { got! } else { build(s, h, ground_name, second) };
   storeys = round((h.top - h.floor) / s.storey ?? 1.0) as integer;
   // the window: through Metal on a Mac (TW_GPU=gl for OpenGL), the whole screen with TW_FULL=1
   on_gpu = env_variable("TW_GPU") ?? "";
   table = if gpu_metal::table() != 0 && on_gpu != "gl" { gpu_metal::table() } else { gpu_gl::table() };
-  title = "{if is_castle { "the castle" } else if second { "the second house" } else { "house {which} of {place}" }}";
+  title = "{if is_castle { "the castle" } else if is_vehicle { "the vehicle" } else if second { "the second house" } else { "house {which} of {place}" }}";
   dev = if (env_variable("TW_FULL") ?? "") == "1" { gpu::open_fullscreen(table, title) } else { null };
   if !dev { dev = gpu::open(table, 1600, 960, title); }
   if !dev {
@@ -2229,6 +2298,18 @@ fn main(args: vector<text>) {
   }
   for lp in b.ladders {
     pl.pl_ladders += [hex_walk::Ladder { ld_x: lp.pd_x, ld_y: lp.pd_y, ld_z: lp.pd_z, ld_nx: lp.pd_nx, ld_ny: lp.pd_ny, ld_width: lp.pd_w, ld_h: lp.pd_h }];
+  }
+  for v in b.vehicle { for ld in v.vb_ladders { pl.pl_ladders += [ld]; } }
+  // the vehicle's canopy: tile CANOPY_TILE, redrawn as it swings; shut, or with TW_CANOPY="0.28" that
+  // far open (turns) at the start; Q looking at it close by sends it open or shut
+  canopy_v = env_variable("TW_CANOPY") as float ?? 0.0;
+  canopy_to = canopy_v;
+  cq = hex_edge::quads_new();
+  for v in b.vehicle {
+    cq = vehicle::canopy_quads(v, canopy_v);
+    cf: vector<single> = [];
+    for i in 0..cq.qd_n { faces_of(cf, cq, i, b, pic_for(p, cq.qd_mat[i] ?? 0)); }
+    gs.set_tile(dev!, CANOPY_TILE, cf);
   }
   // the leaves' boxes: tile 4, redrawn as they move, and pointed at by F4
   lq = hex_edge::quads_new();
@@ -2374,8 +2455,27 @@ fn main(args: vector<text>) {
     // Q tapped with the hand on a leaf pulls it: it swings towards the body, open from behind a shut
     // door, shut from in front of an open one; the nearest leaf in hand.  Flying, Q lifts instead.
     pull = (hand && d.key_down(113)) || hold_key == "q";
-    if pull && !was_pull && !flying { _held = hex_walk::walk_pull(w, pl, me); }
+    if pull && !was_pull && !flying {
+      _held = hex_walk::walk_pull(w, pl, me);
+      // the canopy in hand: under the cross, no further than a hand reaches past the eye's own reach
+      for v in b.vehicle {
+        chit = hex_edge::quads_pick(cq, (me.bd_x, me.bd_y, ez), hex_walk::look_ray(view, me.bd_pitch, FIELD, d.width() / 2, d.height() / 2, d.width(), d.height()));
+        if chit.0 >= 0 && chit.1 <= w.wk_hand + w.wk_radius { canopy_to = if canopy_to > 0.0 { 0.0 } else { v.vb_open }; }
+      }
+    }
     was_pull = pull;
+    // the canopy swings on its hinge towards where it was sent, as a leaf does
+    if canopy_v != canopy_to {
+      step = w.wk_swing * dt;
+      canopy_v = if canopy_to > canopy_v { if canopy_v + step > canopy_to { canopy_to } else { canopy_v + step } }
+                 else { if canopy_v - step < canopy_to { canopy_to } else { canopy_v - step } };
+      for v in b.vehicle {
+        cq = vehicle::canopy_quads(v, canopy_v);
+        cf: vector<single> = [];
+        for i in 0..cq.qd_n { faces_of(cf, cq, i, b, pic_for(p, cq.qd_mat[i] ?? 0)); }
+        gs.set_tile(d, CANOPY_TILE, cf);
+      }
+    }
     // every leaf turns on to where it was sent, stopping against the body until it stands clear
     if hex_walk::leaves_swing(w, pl, me, dt, flying) { leaves_moved = true; }
     if leaves_moved {
@@ -2405,6 +2505,12 @@ fn main(args: vector<text>) {
       if lhit.0 >= 0 && (hit.0 < 0 || lhit.1 < hit.1) {
         hit = lhit;
         hq = lq;
+      }
+      // or the vehicle's canopy, nearer
+      chit = hex_edge::quads_pick(cq, (me.bd_x, me.bd_y, ez), dir);
+      if chit.0 >= 0 && (hit.0 < 0 || chit.1 < hit.1) {
+        hit = chit;
+        hq = cq;
       }
       on = "nothing";
       if hit.0 >= 0 {
