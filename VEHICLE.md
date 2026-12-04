@@ -7,10 +7,11 @@ SPDX-License-Identifier: LGPL-3.0-or-later
 
 `./house.sh vehicle` (LIBRARY_MOVE.md § The house review).  Not a house: dryopea's main vehicle, a
 hoverbike about 3 m long, ridden like a motorcycle with four engines on it (owner, 2026-12-04).  Its
-four rotors turn in round ducts, the back two bigger than the front two.  Their body is light plastic
+four rotors turn in round ducts, the back two bigger than the front two, which sit close together
+ahead of the driver: the body is narrow at the nose and wide at the back.  Their body is light plastic
 in the game; a real quadcopter of this kind has foam there, holding the rotors' air down.  The driver
-sits low in a cockpit sunk into the body between the rotors — the feet between the front two, the
-seat's back between the back two — under a cap that swings open to climb in and out.  The cap is low
+sits low in a cockpit sunk into the body — the feet reaching to the front rotors, the seat's back
+between the back two — under a cap that swings open to climb in and out.  The cap is low
 over the feet and high over the head, falling to a tail behind the seat: a streamlined form (owner).
 What it must be:
 
@@ -81,7 +82,7 @@ seam and the cells it is given (`build_vehicle` passes both scaled).
 
 ## Walked
 
-The deck stands 0.44 up, under the walk's step (0.45): `TW_PATH="2.2,0.1 1.0,0.1 0.0,0.1 0.0,-0.5"`
+The deck stands 0.44 up, under the walk's step (0.45): `TW_PATH="2.2,0.1 0.7,0.1 0.0,0.1 0.0,-0.5"`
 steps onto it from the side, down into the cockpit (floor 0.23) and onto the seat (0.38).  Q with the
 eye on the cap close by sends it open (`open` turns) or shut; it swings at the walk's leaf pace on a
 tile of its own.  `TW_CANOPY=0.3` starts it open.
