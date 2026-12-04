@@ -81,7 +81,7 @@ const TURN = 180.0;
 /// Mouse look (owner, 2026-12-04): the head turns this many degrees a pixel the pointer moves, up to
 /// NECK either way of the body — past that the body turns with it, no neck turns free — and looks up or
 /// down as far as PITCH.
-const LOOK = 0.2;
+const LOOK = 0.1;
 const NECK = 70.0;
 const PITCH = 60.0;
 /// The field of view, the game's (render3d.loft FIELD): degrees high.
