@@ -817,13 +817,21 @@ whole roof from them.
   `hex_edge` stays free of `hex_roof`.  A wall rises to the roof over it: along the eaves that is the
   eaves; at the ends the roof's line (the gable ends); over a door with a gable, the gable's roof —
   one smooth wall from the door to the peak (owner).  By hand: a gable end's top through the ridge.
-- **1h — `hex_draw`: a building's faces (S, stage 1).**  One call composing what is there:
+- **1h — `hex_draw`: a building's faces (S, stage 1) — built as routines (loft-libs-world#71, `hex_draw/src/shell.loft`).**
+  `shell_of_cells` stands the outer walls on the cells' outline, `shell_wall_quads` / `shell_roof_tops`
+  draw them up to the roof with the details' openings, `slab_quads` lays the floors less their holes;
+  the rooms stay the caller's lines (the review keeps its 2.0 m hall, which hex edges would not give).
+  As planned: one call composing what is there:
   `cells_outlines`, `cells_openings` and `cells_inner_walls` read the building; `wall_quads` (with
   1g) and 1f answer its faces; the walls' outer faces on the outline, their thickness inside it.
   `hex_draw` depends on `hex_roof` already; `hex_edge` adds no cycle.  By hand: a box house drawn
   into the field (`draw_walls`, `place_opening`, `draw_roof`), read back, its faces: the corners
   closed, the door's opening, the gable ends at the ridge.
-- **1i — the review on 1h (stage 2).**  The review builds its house as hex data — the cells inside its
+- **1i — the review on 1h (stage 2) — built (house-review 8301a5f).**  Its first check held: for
+  Orbury's houses 0–8 the outline of the cells whose middles lie inside the port's outline is that
+  outline, corner for corner; the review builds its house from those cells and draws the same views
+  byte for byte.  Its doors, windows and rooms still come from the port's gaps and its own plan.
+  As planned: the review builds its house as hex data — the cells inside its
   outline, wall and door edges, room labels, a track with a branch over each door — and draws what 1h
   answers; its own roof, gable, gap and chimney code goes.  Assumed, and 1i's first check: a house's
   cells and edges can be made from its outline in `levels/<place>.hex.json` (the port has the cells,
