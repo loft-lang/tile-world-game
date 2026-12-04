@@ -33,8 +33,10 @@
 // The keys and the camera are the game's first-person view's (render3d.loft, roaming free): W or
 // the up arrow walks the way the eye looks and S or the down arrow back, A or the left arrow and D
 // or the right arrow turn it; the eye level, 1.6 m over the feet, 70 degrees high; a turn of 180
-// degrees and a walk of a tile (1.5 m) in 140 ms a second.  The review's own: Space lifts off and
-// lands again (off the ground the eye goes through walls, Q and E take it up and down); walking into
+// degrees and a walk of a tile (1.5 m) in 140 ms a second.  The mouse looks round (owner, 2026-12-04):
+// moving it turns the head up to NECK either way of the body, past that the body turns with it (no neck
+// turns free), and up and down as far as PITCH; the walk goes the body's way, F4 and a pull the head's.
+// The review's own: Space lifts off and lands again (off the ground the eye goes through walls, Q and E take it up and down); walking into
 // the ladder climbs it, walking away from it on the ladder climbs down; walking into a door pushes it
 // open, Q looking at one close by pulls it; F4 marks what is seen (a line in house-marks.txt and on
 // the terminal); Esc ends.
@@ -76,6 +78,12 @@ const STEP_UP = 0.45;
 /// (game.loft) and FREE_TURN degrees a millisecond (render3d.loft) — metres and degrees a second.
 const WALK = 1.5 / 0.14;
 const TURN = 180.0;
+/// Mouse look (owner, 2026-12-04): the head turns this many degrees a pixel the pointer moves, up to
+/// NECK either way of the body — past that the body turns with it, no neck turns free — and looks up or
+/// down as far as PITCH.
+const LOOK = 0.2;
+const NECK = 70.0;
+const PITCH = 60.0;
 /// The field of view, the game's (render3d.loft FIELD): degrees high.
 const FIELD = 70.0;
 /// The ground: a hex step (as the game's: 1.5 m), how far round the house it reaches, how far round
@@ -2107,21 +2115,31 @@ fn on_ladder(b: const Built, x: float, y: float, feet: float) -> integer {
 
 // --- Pointing: what F4 marks ---
 
-// The way through window pixel (px, py) from the eye looking `yaw` level, FIELD degrees high, on the
-// plan (x east, y north, z up), of unit length.
-fn ray(yaw: float, px: integer, py: integer, w: integer, h: integer) -> (float, float, float) {
-  fx = sin(yaw * PI / 180.0);
-  fy = cos(yaw * PI / 180.0);
+// The way through window pixel (px, py) from the eye looking `yaw` from north towards the east and
+// `pitch` up, FIELD degrees high, on the plan (x east, y north, z up), of unit length.
+fn ray(yaw: float, pitch: float, px: integer, py: integer, w: integer, h: integer) -> (float, float, float) {
+  f = look_way(yaw, pitch);
+  // the eye's right: east when it looks north; its up: the right across the way it looks
+  rx = cos(yaw * PI / 180.0);
+  ry = 0.0 - sin(yaw * PI / 180.0);
+  ux = ry * f.2;
+  uy = 0.0 - rx * f.2;
+  uz = rx * f.1 - ry * f.0;
   half = tan(FIELD * PI / 360.0);
   aspect = (w as float) / (h as float) ?? 1.0;
   sx = (2.0 * ((px as float) + 0.5) / (w as float) - 1.0) ?? 0.0;
   sy = (1.0 - 2.0 * ((py as float) + 0.5) / (h as float)) ?? 0.0;
-  // the eye's right is east when it looks north
-  dx = fx + fy * sx * half * aspect;
-  dy = fy - fx * sx * half * aspect;
-  dz = sy * half;
+  dx = f.0 + (rx * sx * aspect + ux * sy) * half;
+  dy = f.1 + (ry * sx * aspect + uy * sy) * half;
+  dz = f.2 + uz * sy * half;
   l = sqrt(dx * dx + dy * dy + dz * dz) ?? 1.0;
   (dx / l ?? 0.0, dy / l ?? 1.0, dz / l ?? 0.0)
+}
+
+// The way the eye looks, `yaw` degrees from north towards the east and `pitch` up, of unit length.
+fn look_way(yaw: float, pitch: float) -> (float, float, float) {
+  cp = cos(pitch * PI / 180.0);
+  (sin(yaw * PI / 180.0) * cp, cos(yaw * PI / 180.0) * cp, sin(pitch * PI / 180.0))
 }
 
 // The nearest quad of `q` the ray from `o` along `d` meets, and how far along: (-1, 0) for none.
@@ -2300,11 +2318,12 @@ fn main(args: vector<text>) {
   for i in 0..lq.qd_n { faces_of(lf, lq, i, b, pic_for(p, M_LEAF)); }
   gs.set_tile(dev!, 4, lf);
   println("house {which} of {place}: {b.q.qd_n} quads from hex_edge and hex_roof, {len(b.blocks)} stretches that stop the body");
-  println("W/S (or up/down) walk, A/D (or left/right) turn, as in the game's first-person view; walk into a door to push it, Q looking at it to pull it; Space flies (Q/E up and down), F4 marks, Esc ends");
+  println("W/S (or up/down) walk, A/D (or left/right) turn, as in the game's first-person view; the mouse looks round (the body turning past the neck); walk into a door to push it, Q looking at it to pull it; Space flies (Q/E up and down), F4 marks, Esc ends");
   // where the eye stands: TW_EYE="x y z yaw" (the plan's metres, as a mark gives them), else at the door
   x = b.start.0;
   y = b.start.1;
   yaw = b.start.2;
+  pitch = 0.0;
   flying = false;
   feet = feet_at(b, x, y, b.floor);
   ez = feet + EYE;
@@ -2314,6 +2333,7 @@ fn main(args: vector<text>) {
     y = eye_asked[1] as float ?? y;
     ez = eye_asked[2] as float ?? ez;
     yaw = eye_asked[3] as float ?? yaw;
+    if len(eye_asked) >= 5 { pitch = eye_asked[4] as float ?? 0.0; }
     feet = feet_at(b, x, y, ez - EYE);
     flying = ez > feet + EYE + 0.5;
   }
@@ -2337,6 +2357,11 @@ fn main(args: vector<text>) {
   hold_frames = if len(hold) == 2 { (hold[1] as integer ?? 0) * 60 / 1000 } else { 0 };
   frames = 0;
   trees_yaw = -1000.0;
+  // the head's turn from the body (degrees, NECK either way) and its look up (PITCH either way), and
+  // where the pointer was a frame ago (-1: not in the window)
+  head = 0.0;
+  was_px = -1;
+  was_py = -1;
   marks = 0;
   ended = false;
   was_space = false;
@@ -2371,13 +2396,40 @@ fn main(args: vector<text>) {
     right = (hand && (d.key_down(100) || d.key_down(131))) || hold_key == "d";
     if left { yaw -= TURN * dt; }
     if right { yaw += TURN * dt; }
+    // mouse look: the pointer's move since the last frame turns the head, and past NECK the body with
+    // it; a move into or out of the window is no move
+    if hand {
+      mx = d.pointer_x();
+      my = d.pointer_y();
+      inside = mx >= 0 && my >= 0 && mx < d.width() && my < d.height();
+      if inside && was_px >= 0 {
+        head += ((mx - was_px) as float) * LOOK;
+        pitch -= ((my - was_py) as float) * LOOK;
+        if head > NECK {
+          yaw += head - NECK;
+          head = NECK;
+        }
+        if head < 0.0 - NECK {
+          yaw += head + NECK;
+          head = 0.0 - NECK;
+        }
+        if pitch > PITCH { pitch = PITCH; }
+        if pitch < 0.0 - PITCH { pitch = 0.0 - PITCH; }
+      }
+      was_px = if inside { mx } else { -1 };
+      was_py = if inside { my } else { -1 };
+    }
     while yaw > 180.0 { yaw -= 360.0; }
     while yaw < -180.0 { yaw += 360.0; }
     space = hand && d.key_down(32);
     if space && !was_space { flying = !flying; }
     was_space = space;
+    // the body's way, walked; the head's, looked along (`view`)
     fx = sin(yaw * PI / 180.0);
     fy = cos(yaw * PI / 180.0);
+    view = yaw + head;
+    vfx = sin(view * PI / 180.0);
+    vfy = cos(view * PI / 180.0);
     go = if fwd { 1.0 } else if back { -1.0 } else { 0.0 };
     step = WALK * dt;
     nx = x + fx * go * step;
@@ -2463,7 +2515,7 @@ fn main(args: vector<text>) {
       for k in 0..len(b.doors) {
         dd = b.doors[k]!;
         if dd.z1 <= feet + STEP_UP || dd.z0 >= feet + EYE { continue; }
-        if !hand_on(dd, door_v[k] ?? 0.0, x, y, fx, fy) { continue; }
+        if !hand_on(dd, door_v[k] ?? 0.0, x, y, vfx, vfy) { continue; }
         kb = leaf_line(dd, door_v[k] ?? 0.0);
         dl = hex_body::seg_dist(kb.ax, kb.ay, kb.bx, kb.by, x, y);
         if dl < near {
@@ -2509,7 +2561,7 @@ fn main(args: vector<text>) {
         mpx = d.width() / 2;
         mpy = d.height() / 2;
       }
-      dir = ray(yaw, mpx, mpy, d.width(), d.height());
+      dir = ray(view, pitch, mpx, mpy, d.width(), d.height());
       hit = pick(b.q, (x, y, ez), dir);
       hq = b.q;
       // or a door's leaf, nearer
@@ -2529,7 +2581,7 @@ fn main(args: vector<text>) {
         for i in 0..pins.qd_n { faces_of(pf, pins, i, b, p.pin); }
         gs.set_tile(d, 2, pf);
       }
-      line = "MARK {marks}  house {which} of {place}  {on}  eye ({x:.2}, {y:.2}, {ez:.2}) yaw {yaw:.0}  TW_EYE=\"{x:.2} {y:.2} {ez:.2} {yaw:.0}\"";
+      line = "MARK {marks}  house {which} of {place}  {on}  eye ({x:.2}, {y:.2}, {ez:.2}) yaw {view:.0} pitch {pitch:.0}  TW_EYE=\"{x:.2} {y:.2} {ez:.2} {view:.0} {pitch:.0}\"";
       println(line);
       playlog::write(plog, "clock {clock}  {line}");
       // added to what the file holds, so every mark of every run is kept
@@ -2538,12 +2590,13 @@ fn main(args: vector<text>) {
     }
     was_mark = mark;
     // the trees' cards turned to the eye, as the game's first-person view stands them
-    if yaw != trees_yaw {
-      gs.set_tile(d, 3, tree_cards(b, p, yaw));
-      trees_yaw = yaw;
+    if view != trees_yaw {
+      gs.set_tile(d, 3, tree_cards(b, p, view));
+      trees_yaw = view;
     }
-    // the eye level, as the game's first-person view holds it
-    gs.free_camera((x - b.cx, ez - b.ground, b.cy - y), (x + fx - b.cx, ez - b.ground, b.cy - y - fy), FIELD);
+    // the eye where the head looks
+    lw = look_way(view, pitch);
+    gs.free_camera((x - b.cx, ez - b.ground, b.cy - y), (x + lw.0 - b.cx, ez + lw.2 - b.ground, b.cy - y - lw.1), FIELD);
     gs.draw(d);
     frames += 1;
     if hold_key != "" && frames >= hold_frames {
