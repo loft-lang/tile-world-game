@@ -36,6 +36,7 @@
 // degrees and a walk of a tile (1.5 m) in 140 ms a second.  The mouse looks round (owner, 2026-12-04):
 // moving it turns the head up to NECK either way of the body, past that the body turns with it (no neck
 // turns free), and up and down as far as PITCH; the walk goes the body's way, F4 and a pull the head's.
+// Walking or turning, the head settles straight ahead again (`hex_walk::walk_settle`, SETTLE).
 // The walk, the doors, the ladder and the head are `hex_walk`'s, with the measures here (`walker`).
 // The review's own: Space lifts off and lands again (off the ground the eye goes through walls, Q and E take it up and down); walking into
 // the ladder climbs it, walking away from it on the ladder climbs down; walking into a door pushes it
@@ -86,6 +87,9 @@ const TURN = 180.0;
 /// down as far as PITCH.
 const LOOK = 0.1;
 const NECK = 70.0;
+/// How fast the head settles straight ahead while the body walks or turns: a time constant (s) — half a
+/// second takes a turned head 63% of the way back, a second and a half 95% (owner, 2026-12-04).
+const SETTLE = 0.5;
 const PITCH = 60.0;
 /// The field of view, the game's (render3d.loft FIELD): degrees high.
 const FIELD = 70.0;
@@ -1610,6 +1614,7 @@ fn walker() -> hex_walk::Walker {
   w.wk_swing = DOOR_TURN;
   w.wk_look = LOOK;
   w.wk_neck = NECK;
+  w.wk_settle = SETTLE;
   w.wk_pitch = PITCH;
   w
 }
@@ -1889,6 +1894,9 @@ fn main(args: vector<text>) {
       was_py = if inside { my } else { -1 };
     }
     hex_walk::walk_look(w, me, mdx, mdy);
+    // walking or turning, the head settles straight ahead again (owner, 2026-12-04): after a little
+    // of moving it looks the way the body goes without the mouse; standing, it stays where it looks
+    if fwd || back || left || right { hex_walk::walk_settle(w, me, dt); }
     space = hand && d.key_down(32);
     if space && !was_space { flying = !flying; }
     was_space = space;
