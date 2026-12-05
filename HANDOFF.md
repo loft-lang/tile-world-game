@@ -1,5 +1,78 @@
 # Handoff — the tile_world game, its libraries, and the loft work around them
 
+## State on 2026-12-05 (the hoverbike, and a figure to put in it)
+
+**Start here:** `./house.sh vehicle` shows house 8 of Orbury with dryopea's hoverbike parked in
+front.  The owner alternates the GPU per start; the next owner start is **Metal** (OpenGL is
+`TW_GPU=gl`).  VEHICLE.md describes the vehicle: its parts, the 30° system, its scale, the
+walk round and onto it, and what is still owed.
+
+**Where the work is:**
+- **The game:** branch `house-review`, pushed to the owner's local clone and to GitHub.
+- **The libraries:** `~/workspace/loft-libs-world-house`, branch `vehicle`.  The branch is pushed
+  at 8fbf9c1 (hex_edge 0.2.12, hex_walk 0.1.2).  On top of it, UNCOMMITTED because the owner said
+  to wait before committing library changes:
+  - hex_roof 0.1.13: `roof_plane_faces` subtracts holes side by side; a non-convex outline is cut
+    into convex pieces; ROOF_FLAT/NONE/NEAR are relative.
+  - hex_edge 0.2.13: `quads_compose` free of float noise; `quads_place` (tests/12-place.loft is
+    new).
+  - hex_walk 0.1.3: `floor_heights` seams.
+  - a test change in hex_draw.
+
+  All six libraries pass the four modes.  The game's `libs/` is git-ignored and holds copies
+  identical to that worktree.  **A fresh clone of the game does not build the hoverbike** until
+  those versions are committed, or copied into its `libs/`.  Commit them only on the owner's word.
+- **Open library PRs** (loft-libs-world, no auto-merge, waiting for the owner): #71
+  `roof-thickness`, #72 `details-at-scale`.  The branches `castle` and `vehicle` have no PR yet.
+
+**The hoverbike, as it stands:**
+- the sides between the rotors are straight and set in, so the rotor shields stand out;
+- a hull the cap stands on, a bevelled rim, a dark skirt, duct lips, white headlights and red tail
+  lights;
+- the cap rises from 0.24 m at the nose (about 20°) to 0.92 m just behind the seat, where the
+  driver's head is.
+
+Owner: "when it moves right it could already be part of the game"; on the flatter cap, "now it
+looks much more like a vehicle that can go fast".
+
+**Next: a low-detail driver in the cockpit** (owner).  The route is the new glb reader rather than
+drawing a person:
+- **The reader:** `glb` 0.1.10 adds `load_scene_glb(path) -> GlbScene` and
+  `load_glb(path) -> GlbMesh`.  Each result carries `why`, which is `""` when the file was read.
+  It is merged in loft-libs-assets (#24, 5a45cd5; #25 adds a comment, auto-merge armed) but **not
+  published**, and the game's `loft.lock` pins glb 0.1.8.  Until it is published, use a `--lib`
+  copy of loft-libs-assets' `glb` and `mesh3d`.
+- **The model:** `RiggedFigure.glb` (Cesium, CC BY 4.0: credit it if the game ships it) is in
+  loft-libs-assets `glb/tests/data/`.  It has 370 vertices and stands about 1.45 m tall.  It reads
+  in its standing bind pose, because the reader leaves skins and animations out.
+- **Axes:** glTF has +y up and the game has +z up.  mesh3d's `mat4_rotate_x` turns the opposite way
+  to the right-handed convention, so `mat4_rotate_x(-π/2)` takes +y to +z (worked example `@GLB-011`).
+- **Sitting:** the figure needs a seated pose.  Either read the skin (joints, weights and
+  inverse-bind matrices) in `glb` and pose the joints, or find a free model already seated.  The
+  owner has not chosen.  VEHICLE.md § Owed already lists "a seat: sitting is a pose the walk does
+  not have".
+
+**loft defects met** (filed; the libraries and the game work around each):
+- loft#2757 (silent wrong answer): a `vector<u16>` read from a file answers 0 for every value from
+  32768 up.
+- loft#2758: a JSON lookup that misses inside a library's hosted C unit reports a store not freed
+  at exit.
+- loft#2759 (interpreter only): a variable filled by a file read under one name in two sibling
+  branches is freed at exit when an earlier branch ran.
+- Earlier this week: loft#2749, #2754, #2755, #2756 (LIBRARY_MOVE.md and CASTLE.md say where each
+  is worked around).
+- Fixing them in loft needs a loft branch, which the owner has not asked for.
+
+**Working rules that bit this week:**
+- Load `aside.dylib` for test windows, so they open on the monitor the owner is not using.
+- Run at most 4 jobs at once.
+- Run width-32 checks with `LOFT_DENY_WARNINGS=1`.
+- Never run two library test runs at once in one package: the `glb` tests write fixed temp paths
+  and fail each other.
+- Check scale-freeness at 0.1, not 0.5 (a power of two is exact in float and hides noise).
+- `origin` in this clone is the owner's local clone; GitHub is
+  `git@github.com:loft-lang/tile-world-game.git`.  Push `house-review` to both.
+
 ## State on 2026-11-29 (loft 2026-12 upgrade)
 
 - **Root `loft.toml` and `loft.lock` replace `fetch-libs.sh`:** all upstream libraries (`tile_world 0.14.1`, `gpu 0.4.3`, `gpu_gl 0.3.6`, `gpu_metal 0.2.3`, `gpu_vulkan 0.2.4`, `gpu_record 0.3.1`, `gpu_host 0.1.1`, `scene3d 0.6.2`, `screen 0.2.2`, `tiles 0.7.2`, `audio 0.2.8`, `input 0.3.1`, `graphics 0.14.4`, `imaging 0.5.6`, `gridmesh 0.2.8`, `mesh3d 0.1.5`, `glb 0.1.8`, `web 0.5.0`, `server 0.8.0`, and the `hex_*` suite) resolve from the loft registry via `loft install`; `lib/raster3d` lives under `lib/` where `loft` discovers project-local packages automatically.  `play-log.sh`, `play-web.sh`, `checks/playlog.sh`, and `bench/run.sh` default `LOFT` to `loft` and drop `--lib libs` and redundant `--native-c` flags.
