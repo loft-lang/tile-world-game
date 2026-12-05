@@ -142,10 +142,6 @@ fn sign(v: integer) -> integer {
   if v > 0 { 1 } else if v < 0 { -1 } else { 0 }
 }
 
-fn magnitude(v: integer) -> integer {
-  if v < 0 { -v } else { v }
-}
-
 // The sweep of a swing facing (fx, fy): clockwise (+1) facing right or down, the other way
 // facing left or up — the weapon arm's natural stroke on either side.
 fn sweep(fx: integer, fy: integer) -> integer {
@@ -162,9 +158,9 @@ pub fn pose(m: const Motion, fx: integer, fy: integer, now: integer) -> Pose {
     n = WALK_MS;
     // Gliding in from where the step began, hopping and rocking; the weapon leads the way and
     // trails the rock by a quarter step.
-    out.x = sign(m.from_x) * part(magnitude(m.from_x), n - e, n);
+    out.x = sign(m.from_x) * part(abs(m.from_x), n - e, n);
     out.hop = arc(HOP, e, n);
-    out.y = sign(m.from_y) * part(magnitude(m.from_y), n - e, n) - out.hop;
+    out.y = sign(m.from_y) * part(abs(m.from_y), n - e, n) - out.hop;
     side = if m.steps % 2 == 0 { 1 } else { -1 };
     out.tilt = side * arc(ROCK, e, n);
     lag = if e < n / 4 { 0 } else { e - n / 4 };
@@ -178,8 +174,8 @@ pub fn pose(m: const Motion, fx: integer, fy: integer, now: integer) -> Pose {
     q = n / 4;
     st = if m.strength > 1 { m.strength } else { 1 };
     d = if e < q { part(KNOCK * st, e, q) } else { part(KNOCK * st, n - e, n - q) };
-    out.x = sign(m.from_x) * part(magnitude(m.from_x), n - e, n) + m.knock_x * d;
-    out.y = sign(m.from_y) * part(magnitude(m.from_y), n - e, n) + m.knock_y * d;
+    out.x = sign(m.from_x) * part(abs(m.from_x), n - e, n) + m.knock_x * d;
+    out.y = sign(m.from_y) * part(abs(m.from_y), n - e, n) + m.knock_y * d;
     wobble = [-6, 5, -3, 1];
     away = if m.knock_x < 0 { -1 } else { 1 };
     slot = if n > 0 { (e * 4 / n)! } else { 0 };

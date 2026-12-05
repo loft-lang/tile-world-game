@@ -362,15 +362,9 @@ pub fn turned_moves(moves: text, turn: integer, flip: boolean) -> text {
       out += if out == "" { word } else { " {word}" };
       continue;
     }
-    d = if key == "w" { (0, -1) } else if key == "s" { (0, 1) } else if key == "a" { (-1, 0) } else { (1, 0) };
-    dx = if flip { -d.0 } else { d.0 };
-    dy = d.1;
-    for _ in 0..quarter(turn) {
-      ndx = -dy;
-      dy = dx;
-      dx = ndx;
-    }
-    nk = if dy < 0 { "w" } else if dy > 0 { "s" } else if dx < 0 { "a" } else { "d" };
+    side = if key == "w" { tile_world::NORTH } else if key == "d" { tile_world::EAST } else if key == "s" { tile_world::SOUTH } else { tile_world::WEST };
+    to = tile_world::turned_side(side, turn, flip);
+    nk = if to == tile_world::NORTH { "w" } else if to == tile_world::EAST { "d" } else if to == tile_world::SOUTH { "s" } else { "a" };
     mv = if pull { "p{nk}" } else { nk };
     out += if out == "" { mv } else { " {mv}" };
   }

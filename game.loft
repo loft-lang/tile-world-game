@@ -6,7 +6,6 @@ use rules;
 use tiles;
 use audio;
 use input;
-use imaging;
 use theme;
 use levels;
 use editor;
@@ -26,6 +25,7 @@ use hextown;
 use water;
 use deal;
 use urn;
+use frames;
 
 /// The frame: 13 x 9 cells of 16 pixels for the level, and one row for the status line.  The
 /// editor gives a row of the level to its palette.
@@ -1957,7 +1957,7 @@ fn clock_text(g: const Game) -> text {
   m = minute_of_day(g);
   h = m / 60 ?? 0;
   mm = m % 60 ?? 0;
-  "{if h < 10 { "0" } else { "" }}{h}:{if mm < 10 { "0" } else { "" }}{mm}"
+  "{h:02}:{mm:02}"
 }
 
 // The place keeps the world's time (C1): night or not, and the days it has seen since its last —
@@ -4260,21 +4260,7 @@ pub fn draw_map(g: Game, cam_x: integer, cam_y: integer) {
 /// Write the frame as it is now to a PNG at `path`, scaled by `scale` — a picture of the game
 /// for a machine with no screen.
 pub fn snapshot(g: Game, path: text, scale: integer) -> boolean {
-  px = tiles::pixels(g.surface, W, H);
-  img = imaging::Image { name: "frame", width: W * scale, height: H * scale, data: [] };
-  for y in 0..H * scale {
-    for x in 0..W * scale {
-      at = ((y / scale) ?? 0) * W + ((x / scale) ?? 0);
-      c = px[at] ?? 0;
-      img.data += [imaging::Pixel {
-        r: ((((c >> 11) & 31) * 255 / 31) ?? 0) & 255,
-        g: ((((c >> 5) & 63) * 255 / 63) ?? 0) & 255,
-        b: (((c & 31) * 255 / 31) ?? 0) & 255,
-        a: 255
-      }];
-    }
-  }
-  img.save_png(path)
+  frames::save565(tiles::pixels(g.surface, W, H), W, H, scale, path)
 }
 
 /// Is any key down this tick?

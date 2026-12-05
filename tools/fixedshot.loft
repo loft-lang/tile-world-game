@@ -17,7 +17,6 @@
 // moment beside OUT, as OUT-1.png, OUT-2.png and so on; an `h` sets the body before the nearest
 // house's door (it is not walked there) and walks it in; a `j` first sets the body at TW_AT="x,y"
 // (metres east and north), to choose which house.
-use imaging;
 use tile_world;
 use rules;
 use game;
@@ -26,6 +25,7 @@ use raster3d;
 use gpu_gl;
 use fieldplay;
 use gridroom;
+use frames;
 
 // The world changed by hand, as the rules would change it in play: a thing moved, a wall raised.
 fn change_world(g: game::Game) {
@@ -209,15 +209,5 @@ fn step(a: integer, b: integer, mask: integer) -> boolean {
 
 // An RGB565 frame of the CPU's size saved as a PNG.
 fn save(name: text, px: const vector<i32>, out: text) -> boolean {
-  img = imaging::Image { name: name, width: raster3d::WIDTH, height: raster3d::HEIGHT, data: [] };
-  for c in px {
-    p = c as integer;
-    img.data += [imaging::Pixel {
-      r: ((((p >> 11) & 31) * 255 / 31) ?? 0) & 255,
-      g: ((((p >> 5) & 63) * 255 / 63) ?? 0) & 255,
-      b: (((p & 31) * 255 / 31) ?? 0) & 255,
-      a: 255
-    }];
-  }
-  img.save_png(out)
+  frames::save565(px, raster3d::WIDTH, raster3d::HEIGHT, 1, out)
 }

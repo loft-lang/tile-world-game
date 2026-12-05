@@ -28,11 +28,13 @@ use materials;
 use tiles;
 use gpu;
 use gpu_paint;
-use imaging;
 use faces3d;
 use hexscene;
+use hexterrain;
 use hex_field;
 use gridmesh;
+use mesh3d;
+use frames;
 
 // A picture's side in pixels, and the atlas: SLOTS x SLOTS pictures, AT texels a side.
 const TS = 16;
@@ -828,18 +830,18 @@ fn hex_ready(v: View3D, s: const hexscene::Scene) {
       cx += h.xs[i] ?? 0.0;
       cy += h.ys[i] ?? 0.0;
     }
-    (q, r) = hexscene::cell_near((cx / (n as float)) ?? 0.0, (cy / (n as float)) ?? 0.0);
+    (q, r) = hexterrain::cell_near((cx / (n as float)) ?? 0.0, (cy / (n as float)) ?? 0.0);
     v.hex_house_ck += [gridmesh::chunk_of(q, r, v.hex_shift).ck];
   }
   // what stands along the yards, and the roofs on pillars: each with the chunk its middle lies in
   v.hex_fence_ck = [];
   for each_fence in s.fences {
-    (fq, fr) = hexscene::cell_near((each_fence.ax + each_fence.bx) * 0.5, (each_fence.ay + each_fence.by) * 0.5);
+    (fq, fr) = hexterrain::cell_near((each_fence.ax + each_fence.bx) * 0.5, (each_fence.ay + each_fence.by) * 0.5);
     v.hex_fence_ck += [gridmesh::chunk_of(fq, fr, v.hex_shift).ck];
   }
   v.hex_canopy_ck = [];
   for each_canopy in s.canopies {
-    (cq, cr) = hexscene::cell_near(each_canopy.x, each_canopy.y);
+    (cq, cr) = hexterrain::cell_near(each_canopy.x, each_canopy.y);
     v.hex_canopy_ck += [gridmesh::chunk_of(cq, cr, v.hex_shift).ck];
   }
 }
@@ -938,7 +940,7 @@ pub fn hex_piece_spots(v: View3D, g: const game::Game, kinds: vector<i64>) -> ve
     sx = 0.0;
     sy = 0.0;
     for i in b.cell_ixs {
-      (cx, cy) = hexscene::centre(f.xs[i] ?? 0, f.ys[i] ?? 0);
+      (cx, cy) = hexterrain::centre(f.xs[i] ?? 0, f.ys[i] ?? 0);
       sx += cx;
       sy += cy;
     }
@@ -1143,7 +1145,7 @@ fn hex_draw(v: View3D, gl: Gl, ex: float, ez: float, fogd: float) {
 /// the slope of the surface there (`slope_light`), the light carried into the cut pieces, so
 /// neither the fan's triangles nor a road's cut show a crease.
 fn hex_cell(out: vector<faces3d::Face>, s: const hexscene::Scene, q: integer, r: integer, kinds: const vector<integer>, night: boolean) {
-  (cx, cy) = hexscene::centre(q, r);
+  (cx, cy) = hexterrain::centre(q, r);
   hc = hexscene::cell_height(s, q, r);
   own = hexscene::cell_kind(s, q, r);
   near = hexscene::sides_near(s, q, r);
@@ -1232,7 +1234,7 @@ fn hex_cell(out: vector<faces3d::Face>, s: const hexscene::Scene, q: integer, r:
   for id in near {
     sd = s.sides[id];
     if sd.area != hexscene::CLIFF { continue; }
-    (mq, mr) = hexscene::cell_near((sd.x1 + sd.x2) * 0.5, (sd.y1 + sd.y2) * 0.5);
+    (mq, mr) = hexterrain::cell_near((sd.x1 + sd.x2) * 0.5, (sd.y1 + sd.y2) * 0.5);
     if mq != q || mr != r { continue; }
     cliff_face(out, s, sd, kinds[6] ?? -1, night);
   }
@@ -1865,40 +1867,6 @@ fn vertices(v: View3D, gl: Gl, fs: const vector<faces3d::Face>) -> vector<single
   out
 }
 
-// 4x4 matrices, column-major.
-fn mul(a: const vector<float>, b: const vector<float>) -> vector<float> {
-  out: vector<float> = [];
-  for c in 0..4 {
-    for r in 0..4 {
-      s = 0.0;
-      for k in 0..4 { s += (a[k * 4 + r] ?? 0.0) * (b[c * 4 + k] ?? 0.0); }
-      out += [s];
-    }
-  }
-  out
-}
-
-fn perspective(fovy: float, aspect: float, near: float, far: float) -> vector<float> {
-  f = (1.0 / tan(fovy * PI / 360.0))!;
-  [(f / aspect)!, 0.0, 0.0, 0.0,
-   0.0, f, 0.0, 0.0,
-   0.0, 0.0, ((far + near) / (near - far))!, -1.0,
-   0.0, 0.0, ((2.0 * far * near) / (near - far))!, 0.0]
-}
-
-// The view from eye (ex, ey, ez) looking `yaw` degrees from north towards the east, level.
-fn look(ex: float, ey: float, ez: float, yaw: float) -> vector<float> {
-  rad = yaw * PI / 180.0;
-  fx = sin(rad);
-  fz = -cos(rad);
-  sx = cos(rad);
-  sz = sin(rad);
-  [sx, 0.0, -fx, 0.0,
-   0.0, 1.0, 0.0, 0.0,
-   sz, 0.0, -fz, 0.0,
-   -(sx * ex + sz * ez), -ey, fx * ex + fz * ez, 1.0]
-}
-
 /// The view, drawn: the place (built again when the game says the frame changed, or the hero
 /// moved on), the cards, what the hero holds, and over them the hearts and the note on the game's
 /// own surface.  `changed` is what the game's tick answered.
@@ -1963,7 +1931,12 @@ pub fn draw(v: View3D, gpu: Gpu, g: game::Game, changed: boolean, now: integer) 
     sky = tile_world::open_sky(w.w, w.hero_x, w.hero_y, w.hero_z);
     fog = if !sky { (0.0, 0.0, 0.0) } else if w.night { NIGHT_SKY } else { SKY };
     fogd = if sky { FAR_SKY } else { FOG };
-    mvp = mul(perspective(FIELD, aspect, 0.05, 40.0), look(ex, ey, ez, v.yaw));
+    // The view from the eye looking `v.yaw` degrees from north towards the east, level.
+    rad = v.yaw * PI / 180.0;
+    eye = mesh3d::Vec3 { x: ex, y: ey, z: ez };
+    ahead = mesh3d::Vec3 { x: ex + sin(rad), y: ey, z: ez - cos(rad) };
+    mvp = mesh3d::mat4_mul(mesh3d::mat4_perspective(FIELD * PI / 180.0, aspect, 0.05, 40.0),
+                           mesh3d::mat4_look_at(eye, ahead, mesh3d::Vec3 { x: 0.0, y: 1.0, z: 0.0 })).m;
     // In its own window the status line and what is said are painted over the frame; in a page
     // they are on the game's surface, which lies over the canvas (`overlay`).
     own = !tiles::on_display(g.surface);
@@ -2066,12 +2039,7 @@ fn overlay_picture(v: View3D, gl: Gl, g: const game::Game, mvp: const vector<flo
 
 // The window's frame as it stands, written to `path` as a PNG.
 fn save_frame(gl: Gl, path: text) -> boolean {
-  img = imaging::Image { name: "frame", width: gl.dev.width(), height: gl.dev.height(), data: [] };
-  for c in gl.dev.capture() {
-    p = c as i64;
-    img.data += [imaging::Pixel { r: (p >> 16) & 255, g: (p >> 8) & 255, b: p & 255, a: 255 }];
-  }
-  img.save_png(path)
+  frames::save_capture(gl.dev.capture(), gl.dev.width(), gl.dev.height(), path)
 }
 
 /// What the backend refused on the device, for a check (`gpu_record`).

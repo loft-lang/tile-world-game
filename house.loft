@@ -60,7 +60,6 @@ use gpu;
 use gpu_gl;
 use gpu_metal;
 use scene3d;
-use imaging;
 use hex_edge;
 use hex_roof;
 use hex_way;
@@ -73,6 +72,7 @@ use playlog;
 use faces3d;
 use castle;
 use vehicle;
+use frames;
 
 /// A picture spans this much of a face each way, in metres (as the game's 3D view lays them).
 const TILE = 1.5;
@@ -2251,12 +2251,7 @@ fn cross(w: integer, h: integer) -> vector<i32> {
 }
 
 fn save_frame(dev: const gpu::Device, path: text) -> boolean {
-  img = imaging::Image { name: "frame", width: dev.width(), height: dev.height(), data: [] };
-  for c in dev.capture() {
-    p = c as i64;
-    img.data += [imaging::Pixel { r: (p >> 16) & 255, g: (p >> 8) & 255, b: p & 255, a: 255 }];
-  }
-  img.save_png(path)
+  frames::save_capture(dev.capture(), dev.width(), dev.height(), path)
 }
 
 fn main(args: vector<text>) {

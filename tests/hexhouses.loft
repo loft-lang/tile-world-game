@@ -383,7 +383,7 @@ fn test_every_opening_has_its_kinds_width() {
         dx = p.bx - p.ax;
         dy = p.by - p.ay;
         w = sqrt(dx * dx + dy * dy);
-        assert(abs_f(w - hexwalls::opening_width(p.kind, sz)) < 0.000000001, "{o.name} at {30 * t}°: an opening {w} wide, its kind's width {hexwalls::opening_width(p.kind, sz)}, on a wall along heading {heading(b.walls[p.wall]!)}");
+        assert(abs_f(w - hex_draw::opening_size(p.kind, hexwalls::open_sizes(sz))) < 0.000000001, "{o.name} at {30 * t}°: an opening {w} wide, its kind's width {hex_draw::opening_size(p.kind, hexwalls::open_sizes(sz))}, on a wall along heading {heading(b.walls[p.wall]!)}");
       }
     }
   }
@@ -435,7 +435,7 @@ fn test_every_opening_stands_clear_of_its_corners() {
         s1 = (p.bx - ax) * ux + (p.by - ay) * uy;
         lo = if s0 < s1 { s0 } else { s1 };
         hi = if s0 < s1 { s1 } else { s0 };
-        need = sz.corner - along_bound(hexwalls::opening_width(p.kind, sz), spacing(heading(b.walls[p.wall]!)));
+        need = sz.corner - along_bound(hex_draw::opening_size(p.kind, hexwalls::open_sizes(sz)), spacing(heading(b.walls[p.wall]!)));
         assert(lo >= need - 0.000000001 && hi <= l - need + 0.000000001,
                "{o.name} at {30 * t}°: an opening from {lo} to {hi} on a wall {l} long, {need} clear of both ends");
       }
@@ -492,7 +492,7 @@ fn test_an_odd_step_moves_an_opening_little_along_its_wall() {
       (bx, by) = turned.corners[q.wall] ?? (0.0, 0.0);
       e0 = (ax - x) * ux + (ay - y) * uy;
       e1 = (bx - x) * ux + (by - y) * uy;
-      clear = hexwalls::opening_width(q.kind, sz) * 0.5 + sz.corner;
+      clear = hex_draw::opening_size(q.kind, hexwalls::open_sizes(sz)) * 0.5 + sz.corner;
       lo = (if e0 < e1 { e0 } else { e1 }) + clear;
       hi = (if e0 < e1 { e1 } else { e0 }) - clear;
       goal = if lo > hi { (lo + hi) * 0.5 } else if 0.0 < lo { lo } else if 0.0 > hi { hi } else { 0.0 };
@@ -500,7 +500,7 @@ fn test_an_odd_step_moves_an_opening_little_along_its_wall() {
       across = abs_f((q.cx - x) * -uy + (q.cy - y) * ux);
       h = heading(turned.walls[q.wall]!);
       row = if (h + 3) % 2 == 1 { hexturn::ROW_ODD } else { hexturn::ROW_EVEN };
-      bound = along_bound(hexwalls::opening_width(q.kind, sz), spacing(h));
+      bound = along_bound(hex_draw::opening_size(q.kind, hexwalls::open_sizes(sz)), spacing(h));
       assert(along <= bound + 0.000001, "{o.name} at 30°: an opening {along} along its wall from its turned place, at most {bound}");
       assert(across <= row * 0.5 + 0.000001, "{o.name} at 30°: an opening {across} across its wall from its turned place, at most half a row ({row * 0.5})");
     }
@@ -532,7 +532,7 @@ fn test_an_opening_asked_for_at_a_corner_is_kept_clear_of_it() {
       assert(len(b.openings) == 1, "box 5x4 at {30 * t}°: the window at corner ({c.0}, {c.1}) kept");
       p = b.openings[0]!;
       d = clear_of_ends(b, p);
-      need = sz.corner - along_bound(hexwalls::opening_width(p.kind, sz), spacing(heading(b.walls[p.wall]!)));
+      need = sz.corner - along_bound(hex_draw::opening_size(p.kind, hexwalls::open_sizes(sz)), spacing(heading(b.walls[p.wall]!)));
       assert(d >= need - 0.000000001, "box 5x4 at {30 * t}°: the window asked for at corner ({c.0}, {c.1}) {d} from the wall's end, at least {need}");
     }
   }

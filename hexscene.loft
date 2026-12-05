@@ -10,11 +10,12 @@
 // Measures are metres, north up (x east, y north), a square tile i at x = 1.5 i, y = -1.5 j.
 use hex_field;
 use hex_ground;
+use hexterrain;
 use hex_draw;
 use hexwalls;
 
-/// A hex step, in metres: the scene's ground is `hex_ground`'s at this step.
-pub const STEP = 1.5;
+/// A hex step, in metres: the scene's ground is `hex_ground`'s at the terrain's step.
+pub const STEP = hexterrain::STEP;
 
 /// A door or a window: its kind (1 a door, 2 a window, 3 a bay window), the wall it is in, its span
 /// from a to b.
@@ -318,7 +319,7 @@ fn outline_areas(sc: Scene) {
     q1 = ceil(hi_x / 1.5 ?? 0.0) as integer + 1;
     for r in r0..r1 + 1 {
       for q in q0..q1 + 1 {
-        (cx, cy) = centre(q, r);
+        (cx, cy) = hexterrain::centre(q, r);
         if cx < lo_x || cx > hi_x || cy < lo_y || cy > hi_y { continue; }
         key = corner_key(q, r);
         e = sc.near[key];
@@ -366,17 +367,12 @@ pub fn cell_kind(s: const Scene, q: integer, r: integer) -> integer {
 /// (`hex_ground::ground_corner_height`).
 pub fn corner_height(s: const Scene, k: integer, m: integer) -> float { hex_ground::ground_corner_height(s.ground, k, m) }
 
-/// A cell's centre, in metres.
-pub fn centre(q: integer, r: integer) -> (float, float) { hex_ground::ground_centre(STEP, q, r) }
-
-/// The cell whose centre is nearest (x, y) metres.
-pub fn cell_near(x: float, y: float) -> (integer, integer) { hex_ground::ground_cell_near(STEP, x, y) }
 
 /// The ground's height at (x, y) metres, as it is drawn: by a cliff, the surface of the side the
 /// point lies on; elsewhere within the triangle of its cell's fan that holds the point
 /// (`hex_ground::ground_height_at`).
 pub fn height_at(s: const Scene, x: float, y: float) -> float {
-  (q, r) = cell_near(x, y);
+  (q, r) = hexterrain::cell_near(x, y);
   id = cliff_near(s, q, r, x, y);
   if id >= 0 {
     sd = s.sides[id];
@@ -463,7 +459,7 @@ pub fn height_on(s: const Scene, x: float, y: float, level: integer, high: boole
 /// The ground's height at (x, y) for one standing on layer `z`: by a cliff, the surface of the
 /// side that layer is on; elsewhere the ground's.
 pub fn height_at_layer(s: const Scene, x: float, y: float, z: integer) -> float {
-  (q, r) = cell_near(x, y);
+  (q, r) = hexterrain::cell_near(x, y);
   id = cliff_near(s, q, r, x, y);
   if id < 0 { return height_at(s, x, y); }
   sd = s.sides[id];

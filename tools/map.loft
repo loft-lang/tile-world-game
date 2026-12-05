@@ -6,9 +6,9 @@
 // PLACE is a file in levels/ (without `.json`); SCALE, the picture's pixels per pixel (2).
 use tile_world;
 use tiles;
-use imaging;
 use camera;
 use game;
+use frames;
 
 fn main() {
   args = arguments();
@@ -55,18 +55,6 @@ fn main() {
     }
     vy += rows;
   }
-  img = imaging::Image { name: place, width: pw * scale, height: ph * scale, data: [] };
-  for y in 0..ph * scale {
-    for x in 0..pw * scale {
-      c = px[((y / scale) ?? 0) * pw + ((x / scale) ?? 0)] ?? 0;
-      img.data += [imaging::Pixel {
-        r: ((((c >> 11) & 31) * 255 / 31) ?? 0) & 255,
-        g: ((((c >> 5) & 63) * 255 / 63) ?? 0) & 255,
-        b: (((c & 31) * 255 / 31) ?? 0) & 255,
-        a: 255
-      }];
-    }
-  }
-  if !img.save_png(out) { println("could not write {out}"); exit(1); }
+  if !frames::save565(px, pw, ph, scale, out) { println("could not write {out}"); exit(1); }
   println("{out}: {place}, {wide} by {high} cells");
 }

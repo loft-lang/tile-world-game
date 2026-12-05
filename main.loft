@@ -13,8 +13,8 @@ use fixedview;
 use raster3d;
 use gpu_gl;
 use gpu_metal;
-use imaging;
 use playlog;
+use frames;
 
 // Moves by letter (`w` `a` `s` `d`, `p` before one to pull), as TW_MOVES lists them; `~N` lets
 // N ms of the game pass (a step's glide ends, the world runs on), as a play script's `~N` does.
@@ -176,16 +176,12 @@ fn aim(game: game::Game, v: View, size: (integer, integer)) {
   cx = view_w * 0.5 + (hero.0 - view_w * 0.5) * s;
   cy = view_h * 0.5 + (hero.1 - view_h * 0.5) * s;
   // Closer in, the picture stays inside the view.
-  if vw < view_w { cx = clamp_f(cx, vw * 0.5, view_w - vw * 0.5); }
-  if vh < view_h { cy = clamp_f(cy, vh * 0.5, view_h - vh * 0.5); }
+  if vw < view_w { cx = clamp(cx, vw * 0.5, view_w - vw * 0.5); }
+  if vh < view_h { cy = clamp(cy, vh * 0.5, view_h - vh * 0.5); }
   tiles::camera(game.surface, z, cx - vw * 0.5, cy - vh * 0.5);
   v.cam_zoom = z;
   v.cam_x = cx - vw * 0.5;
   v.cam_y = cy - vh * 0.5;
-}
-
-fn clamp_f(v: float, lo: float, hi: float) -> float {
-  if v < lo { lo } else if v > hi { hi } else { v }
 }
 
 // Black round the view, under the game's camera: drawn after the game and before anything drawn
@@ -426,12 +422,7 @@ fn main() {
         if fixed_frames == 150 {
           px3 = fixedview::grab(fv);
           gsz = fixedview::grab_size(fv);
-          img = imaging::Image { name: "frame", width: gsz.0, height: gsz.1, data: [] };
-          for c in px3 {
-            p = c as integer;
-            img.data += [imaging::Pixel { r: ((((p >> 11) & 31) * 255 / 31) ?? 0) & 255, g: ((((p >> 5) & 63) * 255 / 63) ?? 0) & 255, b: (((p & 31) * 255 / 31) ?? 0) & 255, a: 255 }];
-          }
-          println("@fixedshot {fixed_shot}: {len(px3)} pixels, on the {if fixedview::on_gpu(fv) { "GPU" } else { "CPU" }}, written {img.save_png(fixed_shot)}");
+          println("@fixedshot {fixed_shot}: {len(px3)} pixels, on the {if fixedview::on_gpu(fv) { "GPU" } else { "CPU" }}, written {frames::save565(px3, gsz.0, gsz.1, 1, fixed_shot)}");
           return;
         }
       }

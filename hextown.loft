@@ -465,16 +465,6 @@ fn facing(g: hex_ground::Ground, x: float, y: float) -> integer {
   ((t % 12) + 12) % 12 ?? 0
 }
 
-/// Every cell of `a` also in `b`?
-fn overlaps(a: hex_field::HexSet, b: hex_field::HexSet) -> boolean {
-  for r in hex_field::hexset_r0(a)..hex_field::hexset_r0(a) + hex_field::hexset_h(a) {
-    for q in hex_field::hexset_q0(a)..hex_field::hexset_q0(a) + hex_field::hexset_w(a) {
-      if hex_field::hexset_get(a, q, r) && hex_field::hexset_get(b, q, r) { return true; }
-    }
-  }
-  false
-}
-
 /// Does `a` lie across a road or a rail: on more of its cells than the start of the way to its own
 /// door (three)?
 fn on_a_way(g: hex_ground::Ground, a: hex_field::HexSet) -> boolean {
@@ -530,15 +520,11 @@ fn place_houses(it: const intent::Intent, g: hex_ground::Ground, sz: hexwalls::S
     b = hexhouse::build(plan, hexturn::BY_WALLS, sz);
     // @FR-HY-Angle
     // square to the grid where its turn would not fit: on a house already placed, or across a way
-    if plan.turn != 0 && (overlaps(b.cells, taken) || on_a_way(g, b.cells)) {
+    if plan.turn != 0 && (hex_shape::leak_count(b.cells, taken) > 0 || on_a_way(g, b.cells)) {
       plan.turn = 0;
       b = hexhouse::build(plan, hexturn::BY_WALLS, sz);
     }
-    for r in hex_field::hexset_r0(b.cells)..hex_field::hexset_r0(b.cells) + hex_field::hexset_h(b.cells) {
-      for q in hex_field::hexset_q0(b.cells)..hex_field::hexset_q0(b.cells) + hex_field::hexset_w(b.cells) {
-        if hex_field::hexset_get(b.cells, q, r) { hex_field::hexset_set(taken, q, r, true); }
-      }
-    }
+    taken = hex_place::field_union(taken, b.cells);
     floor = (h.z as float) * m.storey;
     base = hexterrain::seat(g, b.cells, floor, m);
     for r in hex_field::hexset_r0(b.cells)..hex_field::hexset_r0(b.cells) + hex_field::hexset_h(b.cells) {

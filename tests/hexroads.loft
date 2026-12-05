@@ -12,6 +12,7 @@ use hexwalls;
 use hexhouse;
 use hexscene;
 use hextown;
+use hexterrain;
 
 fn abs_f(a: float) -> float { if a < 0.0 { -a } else { a } }
 
@@ -201,7 +202,7 @@ fn test_orburys_yards_stand_outside_its_houses() {
       cx = ((h.court_xs[0] ?? 0.0) + (h.court_xs[2] ?? 0.0)) * 0.5;
       cy = ((h.court_ys[0] ?? 0.0) + (h.court_ys[2] ?? 0.0)) * 0.5;
       assert(hexscene::house_at(s, cx, cy) == i && hexscene::in_court(s, i, cx, cy), "its court inside it");
-      (q, r) = hexscene::cell_near(cx, cy);
+      (q, r) = hexterrain::cell_near(cx, cy);
       assert(hexscene::cell_kind(s, q, r) == 7, "and paved: {hexscene::cell_kind(s, q, r)}");
     }
     if h.roof == 1 { gardens += 1; }

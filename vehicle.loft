@@ -68,12 +68,6 @@ fn no_holes() -> hex_roof::RoofFaces {
   hex_roof::RoofFaces { rfc_n: [], rfc_xyz: [], rfc_seg: [], rfc_side: [] }
 }
 
-// Whether a heading in the file is one of the 30° system's: a whole number of degrees, a multiple of 30.
-fn on_30(deg: float) -> boolean {
-  k = round(deg / 30.0);
-  deg - k * 30.0 < 0.000001 && k * 30.0 - deg < 0.000001
-}
-
 // An outline from its file — a start and its sides, each [heading, length] — times `s`: its corners,
 // the last side's end the start again.  Answers what is wrong instead: a heading off the 30° system,
 // a side of no length, or an outline that does not close (by more than a millionth of its length).
@@ -88,7 +82,7 @@ fn chain(v: const JsonValue, s: float) -> (vector<float>, vector<float>, text) {
   for i in 0..sides.len() {
     h = num(sides.item(i).item(0), -1.0);
     l = num(sides.item(i).item(1), 0.0) * s;
-    if !on_30(h) { return (xs, ys, "side {i} runs at {h}°, not a multiple of 30°"); }
+    if !hex_draw::ring_heading_ok(h) { return (xs, ys, "side {i} runs at {h}°, not a multiple of 30°"); }
     if l <= 0.0 { return (xs, ys, "side {i} has no length"); }
     xs += [x];
     ys += [y];
@@ -471,7 +465,7 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
     (num(stv.field("section").item(i).item(0), 0.0) * s, num(stv.field("section").item(i).item(1), 0.0) * s) }];
   st_from = num(stv.field("from"), 90.0);
   st_every = num(stv.field("every"), 120.0);
-  if !on_30(st_from) || !on_30(st_every) || st_every <= 0.0 { none.vb_why = "the struts stand from {st_from}° every {st_every}°, not multiples of 30°"; return none; }
+  if !hex_draw::ring_heading_ok(st_from) || !hex_draw::ring_heading_ok(st_every) || st_every <= 0.0 { none.vb_why = "the struts stand from {st_from}° every {st_every}°, not multiples of 30°"; return none; }
   for i in 0..n {
     c = rims[i]!;
     rad = radii[i] ?? 0.0;
@@ -545,7 +539,7 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
     lt = lv.item(i);
     ri = num(lt.field("rotor"), -1.0) as integer;
     la = num(lt.field("at"), -1.0);
-    if ri < 0 || ri >= n || !on_30(la) { none.vb_why = "light {i}: on rotor {ri} at {la}°, not a rotor's rim at a multiple of 30°"; return none; }
+    if ri < 0 || ri >= n || !hex_draw::ring_heading_ok(la) { none.vb_why = "light {i}: on rotor {ri} at {la}°, not a rotor's rim at a multiple of 30°"; return none; }
     c = rims[ri]!;
     lw = num(lt.field("wide"), 0.1) * s;
     lo_ = num(lt.field("out"), 0.01) * s;
