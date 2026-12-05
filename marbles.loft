@@ -35,6 +35,7 @@
 //
 // Nothing here is worked out from shapes: every outcome is a cell, the same every time.
 use hex_field;
+use hex_edge;
 use hex_form;
 use hex_ground;
 use hex_shape;
@@ -93,6 +94,8 @@ pub struct Hill {
   pub houses: hex_field::HexSet,
   /// What stands on the edges between hexes and lets no marble by: a fence, a yard's wall.
   pub fences: hex_field::EdgeSet,
+  /// The fences' lines, which their edges name (`hex_edge::edges_surface`).
+  pub fence_lines: hex_edge::Surfaces,
   pub marbles: vector<Marble> = [],
   /// How many times a marble acted, and the time (milliseconds).
   pub rounds: integer = 0,
@@ -103,7 +106,8 @@ pub struct Hill {
 }
 
 pub fn hill(q0: integer, r0: integer, w: integer, h: integer) -> Hill {
-  Hill { ground: hexterrain::ground_new(q0, r0, w, h), fixed: hex_field::hexset_chunk(q0, r0, w, h), houses: hex_field::hexset_chunk(q0, r0, w, h), fences: hex_field::edgeset_new(q0, r0, w, h), trail: hex_field::hexset_chunk(q0, r0, w, h) }
+  Hill { ground: hexterrain::ground_new(q0, r0, w, h), fixed: hex_field::hexset_chunk(q0, r0, w, h), houses: hex_field::hexset_chunk(q0, r0, w, h), fences: hex_field::edgeset_new(q0, r0, w, h),
+         fence_lines: hex_edge::surfaces_new(), trail: hex_field::hexset_chunk(q0, r0, w, h) }
 }
 
 fn inside(hl: Hill, q: integer, r: integer) -> boolean {
@@ -137,33 +141,17 @@ pub fn fenced(hl: Hill, q: integer, r: integer, h: integer) -> boolean {
 }
 
 /// Stand a fence from (ax, ay) to (bx, by) metres: on every edge between two hexes whose centres
-/// lie either side of that line, where the edge's middle is along the stretch.  Answers how many
-/// edges it stands on.
+/// lie either side of that line, where the edge's middle is along the stretch — a surface on the
+/// edge layer (`hex_edge::edges_surface`).  Answers how many edges it claimed.
 pub fn fence(hl: Hill, ax: float, ay: float, bx: float, by: float) -> integer {
-  g = hl.ground;
   long = sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) ?? 0.0;
   if long < 0.01 { return 0; }
   ux = (bx - ax) / long ?? 0.0;
   uy = (by - ay) / long ?? 0.0;
-  n = 0;
-  for r in g.gr_r0..g.gr_r0 + g.gr_h {
-    for q in g.gr_q0..g.gr_q0 + g.gr_w {
-      c = hexterrain::centre(q, r);
-      side = (c.0 - ax) * uy - (c.1 - ay) * ux;
-      if side < 0.0 || side > 1.6 { continue; }
-      for h in [0, 2, 4, 6, 8, 10] {
-        (tq, tr) = hexterrain::hex_step(q, r, h);
-        if !inside(hl, tq, tr) { continue; }
-        t = hexterrain::centre(tq, tr);
-        if (t.0 - ax) * uy - (t.1 - ay) * ux >= 0.0 { continue; }
-        along = ((c.0 + t.0) * 0.5 - ax) * ux + ((c.1 + t.1) * 0.5 - ay) * uy;
-        if along < 0.0 || along > long { continue; }
-        if hex_field::edge_mat(hl.fences, q, r, tq, tr) == 0 { n += 1; }
-        hex_field::edge_set_mat(hl.fences, q, r, tq, tr, 1);
-      }
-    }
-  }
-  n
+  id = hex_edge::surf_straight(hl.fence_lines, uy, 0.0 - ux, uy * ax - ux * ay);
+  s0 = hex_edge::surf_param(hl.fence_lines, id, ax, ay);
+  s1 = hex_edge::surf_param(hl.fence_lines, id, bx, by);
+  hex_edge::edges_surface(hl.fences, hl.fence_lines, id, if s0 < s1 { s0 } else { s1 }, if s0 < s1 { s1 } else { s0 }, 1, hexterrain::STEP / 1.7320508075688772)
 }
 
 pub fn height(hl: Hill, q: integer, r: integer) -> float { hex_field::height_get(hl.ground.gr_heights, q, r) }

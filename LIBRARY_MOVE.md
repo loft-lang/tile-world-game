@@ -1025,7 +1025,11 @@ point in an outline, its paving and the hill a house faces are `hex_ground`'s `s
 `ground_lay` and `ground_height_at`; the house review's is `sides_inside` too; a level's box of
 cells (`camera::bounds`) is `tile_world::stamp_box`; a hex template's middle cell is
 `hex_place::cells_middle`'s; a template's cells are laid by `tile_world::lay_cell` and
-`lay_stack` (new), the shape the deal lists and stretches staying the game's.  Goes red when: `tools/hextown.loft level` no longer writes
+`lay_stack` (new), the shape the deal lists and stretches staying the game's; a fence on the field
+and on the marble hill is a surface on the edge layer (`hex_edge::edges_surface`), where a fence
+whose line runs through hex centres now stands on the same side of them every time (13 of the
+field's 343 edges moved over a cell; the count of each fence and the hill's 91 edges are as
+they were).  Goes red when: `tools/hextown.loft level` no longer writes
 `levels/orbury.hex.json` byte for byte, the town's face list differs, or Orbury dealt by a seed
 is another place.
 
