@@ -1,6 +1,6 @@
 # Handoff — the tile_world game, its libraries, and the loft work around them
 
-## State on 2026-12-05 (the hoverbike, and a figure to put in it)
+## State on 2026-12-05 (the hoverbike, with its driver)
 
 **Start here:** `./house.sh vehicle` shows house 8 of Orbury with dryopea's hoverbike parked in
 front.  The owner alternates the GPU per start; the next owner start is **Metal** (OpenGL is
@@ -35,33 +35,32 @@ walk round and onto it, and what is still owed.
 Owner: "when it moves right it could already be part of the game"; on the flatter cap, "now it
 looks much more like a vehicle that can go fast".
 
-**Next: a low-detail driver in the cockpit** (owner).  The route is the new glb reader rather than
-drawing a person:
-- **The reader:** `glb` 0.1.10 adds `load_scene_glb(path) -> GlbScene` and
-  `load_glb(path) -> GlbMesh`.  Each result carries `why`, which is `""` when the file was read.
-  It is merged in loft-libs-assets (#24, 5a45cd5; #25 adds a comment, auto-merge armed) but **not
-  published**, and the game's `loft.lock` pins glb 0.1.8.  Until it is published, use a `--lib`
-  copy of loft-libs-assets' `glb` and `mesh3d`.
-- **The model:** `RiggedFigure.glb` (Cesium, CC BY 4.0: credit it if the game ships it) is in
-  loft-libs-assets `glb/tests/data/`.  It has 370 vertices and stands about 1.45 m tall.  It reads
-  in its standing bind pose, because the reader leaves skins and animations out.
-- **Axes:** glTF has +y up and the game has +z up.  mesh3d's `mat4_rotate_x` turns the opposite way
-  to the right-handed convention, so `mat4_rotate_x(-π/2)` takes +y to +z (worked example `@GLB-011`).
-- **Sitting:** the figure needs a seated pose.  Either read the skin (joints, weights and
-  inverse-bind matrices) in `glb` and pose the joints, or find a free model already seated.  The
-  owner has not chosen.  VEHICLE.md § Owed already lists "a seat: sitting is a pose the walk does
-  not have".
+**The driver sits in the cockpit** (owner: "add a person in it"); VEHICLE.md § The driver.
+- **How:** `glb` reads the skinned `RiggedFigure.glb` (`assets/figures/`, Cesium, CC BY 4.0, its
+  licence beside it: credit it if the game ships it) with its joints and poses it by the turns in
+  `vehicle.json`'s `driver`; `vehicle.loft` `driver_add` sits it on the seat against its back, at
+  any scale.
+- **glb 0.1.10** carries `load_rig_glb`, `pose_glb` and `joint_glb` (loft-libs-assets PR #26,
+  auto-merge armed).  Until it is published and the game's `loft.lock` moves to it, the game's
+  `libs/` holds copies of `glb` and `mesh3d`, which the installed loft does NOT see: the pinned glb
+  0.1.9 hides them (loft#2755, fixed on loft's `firewall02-work`, not on main yet).  So run
+  the review with that loft, e.g. `LOFT=~/workspace/loft/target/release/loft ./house.sh vehicle`.
+- **Size:** the figure sits 0.9 m tall at its own size, as an adult does (long body, short legs),
+  and its crown comes within millimetres of the cap's glass.  At the walker's height it would pass
+  0.2 m through the cap.
 
-**loft defects met** (filed; the libraries and the game work around each):
-- loft#2757 (silent wrong answer): a `vector<u16>` read from a file answers 0 for every value from
-  32768 up.
-- loft#2758: a JSON lookup that misses inside a library's hosted C unit reports a store not freed
+**loft defects met** (each fixed on loft's `firewall02-work`, with a suite cell; not on main
+until that branch is joined):
+- loft#2757 (silent wrong answer): a `vector<u16>` read from a file answered 0 from 32768 up.
+- loft#2758: a JSON lookup that missed inside a library's hosted C unit left a store at exit.
+- loft#2759 (interpreter only): a variable filled by a file read in two sibling branches was freed
   at exit.
-- loft#2759 (interpreter only): a variable filled by a file read under one name in two sibling
-  branches is freed at exit when an earlier branch ran.
-- Earlier this week: loft#2749, #2754, #2755, #2756 (LIBRARY_MOVE.md and CASTLE.md say where each
-  is worked around).
-- Fixing them in loft needs a loft branch, which the owner has not asked for.
+- loft#2768: a bare variant written to a local of another enum, or to `f#format`, was refused in a
+  function returning an enum (`glb` qualifies `Format.LittleEndian` for the released loft).
+- loft#2754's new error (`coalesce-of-a-test`) found two `??` defaults that never ran in the game
+  (`house.loft` `inside`, `deal.loft`); both are parenthesised, with no change in what they answer.
+- Earlier this week: loft#2749, #2755, #2756 (LIBRARY_MOVE.md and CASTLE.md say where each is
+  worked around).
 
 **Working rules that bit this week:**
 - Load `aside.dylib` for test windows, so they open on the monitor the owner is not using.

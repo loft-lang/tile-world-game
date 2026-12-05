@@ -966,7 +966,7 @@ fn connect(r: Rng, l: const rules::Level, it: const intent::Intent, ts: const ve
     if d.1 != 0 { continue; }
     back = (side + 2) % 4;
     for bj in ordinary {
-      if bj == hi || has_cellar[bj] ?? true { continue; }
+      if bj == hi || (has_cellar[bj] ?? true) { continue; }
       sb = shell_of(it.houses[bj]!);
       if sb.z != s.z { continue; }
       gap = if d.0 > 0 { sb.x - (s.x + s.w) } else { s.x - (sb.x + sb.w) };

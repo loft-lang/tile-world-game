@@ -71,6 +71,7 @@ length, and the vehicle must draw at any scale; headings and lengths do.
 | struts, skids | `hex_edge::run_add` (a section along a path; the skids' tips turned up) |
 | blades | `prism_add`, a plate whose foot and top are planes pitched along its width |
 | seat, its back, console | `prism_add` from the file's plans, in the cockpit (the console a bridge over the feet) |
+| driver | `glb::load_rig_glb` + `pose_glb` (§ The driver), each triangle a `hex_edge::quad_add` with its last corner twice |
 | cap | rings of glass between inset outlines, each ring bent along the vehicle by its profile (its heights at its back, at the cap's `at`, at its front; flat between); the bands as triangles, the pane in flat pieces between the profile's points, `run_add` frames round its sill and top |
 | cap's hinge | a `hex_body` rig: a root, and a bone on the cap's back edge turning about +x; `canopy_quads` poses the faces through `rig_world_frame3` + `frame_point` |
 | parked | drawn round the origin, stood in its frame by `hex_edge::quads_place` (faces, laid pictures, circles; the cap as it is posed); its ground levelled at its own mean height by `hex_ground::ground_seat` |
@@ -117,11 +118,33 @@ the cockpit (0.32).  Q with the
 eye on the cap close by sends it open (`open` turns) or shut; it swings at the walk's leaf pace on a
 tile of its own.  `TW_CANOPY=0.3` starts it open.
 
+## The driver
+
+A low-detail figure sits in the cockpit: `RiggedFigure.glb` (Cesium, CC BY 4.0, in
+`assets/figures/` with its licence), read with its skin and posed by the file's `driver`.  Each
+turn is a joint, an axis of the figure's own (x its left, y up, z ahead) and degrees by the
+right-hand rule: the back reclined 25° against the seat's back, the head bent 20° forward, the
+thighs 95° forward, the knees 30° and the ankles 30° bent, the arms in and bent towards the thighs.
+`driver_add` turns the posed figure into the vehicle's axes, scales it with the vehicle (`size`, and
+`TW_SCALE`), and sits it with nothing fixed in code: its middle on the axis, its rearmost point under
+the top of `back` against that item's front, and its lowest point over `seat` on that seat's top,
+the two contacts taken in turn until they settle.
+
+At its own size the figure stands 1.45 m but sits 0.9 m from seat to crown, as an adult does: it has
+a long body and short legs.  So it is drawn at its own size (`size` 1.0), and seated the crown comes
+to within a few millimetres of the cap's glass, where VEHICLE.md places the driver's head.  Drawn as
+tall as the walker (an eye at 1.6 m, `size` about 1.18) it would sit 1.06 m tall, and the head would
+pass 0.2 m through the cap even reclined 45°.
+
+The figure is drawn as part of the vehicle, so the walk meets it as it meets the seat; the walk
+onto the deck and down into the cockpit ahead of its feet is unchanged.
+
 ## Owed
 
 - **The cap in the walk**: shut, it stops no head (its glass passes, its frames are low); a moving
   piece's stretches, as a leaf's, would.
-- **A seat**: the walk stands on the seat; sitting is a pose the walk does not have.
+- **A seat for the walker**: the walk stands on what is drawn; sitting is a pose the walk does not
+  have, and the driver drawn in the seat is a figure of the vehicle's, not the walker.
 - **Rotors that turn**: the blades stand still; a spin is a pose per frame, as the cap's.
 - **Helpers that belong in the libraries**, written in `vehicle.loft` for now:
   - an outline from a 30° chain (`chain`);

@@ -38,6 +38,13 @@ the game:
 | `hex_body` | The house review's door leaves, each on a joint; the hoverbike's cap on its hinge, posed through `rig_world_frame3` + `frame_point` (`vehicle.loft`, VEHICLE.md) | Wheels; the lift and the raft (owner) |
 | `hex_fit`, `hex_recover`, `hex_terrain`, `hex_world` | Not fetched | Authoring checks, a model rebuilt from the field, the overland, chunks saved |
 
+## The asset side (loft-libs-assets)
+
+| Library | Used by the game | There, not used yet |
+|---|---|---|
+| `glb` | The hoverbike's driver (`vehicle.loft` `driver_add`, VEHICLE.md § The driver): a skinned figure read with its joints (`load_rig_glb`), posed by the file's turns (`pose_glb`, 0.1.10), its triangles drawn as `hex_edge` quads | A scene with its parts apart (`load_scene_glb`), `joint_glb` (where a joint stands), the writers (`save_glb`, `save_scene_glb`: a level's faces out to Blender) |
+| `mesh3d` | The posed figure's vertices and triangles, and the turns' axes | Its scene, materials, cameras and lights |
+
 ## What the game builds itself, that a library could hold
 
 | In the game | Where | What a library would need |

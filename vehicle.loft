@@ -18,6 +18,8 @@ use hex_draw;
 use hex_roof;
 use hex_body;
 use hex_walk;
+use glb;
+use mesh3d;
 
 /// The materials the vehicle's faces are of, by the names its file paints them with.
 pub struct VehicleMats {
@@ -31,7 +33,8 @@ pub struct VehicleMats {
   pub vm_metal: integer,
   pub vm_trim: integer,
   pub vm_light: integer,
-  pub vm_tail: integer
+  pub vm_tail: integer,
+  pub vm_driver: integer
 }
 
 /// What laying the vehicle out answers: `vb_why` empty when it was built, else what is wrong with its
@@ -396,6 +399,93 @@ fn paint_of(v: const JsonValue, name: text, mat: integer) -> (integer, integer) 
   (mat, c)
 }
 
+/// The cockpit item named `name` in `iv` (the file's `items`), `s` times full size: the y its plan runs
+/// from and to, and its top (its highest corner's) — or why there is none.
+fn item_box(iv: const JsonValue, name: text, s: float) -> (float, float, float, text) {
+  for i in 0..iv.len() {
+    it = iv.item(i);
+    if (it.field("name").as_text() ?? "") == name {
+      pl = it.field("plan");
+      lo = num(pl.item(0).item(1), 0.0) * s;
+      hi = lo;
+      for k in 0..pl.len() {
+        y = num(pl.item(k).item(1), 0.0) * s;
+        if y < lo { lo = y; }
+        if y > hi { hi = y; }
+      }
+      tv = it.field("top");
+      top = num(tv, 0.0) * s;
+      if tv.kind() == "JArray" {
+        top = num(tv.item(0), 0.0) * s;
+        for k in 0..tv.len() { if num(tv.item(k), 0.0) * s > top { top = num(tv.item(k), 0.0) * s; } }
+      }
+      return (lo, hi, top, "");
+    }
+  }
+  (0.0, 0.0, 0.0, "the cockpit has no item named {name}")
+}
+
+/// The driver in `dv` (the file's `driver`) drawn `s` times its full size into `q`, of material `mat`:
+/// the figure of its `model` posed by its `turns` (glb `pose_glb`), turned from the figure's axes (x its
+/// left, y up, z ahead) to the vehicle's (forward +y, z up) and made `size` times as big, then sat — its
+/// middle on the vehicle's axis, its rearmost point under the top of the item `back` against that
+/// item's front, its lowest point over the item `seat` on that seat's top.  The two contacts move each
+/// other (sitting lower can bring a lower, further-back point under the back's top), so they are taken
+/// in turn until they settle.  Each triangle of the figure is a quad with its last corner twice.  Answers
+/// what is wrong, "" when it is drawn.
+fn driver_add(q: hex_edge::Quads, dv: const JsonValue, iv: const JsonValue, s: float, mat: integer) -> text {
+  rig = glb::load_rig_glb(dv.field("model").as_text() ?? "");
+  if rig.why != "" { return rig.why; }
+  turns: vector<glb::GlbTurn> = [];
+  tv = dv.field("turns");
+  for i in 0..tv.len() {
+    t = tv.item(i);
+    ax = t.item(1).as_text() ?? "";
+    if ax != "x" && ax != "y" && ax != "z" { return "turn {i} is about '{ax}', not x, y or z"; }
+    axis = mesh3d::vec3(if ax == "x" { 1.0 } else { 0.0 }, if ax == "y" { 1.0 } else { 0.0 }, if ax == "z" { 1.0 } else { 0.0 });
+    turns += [glb::GlbTurn { joint: t.item(0).as_text() ?? "", axis: axis, degrees: num(t.item(2), 0.0) }];
+  }
+  posed = glb::pose_glb(rig, turns);
+  if posed.why != "" { return posed.why; }
+  (sy0, sy1, stop, swhy) = item_box(iv, dv.field("seat").as_text() ?? "seat", s);
+  if swhy != "" { return swhy; }
+  (_, by1, btop, bwhy) = item_box(iv, dv.field("back").as_text() ?? "back", s);
+  if bwhy != "" { return bwhy; }
+  k = num(dv.field("size"), 1.0) * s;
+  pts: vector<(float, float, float)> = [for vt in posed.mesh.vertices { (0.0 - vt.pos.x * k, vt.pos.z * k, vt.pos.y * k) }];
+  if len(pts) == 0 { return "the figure has no vertices"; }
+  xlo = pts[0].0;
+  xhi = xlo;
+  for p in pts {
+    if p.0 < xlo { xlo = p.0; }
+    if p.0 > xhi { xhi = p.0; }
+  }
+  dx = 0.0 - (xlo + xhi) / 2.0;
+  dy = 0.0;
+  dz = 0.0;
+  for _ in 0..6 {
+    rear = 1000000.0;
+    for p in pts { if p.2 + dz < btop && p.1 < rear { rear = p.1; } }
+    if rear < 1000000.0 { dy = by1 - rear; }
+    low = 1000000.0;
+    for p in pts { if p.1 + dy >= sy0 && p.1 + dy <= sy1 && p.2 < low { low = p.2; } }
+    if low < 1000000.0 { dz = stop - low; }
+  }
+  for t in posed.mesh.triangles {
+    a = pts[t.a];
+    b = pts[t.b];
+    c = pts[t.c];
+    pa = (a.0 + dx, a.1 + dy, a.2 + dz);
+    pb = (b.0 + dx, b.1 + dy, b.2 + dz);
+    pc = (c.0 + dx, c.1 + dy, c.2 + dz);
+    // facing the way its corners turn, so the quad keeps the figure's winding
+    ux = pb.0 - pa.0; uy = pb.1 - pa.1; uz = pb.2 - pa.2;
+    wx = pc.0 - pa.0; wy = pc.1 - pa.1; wz = pc.2 - pa.2;
+    hex_edge::quad_add(q, pa, pb, pc, pc, (uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx), mat, hex_edge::PART_FACE);
+  }
+  ""
+}
+
 /// The vehicle in `text` (its file's) drawn `scale` times its full size, laid out into `into` with
 /// its surfaces in `sf`, standing in the frame `at` — its middle at the frame's origin, its foot on it,
 /// forward along the frame's +y (`hex_edge::quads_place`; the origin's frame, `frame_new(0, 0, 0, 1, 0)`,
@@ -634,6 +724,12 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
                           else { [num(it.field("top"), 0.1) * s] };
     hex_edge::prism_add(q, world, plan, [ifoot], tops, mat, hex_edge::PART_FACE, -1, 0);
   }
+  // the driver, sat in the seat (`driver_add`)
+  dv = v.field("driver");
+  if dv.kind() == "JObject" {
+    dwhy = driver_add(q, dv, iv, s, mats.vm_driver);
+    if dwhy != "" { none.vb_why = "the driver: {dwhy}"; return none; }
+  }
   // the skids: along the body (heading 90°) each side, their tips turned up, on struts up to its foot
   kv = v.field("skids");
   k_sec: vector<(float, float)> = [for i in 0..kv.field("section").len() {
@@ -781,7 +877,8 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
                  vb_paint: [paint_of(pt, "body", mats.vm_body), paint_of(pt, "deck", mats.vm_deck), paint_of(pt, "duct", mats.vm_duct),
                             paint_of(pt, "rotor", mats.vm_rotor), paint_of(pt, "glass", mats.vm_glass), paint_of(pt, "frame", mats.vm_frame),
                             paint_of(pt, "seat", mats.vm_seat), paint_of(pt, "metal", mats.vm_metal), paint_of(pt, "trim", mats.vm_trim),
-                            paint_of(pt, "light", mats.vm_light), paint_of(pt, "tail", mats.vm_tail)] }
+                            paint_of(pt, "light", mats.vm_light), paint_of(pt, "tail", mats.vm_tail),
+                            paint_of(pt, "driver", mats.vm_driver)] }
 }
 
 /// The canopy posed `value` turns open on its hinge (0 shut): its faces turned about the hinge, their
