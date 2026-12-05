@@ -671,7 +671,8 @@ with parts that move (later, and not waited for); the ground itself (Move 6).
   its doors and windows `hex_edge` features cut from them (`quads_patches` lays the pictures).
   The inner walls (a doorway a door feature), the walls over a lower wing, the roof garden's and
   the court's low walls and the bay windows' boxes are `hex_edge::wall_quads` too, on the line
-  each runs along (`line_wall`).  Left: the fences, the floors.  Goes red when: a capture of Orbury, or a
+  each runs along (`line_wall`), and so are the fences' pieces and the canopies' beams: the game's
+  own wall box (`wall_piece`) is gone.  Left: the floors.  Goes red when: a capture of Orbury, or a
   house's face list, differs.
 - **1e — the square places call them (S, stage 3).**  Only once the owner has committed the block
   houses and a walk-in house in the review: `faces3d.loft`'s pitched roof, the village's block

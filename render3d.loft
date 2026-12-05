@@ -1400,43 +1400,6 @@ fn piece_sprite(s: const hexscene::Scene, own: integer, near: const vector<integ
   kinds[0] ?? -1
 }
 
-/// A piece of wall from s0 to s1 along the line from (ax, ay) (direction (ux, uy), outward to its
-/// right), from height z0 to z1, `t` thick: its two faces in pictures of a tile, its top and ends.
-fn wall_piece(out: vector<faces3d::Face>, sp: integer, ax: float, ay: float, ux: float, uy: float, s0: float, s1: float,
-              z0: float, z1: float, t: float, night: boolean) {
-  if s1 - s0 < 0.001 || z1 - z0 < 0.001 { return; }
-  nx = uy;
-  ny = -ux;
-  na = ceil((s1 - s0) / TILE_M) as integer;
-  nz = ceil((z1 - z0) / TILE_M) as integer;
-  for side in [0.5, -0.5] {
-    ox = nx * t * side;
-    oy = ny * t * side;
-    for i in 0..na {
-      sa = s0 + (s1 - s0) * (i as float) / (na as float) ?? s0;
-      sb = s0 + (s1 - s0) * ((i + 1) as float) / (na as float) ?? s1;
-      for j in 0..nz {
-        za = z0 + (z1 - z0) * (j as float) / (nz as float) ?? z0;
-        zb = z0 + (z1 - z0) * ((j + 1) as float) / (nz as float) ?? z1;
-        quad = [hp(ax + ux * sa + ox, ay + uy * sa + oy, zb, 0.0, 0.0), hp(ax + ux * sb + ox, ay + uy * sb + oy, zb, 1.0, 0.0),
-                hp(ax + ux * sb + ox, ay + uy * sb + oy, za, 1.0, 1.0), hp(ax + ux * sa + ox, ay + uy * sa + oy, za, 0.0, 1.0)];
-        face(out, sp, quad, sunlit(quad, night));
-      }
-    }
-  }
-  // its top and its two ends
-  hx = nx * t * 0.5;
-  hy = ny * t * 0.5;
-  top = [hp(ax + ux * s0 + hx, ay + uy * s0 + hy, z1, 0.0, 0.0), hp(ax + ux * s1 + hx, ay + uy * s1 + hy, z1, 1.0, 0.0),
-         hp(ax + ux * s1 - hx, ay + uy * s1 - hy, z1, 1.0, 1.0), hp(ax + ux * s0 - hx, ay + uy * s0 - hy, z1, 0.0, 1.0)];
-  face(out, sp, top, sunlit(top, night));
-  for e in [s0, s1] {
-    end = [hp(ax + ux * e + hx, ay + uy * e + hy, z1, 0.0, 0.0), hp(ax + ux * e - hx, ay + uy * e - hy, z1, 1.0, 0.0),
-           hp(ax + ux * e - hx, ay + uy * e - hy, z0, 1.0, 1.0), hp(ax + ux * e + hx, ay + uy * e + hy, z0, 0.0, 1.0)];
-    face(out, sp, end, sunlit(end, night));
-  }
-}
-
 /// The materials of the quads a house's walls are drawn as (`quads_patches`): its walls' picture,
 /// its stone's.
 const H_WALL = 1;
@@ -1850,19 +1813,26 @@ fn fence_faces(out: vector<faces3d::Face>, g: const game::Game, s: const hexscen
   sp = faces3d::mat_sprite(g, if f.kind == 1 { "stone_wall" } else if f.kind == 4 { "bridge" } else { "hedge" });
   n = ceil(l / 0.75 ?? 1.0) as integer;
   if n < 1 { n = 1; }
+  // in pieces of about 0.75, each standing on the ground at its middle: a wall or a hedge, or a
+  // post and two rails
+  sf = hex_edge::surfaces_new();
+  none = hex_edge::features_new();
+  q = hex_edge::quads_new();
+  id = line_surf(sf, f.ax, f.ay, ux, uy);
   for i in 0..n {
     s0 = l * (i as float) / (n as float) ?? 0.0;
     s1 = l * ((i + 1) as float) / (n as float) ?? l;
     sm = (s0 + s1) * 0.5;
     z = hexscene::height_at(s, f.ax + ux * sm, f.ay + uy * sm);
     if f.kind == 4 {
-      wall_piece(out, sp, f.ax, f.ay, ux, uy, s0, s0 + 0.12, z - 0.3, z + f.height, 0.12, night);
-      wall_piece(out, sp, f.ax, f.ay, ux, uy, s0, s1, z + f.height * 0.45, z + f.height * 0.55, 0.06, night);
-      wall_piece(out, sp, f.ax, f.ay, ux, uy, s0, s1, z + f.height * 0.85, z + f.height * 0.95, 0.06, night);
+      line_wall(q, sf, none, id, f.ax, f.ay, ux, uy, (s0, s0 + 0.12), (z - 0.3, z + f.height), 0.12, 1);
+      line_wall(q, sf, none, id, f.ax, f.ay, ux, uy, (s0, s1), (z + f.height * 0.45, z + f.height * 0.55), 0.06, 1);
+      line_wall(q, sf, none, id, f.ax, f.ay, ux, uy, (s0, s1), (z + f.height * 0.85, z + f.height * 0.95), 0.06, 1);
     } else {
-      wall_piece(out, sp, f.ax, f.ay, ux, uy, s0 - 0.02, s1 + 0.02, z - 0.4, z + f.height, f.thick, night);
+      line_wall(q, sf, none, id, f.ax, f.ay, ux, uy, (s0 - 0.02, s1 + 0.02), (z - 0.4, z + f.height), f.thick, 1);
     }
   }
+  quads_patches(out, q, 0, [-1, sp], night);
 }
 
 /// A roof on pillars: four slopes up to a point, a beam round under them.
@@ -1875,11 +1845,17 @@ fn canopy_faces(out: vector<faces3d::Face>, g: const game::Game, c: const hexsce
   half = c.size * 0.5;
   hip_patches(out, roof, [(c.x - half, c.y - half), (c.x + half, c.y - half), (c.x + half, c.y + half), (c.x - half, c.y + half)],
               0.3, c.z, (1.5 / c.size) ?? 0.0, night);
+  sf = hex_edge::surfaces_new();
+  none = hex_edge::features_new();
+  q = hex_edge::quads_new();
   for i in 0..4 {
     a = cs[i] ?? top;
     b = cs[(i + 1) % 4 ?? 0] ?? top;
-    wall_piece(out, wood, a.0, a.1, (b.0 - a.0) / (2.0 * r), (b.1 - a.1) / (2.0 * r), 0.3, 2.0 * r - 0.3, c.z - 0.25, c.z, 0.2, night);
+    ux = (b.0 - a.0) / (2.0 * r) ?? 0.0;
+    uy = (b.1 - a.1) / (2.0 * r) ?? 0.0;
+    line_wall(q, sf, none, line_surf(sf, a.0, a.1, ux, uy), a.0, a.1, ux, uy, (0.3, 2.0 * r - 0.3), (c.z - 0.25, c.z), 0.2, 1);
   }
+  quads_patches(out, q, 0, [-1, wood], night);
 }
 
 // --- The GPU ---

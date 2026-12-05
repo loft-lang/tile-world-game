@@ -311,7 +311,15 @@ fn main() {
     if first && solo_first && (env_variable("TW_FREE") ?? "") != "0" { game.free = true; }
     // TW_YAW=<degrees>: looking that way from north towards the east
     yaw_asked = env_variable("TW_YAW") ?? "";
-    if first && yaw_asked != "" { render3d::look_at(v3, yaw_asked as float ?? 0.0); }
+    if first && yaw_asked != "" {
+      yaw = yaw_asked as float ?? 0.0;
+      render3d::look_at(v3, yaw);
+      // out on a field the eye looks the way the body faces: turn the body
+      if game.on_field {
+        game.fplay.face_x = sin(yaw * PI / 180.0);
+        game.fplay.face_y = cos(yaw * PI / 180.0);
+      }
+    }
     // TW_FIRSTSHOT=<file.png>: the view's frame written out after 60 frames, and the game left
     first_shot = env_variable("TW_FIRSTSHOT") ?? "";
     if first && first_shot != "" { render3d::shoot(v3, first_shot, 60, render3d::looking(v3)); }
