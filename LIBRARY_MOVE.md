@@ -669,7 +669,9 @@ with parts that move (later, and not waited for); the ground itself (Move 6).
   roofs and the canopies are `hex_roof::roof_hip_faces` (`hip_patches`); a house's outer walls are
   `hex_draw`'s shell on its outline, which Orbury draws down the walls' middle (`shell_of_middle`),
   its doors and windows `hex_edge` features cut from them (`quads_patches` lays the pictures).
-  Left: the inner walls, the bay windows' boxes, the fences.  Goes red when: a capture of Orbury, or a
+  The inner walls (a doorway a door feature), the walls over a lower wing, the roof garden's and
+  the court's low walls and the bay windows' boxes are `hex_edge::wall_quads` too, on the line
+  each runs along (`line_wall`).  Left: the fences, the floors.  Goes red when: a capture of Orbury, or a
   house's face list, differs.
 - **1e — the square places call them (S, stage 3).**  Only once the owner has committed the block
   houses and a walk-in house in the review: `faces3d.loft`'s pitched roof, the village's block
