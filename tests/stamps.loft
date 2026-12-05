@@ -57,15 +57,15 @@ fn test_four_turns_and_two_mirrors_are_none() {
     assert(m.0 == 6 - p.0 && m.1 == p.1 - 3, "mirrored east to west: {m.0}, {m.1}");
   }
   for s in [tile_world::NORTH, tile_world::EAST, tile_world::SOUTH, tile_world::WEST] {
-    assert(stamp::side_to(s, 4, false) == s, "four quarters turn a side back");
-    assert(stamp::side_to(stamp::side_to(s, 0, true), 0, true) == s, "two mirrors put a side back");
+    assert(tile_world::turned_side(s, 4, false) == s, "four quarters turn a side back");
+    assert(tile_world::turned_side(tile_world::turned_side(s, 0, true), 0, true) == s, "two mirrors put a side back");
   }
-  assert(stamp::side_to(tile_world::NORTH, 1, false) == tile_world::EAST, "north turns to east");
-  assert(stamp::side_to(tile_world::EAST, 0, true) == tile_world::WEST, "a mirror swaps east and west");
-  assert(stamp::side_to(tile_world::NORTH, 0, true) == tile_world::NORTH, "and keeps north");
-  assert(stamp::slant_to(tile_world::NORTH_EAST, 1, false) == tile_world::SOUTH_EAST, "a slant turns with it");
-  assert(stamp::slant_to(tile_world::NORTH_EAST, 0, true) == tile_world::NORTH_WEST, "and mirrors");
-  for s in 1..=4 { assert(stamp::slant_to(s, 4, false) == s, "four quarters turn a slant back"); }
+  assert(tile_world::turned_side(tile_world::NORTH, 1, false) == tile_world::EAST, "north turns to east");
+  assert(tile_world::turned_side(tile_world::EAST, 0, true) == tile_world::WEST, "a mirror swaps east and west");
+  assert(tile_world::turned_side(tile_world::NORTH, 0, true) == tile_world::NORTH, "and keeps north");
+  assert(tile_world::turned_slant(tile_world::NORTH_EAST, 1, false) == tile_world::SOUTH_EAST, "a slant turns with it");
+  assert(tile_world::turned_slant(tile_world::NORTH_EAST, 0, true) == tile_world::NORTH_WEST, "and mirrors");
+  for s in 1..=4 { assert(tile_world::turned_slant(s, 4, false) == s, "four quarters turn a slant back"); }
 }
 
 // Every template file loads with a kind, and the editor's save keeps it: saved, loaded and saved

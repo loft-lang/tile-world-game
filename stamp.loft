@@ -22,8 +22,9 @@
 // north-west corner stays at (x, y) whatever the turn.
 //
 // Where a cell, a side and a slant go when a part is mirrored and turned is `tile_world`'s
-// (`stamp_spot`, `turned_side`, `turned_slant`), and so is laying a turned part whole
-// (`tile_world::turned` and `lay`: tests/stamps.loft lays every template that way beside `apply`).
+// (`stamp_spot`, `turned_side`, `turned_slant`), and so is laying it: whole (`tile_world::turned`
+// and `lay`: tests/stamps.loft lays every template that way beside `apply`), or a cell at a time
+// from its shape (`lay_cell`, `lay_stack`).
 // What is here is the game's: a template's file, its shape listed once for the deal to try in many
 // places, its stretch, its door beams and its figures.
 use tile_world;
@@ -67,12 +68,6 @@ pub fn spot(b: const Box, turn: integer, flip: boolean, x: integer, y: integer) 
   tile_world::stamp_spot(b.x0, b.y0, b.x1, b.y1, turn, flip, x, y)
 }
 
-/// The side (tile_world's NORTH, EAST, SOUTH, WEST) `side` becomes: mirrored, then turned.
-pub fn side_to(side: integer, turn: integer, flip: boolean) -> integer { tile_world::turned_side(side, turn, flip) }
-
-/// The way a slant looks (tile_world's NORTH_EAST .. NORTH_WEST, 0 none) once mirrored and turned.
-pub fn slant_to(way: integer, turn: integer, flip: boolean) -> integer { tile_world::turned_slant(way, turn, flip) }
-
 fn side_of(name: text) -> integer {
   if name == "E" { tile_world::EAST } else if name == "S" { tile_world::SOUTH }
   else if name == "W" { tile_world::WEST } else { tile_world::NORTH }
@@ -107,23 +102,14 @@ pub fn apply_shape(l: rules::Level, t: const levels::LevelFile, sh: const Shape,
     ax = x + at.0;
     ay = y + at.1;
     az = z + p.z;
-    // The edges this cell holds (its north and west), on their turned sides.
-    if p.north != 0 { tile_world::set_edge(l.w, ax, ay, az, side_to(tile_world::NORTH, tq, fl), p.north); }
-    if p.west != 0 { tile_world::set_edge(l.w, ax, ay, az, side_to(tile_world::WEST, tq, fl), p.west); }
-    if !p.set { continue; }
-    fy = p.from_y;
-    tile_world::set_terrain(l.w, ax, ay, az, tile_world::terrain(tw, p.x, fy, p.z), tile_world::tile(tw, p.x, fy, p.z));
-    tile_world::set_rise(l.w, ax, ay, az, tile_world::rise(tw, p.x, fy, p.z));
-    tile_world::set_slant(l.w, ax, ay, az, slant_to(tile_world::slant(tw, p.x, fy, p.z), tq, fl));
-    tile_world::set_ceiling(l.w, ax, ay, az, tile_world::ceiling(tw, p.x, fy, p.z));
-    restack(l, t, p.x, fy, p.z, ax, ay, az);
-    touched += [(ax, ay, az)];
+    // its edges on their turned sides; a set cell, with its stack, in place of what is there
+    if tile_world::lay_cell(l.w, tw, p.x, p.from_y, p.z, ax, ay, az, tq, fl) { touched += [(ax, ay, az)]; }
   }
   // Things on cells the template left unset replace the stack there too.
   for s in sh.piles {
     if s.on_set { continue; }
     at = spot(b, tq, fl, s.x, s.y);
-    restack(l, t, s.x, s.from_y, s.z, x + at.0, y + at.1, z + s.z);
+    tile_world::lay_stack(l.w, tw, s.x, s.from_y, s.z, x + at.0, y + at.1, z + s.z);
   }
   for bar in t.level.bars {
     at = spot(b, tq, fl, bar.x, moved_y(sh, bar.y));
@@ -132,7 +118,7 @@ pub fn apply_shape(l: rules::Level, t: const levels::LevelFile, sh: const Shape,
     bz = z + bar.z;
     kept: vector<rules::Bar> = [];
     for old in l.bars { if old.x != bx || old.y != by || old.z != bz { kept += [old]; } }
-    kept += [rules::Bar { x: bx, y: by, z: bz, side: side_name(side_to(side_of(bar.side), tq, fl)) }];
+    kept += [rules::Bar { x: bx, y: by, z: bz, side: side_name(tile_world::turned_side(side_of(bar.side), tq, fl)) }];
     l.bars = kept;
   }
   for e in t.level.enemies {
@@ -143,13 +129,6 @@ pub fn apply_shape(l: rules::Level, t: const levels::LevelFile, sh: const Shape,
   }
   rules::order_enemies(l);
   for p in touched { materials::retile(mats, l.w, p.0, p.1, p.2); }
-}
-
-// The stack of (ax, ay, az) in `l` made the template's stack of (sx, sy, sz).
-fn restack(l: rules::Level, t: const levels::LevelFile, sx: integer, sy: integer, sz: integer,
-           ax: integer, ay: integer, az: integer) {
-  while tile_world::take(l.w, ax, ay, az) != 0 {}
-  for th in tile_world::things(t.level.w, sx, sy, sz) { tile_world::place(l.w, ax, ay, az, th); }
 }
 
 /// The turn and mirror `t` is laid with when asked for `turn` and `flip`: none where it says it

@@ -24,8 +24,8 @@
 # middle: a red pin there, and a MARK line saying what it is, in the play log
 # (logs/house-<date>.log) and house-marks.txt; F9 echoes the log on the terminal.
 # libs/ (not committed) holds the libraries newer than the registry's: hex_draw, hex_edge, hex_roof,
-# hex_ground, hex_way and hex_body from loft-libs-world's main, e.g.
-#   git -C ../loft-libs-world archive origin/main hex_draw hex_edge hex_roof hex_ground hex_way hex_body | tar -x -C libs
+# hex_ground, hex_way, hex_body and tile_world from loft-libs-world's main, e.g.
+#   git -C ../loft-libs-world archive origin/main hex_draw hex_edge hex_roof hex_ground hex_way hex_body tile_world | tar -x -C libs
 set -eu
 cd "$(dirname "$0")"
 LOFT=${LOFT:-loft}

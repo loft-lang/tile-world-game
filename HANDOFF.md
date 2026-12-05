@@ -18,7 +18,11 @@ walk round and onto it, and what is still owed.
     `roof_ridge_faces` takes a convex outline whole, so a slope nothing crosses is one face (it was
     cut into ear triangles first).
   - hex_ground 0.1.6: uses those constructors; `ground_cell_corner` and `ground_cell_triangles`,
-    a cell's corner and its six triangles, which `ground_triangles` and Orbury's ground draw from.
+    a cell's corner and its six triangles, which `ground_triangles` and Orbury's ground draw from;
+    `sides_inside` (and `outline_sides`, now public) and `ground_lay`, a surface laid on the cells
+    inside an outline — the hex town's paving and its points in an outline, the review's too.
+  - tile_world 0.14.4: `lay_cell` and `lay_stack`, `lay`'s rule a cell at a time, which `lay` is
+    now built on and the game's templates are laid by (`stamp::apply_shape`).
   - hex_edge 0.2.13: `quads_compose` free of float noise; `quads_place` (tests/12-place.loft is
     new).
   - hex_walk 0.1.3: `floor_heights` seams.
@@ -31,7 +35,7 @@ walk round and onto it, and what is still owed.
     `shell_of_middle`, a shell whose outline runs down its walls' middle (Orbury's houses); a corner
     where two walls run on in one line keeps its sides (it lay half a wall out).
 
-  All seven libraries pass the four modes.  The game's `libs/` is git-ignored and holds copies
+  All eight libraries pass the four modes.  The game's `libs/` is git-ignored and holds copies
   identical to that worktree.  **A fresh clone of the game does not build the hoverbike** until
   those versions are committed, or copied into its `libs/`.  Commit them only on the owner's word.
 - **Open library PRs** (loft-libs-world, no auto-merge, waiting for the owner): #71

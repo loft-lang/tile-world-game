@@ -1024,8 +1024,10 @@ JSON string (`levels::quoted`, `talk`'s) is the standard library's `json_string`
 point in an outline, its paving and the hill a house faces are `hex_ground`'s `sides_inside`,
 `ground_lay` and `ground_height_at`; the house review's is `sides_inside` too; a level's box of
 cells (`camera::bounds`) is `tile_world::stamp_box`; a hex template's middle cell is
-`hex_place::cells_middle`'s.  Goes red when: `tools/hextown.loft level` no longer writes
-`levels/orbury.hex.json` byte for byte, or the town's face list differs.
+`hex_place::cells_middle`'s; a template's cells are laid by `tile_world::lay_cell` and
+`lay_stack` (new), the shape the deal lists and stretches staying the game's.  Goes red when: `tools/hextown.loft level` no longer writes
+`levels/orbury.hex.json` byte for byte, the town's face list differs, or Orbury dealt by a seed
+is another place.
 
 ### Move 3 — the square world as faces, beside `tile_world` (M)
 

@@ -585,7 +585,7 @@ fn lay_tunnel(r: Rng, l: const rules::Level, it: const intent::Intent, cellar: c
   ctf = stamp::turned(csh, cp.turn, cp.flip);
   ct = cellar.template;
   e = stamp::landing_of(csh, cp.x, cp.y, cp.z, cp.turn, cp.flip, ct.exit_x, ct.exit_y, ct.exit_z);
-  side = stamp::side_to(side_code(ct.exit_side), ctf.0, ctf.1);
+  side = tile_world::turned_side(side_code(ct.exit_side), ctf.0, ctf.1);
   d = way_out(side);
   order: vector<integer> = [];
   if ct.tunnel != "" {
@@ -961,7 +961,7 @@ fn connect(r: Rng, l: const rules::Level, it: const intent::Intent, ts: const ve
     cp = own(place(r, cand, csh, s, used, q) ?? continue);
     ctf = stamp::turned(csh, cp.turn, cp.flip);
     e = stamp::landing_of(csh, cp.x, cp.y, cp.z, cp.turn, cp.flip, cand.template.exit_x, cand.template.exit_y, cand.template.exit_z);
-    side = stamp::side_to(side_code(cand.template.exit_side), ctf.0, ctf.1);
+    side = tile_world::turned_side(side_code(cand.template.exit_side), ctf.0, ctf.1);
     d = way_out(side);
     if d.1 != 0 { continue; }
     back = (side + 2) % 4;
