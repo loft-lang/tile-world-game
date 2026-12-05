@@ -71,6 +71,13 @@ on from the start.  F9 echoes it to the browser's developer console as well (lin
 a desktop window needs X11 — on macOS, XQuartz).  The way there is checked by `checks/playlog.sh`
 (the server and the game's log in two processes).  Needs loft's `net` component: `make components`
 in the loft checkout.
+**A session on a tape**, to play it again (the `replay` library): `TW_RECORD=<file>` writes every
+frame's keys, pointer, buttons, wheel, typed text and time to a tape as you play, with what the
+session started from (the place, the seed, the save it read, the view); `TW_REPLAY=<file>` starts
+from there and plays the tape back with its own frame times, so a fight or a chase comes out the
+same on any machine, then hands the keys back (`TW_REPLAY_END=quit` closes the game at its end).
+The house review takes both too.  A tape is text: one line a frame, its time in microseconds and
+what changed (`+119` W down, `-119` W up).
 **The house review** (`./house.sh [HOUSE] [PLACE]`, LIBRARY_MOVE.md § The house review): one house of
 Orbury's hex version on flat ground, its walls, doors and windows built by `hex_edge` alone, walked
 through with the first-person view's keys (W/S or up/down walk, A/D or left/right turn), Space flies,

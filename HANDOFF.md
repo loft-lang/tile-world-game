@@ -38,6 +38,10 @@ walk round and onto it, and what is still owed.
   All eight libraries pass the four modes.  The game's `libs/` is git-ignored and holds copies
   identical to that worktree.  **A fresh clone of the game does not build the hoverbike** until
   those versions are committed, or copied into its `libs/`.  Commit them only on the owner's word.
+- **The replay library** (new, loft-libs-game `replay/`, branch `replay`): a session's input on a
+  tape with each frame's time, played back exactly.  The game and the house review read their
+  input through it (`TW_RECORD`, `TW_REPLAY`, `TW_REPLAY_END=quit`; `TW_HOLD` is a tape now).  Not
+  published yet: `libs/replay` holds a copy, as it does the other unpublished libraries.
 - **Open library PRs** (loft-libs-world, no auto-merge, waiting for the owner): #71
   `roof-thickness`, #72 `details-at-scale`.  The branches `castle` and `vehicle` have no PR yet.
 
