@@ -107,14 +107,6 @@ const WELL_CLEAR = 0.02;
 /// How thick a turret's wall is, a fraction of its radius.
 const TURRET_WALL = 0.3;
 
-fn level(z: float) -> hex_roof::RoofFit {
-  hex_roof::RoofFit { rf_kind: hex_roof::ROOF_PLANE, rf_x: 0.0, rf_y: 0.0, rf_z: z, rf_slope: 0.0, rf_res: 0.0 }
-}
-
-fn no_holes() -> hex_roof::RoofFaces {
-  hex_roof::RoofFaces { rfc_n: [], rfc_xyz: [], rfc_seg: [], rfc_side: [] }
-}
-
 // Degrees, any number of turns, made (-180, 180]: an opening's middle on an arc, a stair's landing
 // turns past its foot.
 fn half_turn(deg: float) -> float {
@@ -200,10 +192,10 @@ fn tower_ring(q: hex_edge::Quads, sf: hex_edge::Surfaces, f: hex_edge::Features,
   zf = foot + storey;
   for _ in 0..100 {
     if zf >= top - 0.01 { break; }
-    hex_draw::slab_quads(q, level(zf), xs, ys, holes, SLAB, (m.cm_floor, m.cm_ceiling, m.cm_edge));
+    hex_draw::slab_quads(q, hex_roof::roof_level(zf), xs, ys, holes, SLAB, (m.cm_floor, m.cm_ceiling, m.cm_edge));
     zf += storey;
   }
-  hex_draw::slab_quads(q, level(top), xs, ys, holes, SLAB, (m.cm_roof, m.cm_ceiling, m.cm_edge));
+  hex_draw::slab_quads(q, hex_roof::roof_level(top), xs, ys, holes, SLAB, (m.cm_roof, m.cm_ceiling, m.cm_edge));
   ring_battlements(q, sf, f, x, y, r, top, bt, m);
 }
 
@@ -342,10 +334,10 @@ fn block_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, f: hex_edge::Features, 
   z = storey;
   for _ in 0..100 {
     if z >= top - 0.01 { break; }
-    hex_draw::slab_quads(q, level(z), ixs, iys, no_holes(), SLAB, (m.cm_floor, m.cm_ceiling, m.cm_edge));
+    hex_draw::slab_quads(q, hex_roof::roof_level(z), ixs, iys, hex_roof::roof_faces_none(), SLAB, (m.cm_floor, m.cm_ceiling, m.cm_edge));
     z += storey;
   }
-  hex_draw::slab_quads(q, level(top), ixs, iys, no_holes(), SLAB, (m.cm_roof, m.cm_ceiling, m.cm_edge));
+  hex_draw::slab_quads(q, hex_roof::roof_level(top), ixs, iys, hex_roof::roof_faces_none(), SLAB, (m.cm_roof, m.cm_ceiling, m.cm_edge));
   // the parapet round the roof's edge: a shell of its own on the same outline
   bsh = hex_draw::shell_of(sf, xs, ys, bt.bt_thick);
   for w in 0..len(bsh.sh_surf) {
@@ -463,7 +455,7 @@ pub fn castle_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, mats: 
       other = ts[if r.0 == ti { r.1 } else { r.0 }]!;
       doors += [Doorway { dw_at: walk_meets(t, other, r.2, 0.0 - bt.bt_thick * 0.5, mid), dw_foot: walk, dw_wide: DOOR_WIDE, dw_high: WALK_DOOR_HIGH }];
     }
-    holes = no_holes();
+    holes = hex_roof::roof_faces_none();
     well = st.st_reach + st.st_wall;
     if inner >= 2.0 * well + WELL_CLEAR && t.tw_door > -1000.0 {
       sp = tower_stair(t.tw_x, t.tw_y, inner, t.tw_door, (0.0, top), storey, st);
@@ -486,7 +478,7 @@ pub fn castle_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, mats: 
       high = if t.tw_turret > 0.0 { top + over } else { top + st.st_high + 0.4 };
       ring_wall(q, sf, f, sp.sp_x, sp.sp_y, well, st.st_wall, (0.0, high), stair_doors(sp, storey, st), m, plan);
       (cxs, cys) = circle(sp.sp_x, sp.sp_y, st.st_reach);
-      hex_draw::slab_quads(q, level(high), cxs, cys, no_holes(), SLAB, (m.cm_roof, m.cm_ceiling, m.cm_edge));
+      hex_draw::slab_quads(q, hex_roof::roof_level(high), cxs, cys, hex_roof::roof_faces_none(), SLAB, (m.cm_roof, m.cm_ceiling, m.cm_edge));
       if t.tw_turret > 0.0 { ring_battlements(q, sf, f, sp.sp_x, sp.sp_y, well, high, bt, m); }
     }
     tower_ring(q, sf, f, t.tw_x, t.tw_y, t.tw_r, wall, (0.0, top), storey, doors, holes, bt, m, plan);
@@ -536,7 +528,7 @@ pub fn castle_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, mats: 
     tr = kp.field("turret").as_number() ?? 0.0;
     if tr > 0.0 {
       for k in 0..4 {
-        tower_ring(q, sf, f, xs[k] ?? 0.0, ys[k] ?? 0.0, tr, tr * TURRET_WALL, (0.0, ktop + kst), kst, [], no_holes(), bt, m, plan);
+        tower_ring(q, sf, f, xs[k] ?? 0.0, ys[k] ?? 0.0, tr, tr * TURRET_WALL, (0.0, ktop + kst), kst, [], hex_roof::roof_faces_none(), bt, m, plan);
       }
     }
   }

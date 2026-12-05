@@ -966,10 +966,6 @@ fn kinds() -> vector<hex_draw::DetailKind> {
    hex_draw::stair_kind(), hex_draw::ladder_kind(), coach_kind()]
 }
 
-fn level_at(z: float) -> hex_roof::RoofFit {
-  hex_roof::RoofFit { rf_kind: hex_roof::ROOF_PLANE, rf_x: 0.0, rf_y: 0.0, rf_z: z, rf_slope: 0.0, rf_res: 0.0 }
-}
-
 // Where the line through p along d meets the line through o along e.
 fn lines_meet(p: (float, float), d: (float, float), o: (float, float), e: (float, float)) -> (float, float) {
   den = d.0 * e.1 - d.1 * e.0;
@@ -1462,9 +1458,9 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, 
   // each stops at the walls' inner faces: the walls run through from their footing to their top, and a
   // floor reaching into them would lie on the footing's top and under the wall's (owner, 2026-12-04:
   // two things cannot be in one place)
-  hex_draw::slab_quads(q, level_at(cellar), ixs, iys, out.do_holes, FLOOR_THICK, (M_CELLAR, M_CEILING, M_FLOOR_EDGE));
-  for st in 0..storeys { hex_draw::slab_quads(q, level_at(h.floor + (st as float) * s.storey), ixs, iys, out.do_holes, FLOOR_THICK, (M_FLOOR, M_CEILING, M_FLOOR_EDGE)); }
-  hex_draw::slab_quads(q, level_at(h.top), ixs, iys, out.do_holes, FLOOR_THICK, (M_ATTIC, M_CEILING, M_FLOOR_EDGE));
+  hex_draw::slab_quads(q, hex_roof::roof_level(cellar), ixs, iys, out.do_holes, FLOOR_THICK, (M_CELLAR, M_CEILING, M_FLOOR_EDGE));
+  for st in 0..storeys { hex_draw::slab_quads(q, hex_roof::roof_level(h.floor + (st as float) * s.storey), ixs, iys, out.do_holes, FLOOR_THICK, (M_FLOOR, M_CEILING, M_FLOOR_EDGE)); }
+  hex_draw::slab_quads(q, hex_roof::roof_level(h.top), ixs, iys, out.do_holes, FLOOR_THICK, (M_ATTIC, M_CEILING, M_FLOOR_EDGE));
   // the roofs, hex_roof's: on each part of four corners the demo village's gabled roof (owner,
   // 2026-12-03: as the demo, less steep, a gable over each door, a chimney); a roof garden or
   // terrace flat, walked on
@@ -1474,7 +1470,7 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, 
     if false {
     } else {
       rz = pt.top + (if pt.roof == 4 { 0.05 } else { 0.3 });
-      fit = hex_roof::RoofFit { rf_kind: hex_roof::ROOF_PLANE, rf_x: 0.0, rf_y: 0.0, rf_z: rz, rf_slope: 0.0, rf_res: 0.0 };
+      fit = hex_roof::roof_level(rz);
       hex_draw::polygon_quads(q, pt.xs, pt.ys, [for k in 0..len(pt.xs) { hex_roof::roof_eval(fit, pt.xs[k] ?? 0.0, pt.ys[k] ?? 0.0) }], M_TERRACE, hex_edge::PART_TOP);
     }
   }
@@ -1537,7 +1533,7 @@ fn build_castle(storey: float) -> Built? {
   Built { q: q, blocks: blocks, inner_xs: [], inner_ys: [], floor: 0.0, ground: 0.0,
           start: cb.cb_start, cx: cb.cb_start.0, cy: cb.cb_start.1, gr: gr, storey: storey, tex: [], trees: [],
           outer_xs: [], outer_ys: [], cellar: 0.0, storeys: 0, attic: 0.0,
-          holes: hex_roof::RoofFaces { rfc_n: [], rfc_xyz: [], rfc_seg: [], rfc_side: [] },
+          holes: hex_roof::roof_faces_none(),
           stairs: [], ladders: [], doors: [], ground_tris: gtris,
           walk_drawn: true, floors: floors, spirals: cb.cb_spirals, wall_tile: cb.cb_wall_tile, top_tile: cb.cb_top_tile, vehicle: [] }
 }

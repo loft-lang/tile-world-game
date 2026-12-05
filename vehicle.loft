@@ -56,14 +56,6 @@ pub struct VehicleBuilt {
   pub vb_at: hex_edge::Frame
 }
 
-fn level(z: float) -> hex_roof::RoofFit {
-  hex_roof::RoofFit { rf_kind: hex_roof::ROOF_PLANE, rf_x: 0.0, rf_y: 0.0, rf_z: z, rf_slope: 0.0, rf_res: 0.0 }
-}
-
-fn no_holes() -> hex_roof::RoofFaces {
-  hex_roof::RoofFaces { rfc_n: [], rfc_xyz: [], rfc_seg: [], rfc_side: [] }
-}
-
 // An outline from its file — a start and its sides, each [heading, length] — times `s`: its corners,
 // the last side's end the start again.  Answers what is wrong instead: a heading off the 30° system,
 // a side of no length, or an outline that does not close (by more than a millionth of its length).
@@ -208,7 +200,7 @@ fn outset(xs: const vector<float>, ys: const vector<float>, d: float) -> vector<
 
 // Holes in a slab at height z: a circle round each rotor, as `hex_roof` takes them.
 fn holes_at(rs: const vector<hex_draw::Ring>, r_of: const vector<float>, z: float) -> hex_roof::RoofFaces {
-  h = no_holes();
+  h = hex_roof::roof_faces_none();
   for i in 0..len(rs) {
     c = circle(rs[i]!.rg_x, rs[i]!.rg_y, r_of[i] ?? 0.0);
     h.rfc_n += [len(c)];
@@ -437,8 +429,8 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
   for p in pit { deck_holes.rfc_xyz += [p.0, p.1, top]; }
   deck_holes.rfc_seg += [0];
   deck_holes.rfc_side += [1];
-  hex_draw::slab_quads(q, level(top), bxs, bys, deck_holes, skin, (mats.vm_deck, mats.vm_body, mats.vm_body));
-  hex_draw::slab_quads(q, level(foot + skin), ixs, iys, holes_at(rims, douter, foot + skin), skin, (mats.vm_deck, mats.vm_trim, mats.vm_body));
+  hex_draw::slab_quads(q, hex_roof::roof_level(top), bxs, bys, deck_holes, skin, (mats.vm_deck, mats.vm_body, mats.vm_body));
+  hex_draw::slab_quads(q, hex_roof::roof_level(foot + skin), ixs, iys, holes_at(rims, douter, foot + skin), skin, (mats.vm_deck, mats.vm_trim, mats.vm_body));
   band_add(q, at_z(pit, foot + skin), at_z(pit, top - skin), mats.vm_body, hex_edge::PART_FACE, -1.0);
   // in each hole: its duct, a ring round the whole circle `duct` thick, the rotor turning inside it;
   // the rotor's hub, its struts from the hub to the duct (from `from` degrees, every `every`), its
@@ -597,7 +589,7 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
       pys: vector<float> = [];
       for p in capk { if p.1 >= ya - 0.000001 * s && p.1 <= yb + 0.000001 * s { pxs += [p.0]; pys += [p.1]; } }
       if len(pxs) < 3 { continue; }
-      hole = no_holes();
+      hole = hex_roof::roof_faces_none();
       hn = 0;
       for p in pitk {
         if p.1 >= ya - 0.000001 * s && p.1 <= yb + 0.000001 * s {

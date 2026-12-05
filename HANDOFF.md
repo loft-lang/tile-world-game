@@ -13,7 +13,9 @@ walk round and onto it, and what is still owed.
   at 8fbf9c1 (hex_edge 0.2.12, hex_walk 0.1.2).  On top of it, UNCOMMITTED because the owner said
   to wait before committing library changes:
   - hex_roof 0.1.13: `roof_plane_faces` subtracts holes side by side; a non-convex outline is cut
-    into convex pieces; ROOF_FLAT/NONE/NEAR are relative.
+    into convex pieces; ROOF_FLAT/NONE/NEAR are relative; `roof_level(z)` and `roof_faces_none()`,
+    the constructors the game, hex_draw and hex_ground each wrote out (both floor hex_roof 0.1.13).
+  - hex_ground 0.1.6: uses those constructors.
   - hex_edge 0.2.13: `quads_compose` free of float noise; `quads_place` (tests/12-place.loft is
     new).
   - hex_walk 0.1.3: `floor_heights` seams.
@@ -24,7 +26,7 @@ walk round and onto it, and what is still owed.
     and the hoverbike draw through them (faces identical to before, all 33,121 compared).  Owed:
     the hex library's other walls (cells, outlines) run on into a round structure the same way.
 
-  All six libraries pass the four modes.  The game's `libs/` is git-ignored and holds copies
+  All seven libraries pass the four modes.  The game's `libs/` is git-ignored and holds copies
   identical to that worktree.  **A fresh clone of the game does not build the hoverbike** until
   those versions are committed, or copied into its `libs/`.  Commit them only on the owner's word.
 - **Open library PRs** (loft-libs-world, no auto-merge, waiting for the owner): #71
