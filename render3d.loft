@@ -1142,6 +1142,14 @@ fn hex_draw(v: View3D, gl: Gl, ex: float, ez: float, fogd: float) {
   }
 }
 
+/// Where on a cell's picture a point `dx` east of its centre lies (metres): the picture spans the
+/// cell's corners, 0.75 east and west of its middle, as 0.125 .. 0.875.
+fn pic_u(dx: float) -> float { 0.5 + dx * 0.5 }
+
+/// Where on a cell's picture a point `dy` north of its centre lies (metres): a corner 0.433 north
+/// at 0.25, south at 0.75.
+fn pic_v(dy: float) -> float { 0.5 - dy * 0.5773502691896258 }
+
 /// A ground cell of the hex version: a fan of six triangles from its centre, each corner at the
 /// mean height of its three cells, cut along the sides of the roads, rails and stream that cross
 /// it (walls with no height, hexscene.loft), each piece with its surface's picture: so a road's
@@ -1149,25 +1157,23 @@ fn hex_draw(v: View3D, gl: Gl, ex: float, ez: float, fogd: float) {
 /// the slope of the surface there (`slope_light`), the light carried into the cut pieces, so
 /// neither the fan's triangles nor a road's cut show a crease.
 fn hex_cell(out: vector<faces3d::Face>, s: const hexscene::Scene, q: integer, r: integer, kinds: const vector<integer>, night: boolean) {
+  // its six triangles about its centre, at its corners (`hex_ground::ground_cell_corner`)
   (cx, cy) = hexterrain::centre(q, r);
   hc = hexscene::cell_height(s, q, r);
   own = hexscene::cell_kind(s, q, r);
   near = hexscene::sides_near(s, q, r);
   k = hex_field::lattice_k(q, r);
   m = hex_field::lattice_m(q, r);
-  // the six corners' heights and lights, and the centre's light from the corners round it
-  ch: vector<float> = [];
+  // the six corners (x, y, height) and lights, and the centre's light from the corners round it
+  cs: vector<(float, float, float)> = [for j in 0..6 { hex_ground::ground_cell_corner(s.ground, q, r, j) }];
   cl: vector<float> = [];
   gx = 0.0;
   gy = 0.0;
   for j in 0..6 {
-    ak = hex_field::corner_k(j);
-    am = hex_field::corner_m(j);
-    h = hexscene::corner_height(s, k + ak, m + am);
-    ch += [h];
-    gx += (h - hc) * (ak as float) * 0.75;
-    gy += (h - hc) * (am as float) * 0.4330127018922193;
-    cl += [corner_light(s, k + ak, m + am, j, night)];
+    c = cs[j]!;
+    gx += (c.2 - hc) * (c.0 - cx);
+    gy += (c.2 - hc) * (c.1 - cy);
+    cl += [corner_light(s, k + hex_field::corner_k(j), m + hex_field::corner_m(j), j, night)];
   }
   // six points round a centre at 0.866 m: the least-squares slope is their sum over 3 r²
   lc = slope_light(gx / 2.25 ?? 0.0, gy / 2.25 ?? 0.0, night);
@@ -1178,31 +1184,22 @@ fn hex_cell(out: vector<faces3d::Face>, s: const hexscene::Scene, q: integer, r:
     sp = piece_sprite(s, own, near, cx, cy, kinds);
     for j in 0..6 {
       j1 = (j + 1) % 6 ?? 0;
-      ak = hex_field::corner_k(j);
-      am = hex_field::corner_m(j);
-      bk = hex_field::corner_k(j1);
-      bm = hex_field::corner_m(j1);
-      face_lit(out, sp, [hp(cx, cy, hc, 0.5, 0.5),
-                         hp(cx + (ak as float) * 0.75, cy + (am as float) * 0.4330127018922193, ch[j] ?? hc,
-                            0.5 + (ak as float) * 0.375, 0.5 - (am as float) * 0.25),
-                         hp(cx + (bk as float) * 0.75, cy + (bm as float) * 0.4330127018922193, ch[j1] ?? hc,
-                            0.5 + (bk as float) * 0.375, 0.5 - (bm as float) * 0.25)],
+      a = cs[j]!;
+      b = cs[j1]!;
+      face_lit(out, sp, [hp(cx, cy, hc, 0.5, 0.5), hp(a.0, a.1, a.2, pic_u(a.0 - cx), pic_v(a.1 - cy)),
+                         hp(b.0, b.1, b.2, pic_u(b.0 - cx), pic_v(b.1 - cy))],
                [lc, cl[j] ?? lc, cl[j1] ?? lc]);
     }
     return;
   }
   for j in 0..6 {
     j1 = (j + 1) % 6 ?? 0;
-    ak = hex_field::corner_k(j);
-    am = hex_field::corner_m(j);
-    bk = hex_field::corner_k(j1);
-    bm = hex_field::corner_m(j1);
+    a = cs[j]!;
+    b = cs[j1]!;
     // in metres, with the height, the place on the picture and the light
     tri = [(cx, cy, hc, 0.5, 0.5, lc),
-           (cx + (ak as float) * 0.75, cy + (am as float) * 0.4330127018922193, ch[j] ?? hc,
-            0.5 + (ak as float) * 0.375, 0.5 - (am as float) * 0.25, cl[j] ?? lc),
-           (cx + (bk as float) * 0.75, cy + (bm as float) * 0.4330127018922193, ch[j1] ?? hc,
-            0.5 + (bk as float) * 0.375, 0.5 - (bm as float) * 0.25, cl[j1] ?? lc)];
+           (a.0, a.1, a.2, pic_u(a.0 - cx), pic_v(a.1 - cy), cl[j] ?? lc),
+           (b.0, b.1, b.2, pic_u(b.0 - cx), pic_v(b.1 - cy), cl[j1] ?? lc)];
     pieces: vector<vector<(float, float, float, float, float, float)>> = [tri];
     for id in near {
       sd = s.sides[id];

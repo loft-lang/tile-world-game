@@ -17,7 +17,8 @@ walk round and onto it, and what is still owed.
     the constructors the game, hex_draw and hex_ground each wrote out (both floor hex_roof 0.1.13);
     `roof_ridge_faces` takes a convex outline whole, so a slope nothing crosses is one face (it was
     cut into ear triangles first).
-  - hex_ground 0.1.6: uses those constructors.
+  - hex_ground 0.1.6: uses those constructors; `ground_cell_corner` and `ground_cell_triangles`,
+    a cell's corner and its six triangles, which `ground_triangles` and Orbury's ground draw from.
   - hex_edge 0.2.13: `quads_compose` free of float noise; `quads_place` (tests/12-place.loft is
     new).
   - hex_walk 0.1.3: `floor_heights` seams.

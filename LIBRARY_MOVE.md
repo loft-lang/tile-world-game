@@ -676,7 +676,9 @@ with parts that move (later, and not waited for); the ground itself (Move 6).
   `hex_roof::roof_plane_faces` at their height (`plane_patches`), a court a hole in its floors.
   A part's floors and flat tops are planes too, an attic's roof `hex_roof::roof_ridge_faces` on its
   ridge, its gables the end walls carried up (`wall_quads`' tops).  Left: the court's ring roof, the
-  attics' dormers (flat-lidded; the libraries' gable detail is another dormer), the hex ground.  Goes red when: a capture of Orbury, or a
+  attics' dormers (flat-lidded; the libraries' gable detail is another dormer).  The hex ground's
+  cells stand on `hex_ground::ground_cell_corner`; their cuts along roads and cliffs, pictures and
+  light stay the game's.  Goes red when: a capture of Orbury, or a
   house's face list, differs.
 - **1e — the square places call them (S, stage 3).**  Only once the owner has committed the block
   houses and a walk-in house in the review: `faces3d.loft`'s pitched roof, the village's block
