@@ -43,10 +43,8 @@ owner's review of its pictures and face lists (§ How a move is locked in, and r
 through the same three stages.
 
 **In the game before this rule.**  The village's block houses are drawn from `hex_edge` and
-`hex_roof` by default since 2026-11-17 (§ The first house), with the game's own builder still
-beside them (`TW_HOUSES=hand`).  ◇ They are among the review's first houses, and the game's own
-builder is not deleted until the owner has verified them.  Whether the game's default goes back
-to its own builder until then is the owner's.
+`hex_roof` (§ The first house).  The game's own builder beside them (`TW_HOUSES=hand`) is gone
+since 2026-12-05, on the owner's word that the game use the libraries wherever it can.
 
 ## What a library takes and answers
 
@@ -671,8 +669,9 @@ with parts that move (later, and not waited for); the ground itself (Move 6).
   house's face list, differs.
 - **1e — the square places call them (S, stage 3).**  Only once the owner has committed the block
   houses and a walk-in house in the review: `faces3d.loft`'s pitched roof, the village's block
-  houses and the fence panels write the same descriptions from their cells; their geometry goes,
-  and `TW_HOUSES=hand` with it.  Goes red when: a capture of the demo village, the garden or the
+  houses and the fence panels write the same descriptions from their cells; their geometry goes.
+  Done of it: `TW_HOUSES=hand` is gone, and the walk-in roof and the block houses' roof are one
+  routine over a `hex_roof` ridge (`ridge_fit`, `ridge_cell`).  Goes red when: a capture of the demo village, the garden or the
   night street differs; the CPU's picture of a spot (the Tanmatsu's) no longer shows what the
   GPU's does.
 - **Done when:** the three roofs and the two fences of § In the game are one of each, in
@@ -965,8 +964,7 @@ review verifies it before the game's own builder goes (§ The rule the plan runs
 The demo village's first house — the one its first door is in — is built from the primitives
 (`faces3d.loft`, `lib_house`): four `hex_edge` surfaces, a wall material whose height is the
 walls', the door a feature on the south surface, and one `hex_roof::RoofFit`, a ridge that runs
-on past both ends, every height `roof_eval`'s.  `TW_HOUSES=lib` builds them all from the
-primitives, `TW_HOUSES=hand` none.
+on past both ends, every height `roof_eval`'s.  Every block house is built so.
 
 - **The same faces.**  With the roof flush (`TW_OVERHANG=0`) the faces `tools/scene3d.loft`
   writes are the same as the hand-built ones, face for face: the demo village (831 faces), the
@@ -980,8 +978,7 @@ primitives, `TW_HOUSES=hand` none.
   sides, lower there as its slope goes on (`TW_OVERHANG`).  Looked at from the front, a corner
   and on the CPU's fixed view (the Tanmatsu's).
 - **Every block house, as the tile set draws its own** (owner; Kenney's Tiny Town sample
-  picture): all of them are built from the primitives now (`TW_HOUSES=hand` for the plain
-  hand-built ones, `TW_HOUSES=first` for the first alone), and each has
+  picture): all of them are built from the primitives, and each has
   - **a door's leaf** in its doorway, a little behind the wall's face;
   - **a window** in each cell of its front wall that is neither a door nor the wall's end: a
     `hex_edge` feature with a sill and a head, drawn with the tile set's wall-with-a-window;
