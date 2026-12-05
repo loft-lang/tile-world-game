@@ -1471,17 +1471,24 @@ pub fn write_save(g: Game, dir: text) -> boolean {
   true
 }
 
-/// Read back the game saved in directory `dir`; false when there is none.
-pub fn read_save(g: Game, dir: text) -> boolean {
+/// The files of the game saved in directory `dir`, as `load_files` reads them; none when there
+/// is no save there.
+pub fn save_in(dir: text) -> vector<(text, text)> {
   raw = file("{dir}/save.json").content() ?? "";
-  if raw == "" { return false; }
+  if raw == "" { return []; }
   files: vector<(text, text)> = [("save.json", raw)];
   v = json_parse(raw).field("places");
   for i in 0..v.len() {
     name = v.item(i).as_text();
     files += [("{name}.json", file("{dir}/{name}.json").content() ?? "")];
   }
-  load_files(g, files)
+  files
+}
+
+/// Read back the game saved in directory `dir`; false when there is none.
+pub fn read_save(g: Game, dir: text) -> boolean {
+  files = save_in(dir);
+  len(files) > 0 && load_files(g, files)
 }
 
 // The world's people, from `levels/people.json` (none when there is no such file).

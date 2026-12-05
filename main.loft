@@ -15,6 +15,7 @@ use gpu_gl;
 use gpu_metal;
 use playlog;
 use frames;
+use replay;
 use fieldplay;
 use gridroom;
 
@@ -211,6 +212,22 @@ fn present(game: game::Game, size: (integer, integer), t: Timing) {
   t.show += ticks() - copied;
 }
 
+// A setting the game starts from: the environment's (`env`) while it is played by hand, and the
+// note `key` of the tape while one is replayed — a replay starts where its recording did.
+fn setting(tape: const replay::Player, playing: boolean, key: text, env: text) -> text {
+  if playing { tape.note_of(key) } else { env_variable(env) ?? "" }
+}
+
+// A save's files as one note on a tape, and back.
+fn save_note(files: const vector<(text, text)>) -> text {
+  json_array([for f in files { json_array([json_string(f.0), json_string(f.1)]) }]).to_json()
+}
+
+fn save_of(note: text) -> vector<(text, text)> {
+  v = json_parse(note);
+  [for i in 0..v.len() { (v.item(i).item(0).as_text() ?? "", v.item(i).item(1).as_text() ?? "") }]
+}
+
 fn main() {
   g = game::new_game(".");
   if !g {
@@ -218,14 +235,27 @@ fn main() {
     return;
   }
   game = g ?? game::new_game(".") ?? return;
+  // TW_REPLAY=<tape>: the session on that tape played again exactly — its keys, pointer and every
+  // frame's time (the replay library), from the place, seed and save it started from — then the
+  // hand again; TW_REPLAY_END=quit leaves the game at the tape's end.  TW_RECORD=<tape>: every
+  // frame's input and time written there as it goes, with what the session started from.
+  playing = (env_variable("TW_REPLAY") ?? "") != "";
+  tape = replay::player_load(env_variable("TW_REPLAY") ?? "");
+  if playing && tape.pl_why != "" {
+    println("the tape does not play: {tape.pl_why}");
+    return;
+  }
+  end_quit = playing && (env_variable("TW_REPLAY_END") ?? "") == "quit";
   // TW_SOUND=0: the game plays without sound
   game.quiet = (env_variable("TW_SOUND") ?? "") == "0";
   // a town with a hex version plays on the new rules: its outdoors hex ground, its houses rooms on
   // it (TW_SQUARE=1: on its square map, as before)
-  game.town_rules = (env_variable("TW_SQUARE") ?? "") == "";
+  square = setting(tape, playing, "square", "TW_SQUARE");
+  game.town_rules = square == "";
   // TW_RIVER=N: the town's river given N of water at its head (0, the town as it starts: its bed
   // dry but for stale pools)
-  game.river = (env_variable("TW_RIVER") ?? "") as integer ?? 0;
+  river = setting(tape, playing, "river", "TW_RIVER");
+  game.river = river as integer ?? 0;
   shot = env_variable("TW_SHOT") ?? "";
   if shot != "" {
     picture(game, shot);
@@ -249,7 +279,7 @@ fn main() {
   // camera on the CPU with steps from tile to tile is the small machine's (the Tanmatsu): it is
   // shown in the 2D window, as TW_VIEW=flat's flat picture is.  In a browser page the frame is the
   // page's canvas: the 2D's surface lies over it, and the first-person view draws under it.
-  wanted_view = env_variable("TW_VIEW") ?? "";
+  wanted_view = setting(tape, playing, "view", "TW_VIEW");
   page = tiles::on_display(game.surface);
   solo_first = !page && (wanted_view == "" || wanted_view == "first") && render3d::open_window(v3, gpu);
   solo = solo_first || (!page && wanted_view != "flat" && fixedview::open_window(fv));
@@ -270,20 +300,23 @@ fn main() {
   // (/orbury, /demo) says which, as `world <start place>` on the host's input before the game
   // starts; else order.json's `start`.  No choice in the game: the world is picked once, before
   // it (owner, 2026-11-08: one menu is enough; the two worlds are never shipped together).
-  start = env_variable("TW_WORLD") ?? "";
+  start = setting(tape, playing, "world", "TW_WORLD");
   if start == "" {
     said = host_input(0);
     if said.starts_with("world ") { start = said[6..]; }
   }
   if start == "" { start = game::start_place(game.dir); }
+  if playing { game.seed = tape.note_of("seed") as integer ?? 0; }
   if !game::start_world(game, start) { game::start_level(game, 0); }
   // The game saved at a well or fountain (C6) is where play goes on, each world's apart; TW_NEW=1
   // starts afresh.
   game.save_dir = game::save_dir_of(start);
-  if (env_variable("TW_NEW") ?? "") == "" { _ = game::read_save(game, game.save_dir); }
+  saved: vector<(text, text)> = if playing { save_of(tape.note_of("save")) } else if (env_variable("TW_NEW") ?? "") == "" { game::save_in(game.save_dir) } else { [] };
+  if len(saved) > 0 { _ = game::load_files(game, saved); }
   // TW_HERO="x y z": the hero set on that cell of the place it starts in (TW_WORLD names any
   // place), to look at a spot without walking there.
-  hero_at = (env_variable("TW_HERO") ?? "").split(' ');
+  hero = setting(tape, playing, "hero", "TW_HERO");
+  hero_at = hero.split(' ');
   if len(hero_at) == 3 {
     game.world.hero_x = hero_at[0] as integer ?? game.world.hero_x;
     game.world.hero_y = hero_at[1] as integer ?? game.world.hero_y;
@@ -304,13 +337,15 @@ fn main() {
   // (Not in a browser page: there this view came up black with the game served to a headless
   // Chrome, 2026-11-16; a page's 3D is the first-person view, F1.)
   if (solo && !solo_first) || (!solo && !page && wanted_view != "flat") { fv.on = true; }
+  free = setting(tape, playing, "free", "TW_FREE");
+  yaw_set = setting(tape, playing, "yaw", "TW_YAW");
   // The first-person view on from the start: in its own window, and in a page.
   if solo_first || (page && wanted_view != "flat") {
     first = render3d::start(v3, gpu, game);
     // roaming free in a window of its own; TW_FREE=0: on the tiles, as F3 switches it in the game
-    if first && solo_first && (env_variable("TW_FREE") ?? "") != "0" { game.free = true; }
+    if first && solo_first && free != "0" { game.free = true; }
     // TW_YAW=<degrees>: looking that way from north towards the east
-    yaw_asked = env_variable("TW_YAW") ?? "";
+    yaw_asked = yaw_set;
     if first && yaw_asked != "" {
       yaw = yaw_asked as float ?? 0.0;
       render3d::look_at(v3, yaw);
@@ -331,7 +366,24 @@ fn main() {
   if !solo { present(game, size, timing); }
   fixed_shot = env_variable("TW_FIXEDSHOT") ?? "";
   fixed_frames = 0;
-  last = ticks() / 1000;
+  // The game's clock in microseconds: the machine's, `shift` on (none until a replay hands back
+  // to the hand), and while a tape plays the tape's — its first frame starting when the
+  // recording's did, so the game reads the same clock the recording did.
+  clock_us = if playing { tape.note_of("clock") as integer ?? ticks() } else { ticks() };
+  shift = 0;
+  mode = if solo_first { "first" } else if solo { "fixed" } else { "flat" };
+  if playing && tape.note_of("mode", mode) != mode { println("the tape was recorded in the {tape.note_of("mode")} view, and plays in the {mode} view: it may play out otherwise"); }
+  rec = replay::recorder_new();
+  recording = (env_variable("TW_RECORD") ?? "") != "";
+  if recording {
+    rec = replay::recorder_to(env_variable("TW_RECORD") ?? "");
+    for n in [("world", start), ("seed", "{game.seed}"), ("save", save_note(saved)), ("hero", hero), ("river", river),
+              ("square", square), ("view", wanted_view), ("free", free), ("yaw", yaw_set), ("mode", mode), ("clock", "{clock_us}")] {
+      rec.note(n.0, n.1);
+    }
+    if rec.rc_why != "" { println("recording: {rec.rc_why}"); }
+  }
+  last = clock_us / 1000;
   was_at = (-1, -1);
   was_buttons = 0;
   panel_changed = false;
@@ -346,29 +398,56 @@ fn main() {
       btn = screen::buttons();
       typed_now = screen::typed();
     }
+    raw: vector<boolean> = [];
     if window_keys {
       // the view's window takes its own events here, and closed by its owner it ends the game
       raw = if solo_first { render3d::window_keys(gpu) } else { fixedview::keys(fv, if solo { nothing } else { screen::keys() }) };
       if solo && !solo_first && !fixedview::has_window(fv) { break; }
       // a first-person window beside the 2D's (F1): its keys count too
       if !solo { raw = render3d::with_keys(gpu, raw); }
+    }
+    // this frame's input and time: the hand's, or the tape's while one plays (then the hand's again)
+    if playing && !tape.next() {
+      playing = false;
+      shift = clock_us - ticks();
+    }
+    fr = replay::frame_new(ticks() + shift - clock_us);
+    if playing { fr = tape.pl_frame; }
+    else if window_keys {
+      fr.fr_keys = raw;
+      fr.fr_px = at_ptr.0;
+      fr.fr_py = at_ptr.1;
+      fr.fr_buttons = btn;
+      fr.fr_wheel = if solo { 0 } else { screen::wheel() };
+      fr.fr_typed = typed_now;
+    } else {
+      game.keys.input_tick_device();
+      fr.fr_keys = [for k in 0..replay::TAPE_KEYS { game.keys.is_key_down(k) }];
+    }
+    if recording { rec.record(fr); }
+    clock_us += fr.fr_dt;
+    now = clock_us / 1000;
+    raw = fr.fr_keys;
+    at_ptr = (fr.fr_px, fr.fr_py);
+    btn = fr.fr_buttons;
+    typed_now = fr.fr_typed;
+    if window_keys {
       if playlog::keys(plog, game.world.now, raw, K_LOG) {
         plog.console = !plog.console;
         playlog::write(plog, "clock {game.world.now}  console log {if plog.console { "on" } else { "off" }}");
       }
       fixed_was = fv.on;
       if !solo && fixedview::toggle(fv, raw) != fixed_was && !fv.on { panel_changed = true; }
-      game.keys.input_tick_from_state(if solo_first { render3d::steered(v3, game, raw) } else { render3d::keys(v3, gpu, game, raw) },
-                                      at_ptr.0 as float, at_ptr.1 as float, btn, if solo { 0 } else { screen::wheel() });
-    } else {
-      game.keys.input_tick_device();
+      game.keys.input_tick_from_state(if solo_first { render3d::steered(v3, game, raw, now) } else { render3d::keys(v3, gpu, game, raw, now) },
+                                      at_ptr.0 as float, at_ptr.1 as float, btn, fr.fr_wheel);
+    } else if playing {
+      game.keys.input_tick_from_state(raw, 0.0, 0.0, 0, 0);
     }
     if !game.typing && game::quit(game) {
       playlog::write(plog, "clock {game.world.now}  quit");
       playlog::send(plog);
       break;
     }
-    now = ticks() / 1000;
     if plog.on && now - last > SLOW_MS { playlog::write(plog, "clock {game.world.now}  slow frame: {now - last} ms"); }
     resized = !solo && (screen::width() != size.0 || screen::height() != size.1);
     if resized {
@@ -476,6 +555,7 @@ fn main() {
       report(timing, size);
     }
     last = now;
+    if playing && end_quit && !tape.more() { break; }
   }
   // Where the game was left, for looking at the same spot again: the place, the hero's cell and
   // the way the first-person view looked, as TW_WORLD, TW_HERO and TW_YAW take them.

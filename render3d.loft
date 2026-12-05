@@ -228,8 +228,9 @@ pub fn with_keys(gpu: const Gpu, raw: const vector<boolean>) -> vector<boolean> 
 
 /// The keys the game reads this frame where the view is the game's one window: steered while
 /// the view is on, and never switching it off (`keys` does that, for a view beside the 2D's).
-pub fn steered(v: View3D, g: game::Game, pressed: const vector<boolean>) -> vector<boolean> {
-  if v.on { return steer(v, g, pressed); }
+/// `now` is the game's clock (ms), as `steer` takes it.
+pub fn steered(v: View3D, g: game::Game, pressed: const vector<boolean>, now: integer) -> vector<boolean> {
+  if v.on { return steer(v, g, pressed, now); }
   track(v, pressed);
   [for k in pressed { k }]
 }
@@ -410,8 +411,9 @@ fn open(v: View3D, gpu: Gpu) -> boolean {
 
 /// The keys the 2D game reads, from the keys pressed: forward is the hero's facing, back the way
 /// behind it (the facing put back after the step, `after`), and left or right turn the hero on the
-/// spot.  Every other key passes as it is.
-pub fn steer(v: View3D, g: game::Game, keys: const vector<boolean>) -> vector<boolean> {
+/// spot.  Every other key passes as it is.  Roaming free the eye turns by the time since the last
+/// frame on the game's clock, `now` (ms) — a replayed session's, the tape's.
+pub fn steer(v: View3D, g: game::Game, keys: const vector<boolean>, now: integer) -> vector<boolean> {
   out: vector<boolean> = [];
   for k in keys { out += [k]; }
   fwd = down(keys, K_W) || down(keys, K_UP);
@@ -433,7 +435,7 @@ pub fn steer(v: View3D, g: game::Game, keys: const vector<boolean>) -> vector<bo
   if g.free {
     // roaming free: left and right turn the eye smoothly, forward and back walk the way it
     // looks; the hero faces the nearest of the four ways, which is the cell Q acts on
-    at = ticks() / 1000;
+    at = now;
     ms = at - v.steer_at;
     if ms < 0 || ms > 50 { ms = 16; }
     v.steer_at = at;
@@ -480,10 +482,10 @@ pub fn steer(v: View3D, g: game::Game, keys: const vector<boolean>) -> vector<bo
 
 /// The keys the game reads this frame, from the keys pressed: F1 switches the view (`toggle`); while
 /// it is on they are steered (`steer`), else they pass as they are.
-pub fn keys(v: View3D, gpu: Gpu, g: game::Game, pressed: const vector<boolean>) -> vector<boolean> {
+pub fn keys(v: View3D, gpu: Gpu, g: game::Game, pressed: const vector<boolean>, now: integer) -> vector<boolean> {
   was_on = v.on;
   if toggle(v, gpu, g, pressed) && was_on { v.went_off = true; }
-  if v.on { return steer(v, g, pressed); }
+  if v.on { return steer(v, g, pressed, now); }
   track(v, pressed);
   out: vector<boolean> = [];
   for k in pressed { out += [k]; }
