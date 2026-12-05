@@ -33,6 +33,7 @@
 // room on a layer over its own.
 use hex_field;
 use hex_form;
+use hex_shape;
 use hexterrain;
 use tile_world;
 use rules;
@@ -123,11 +124,8 @@ pub fn ground(q0: integer, r0: integer, w: integer, h: integer) -> Ground {
 
 // ── where things are ────────────────────────────────────────────────────────
 
-/// The direction of heading `h` (0 east, 3 north; steps of 30°).
-pub fn way(h: integer) -> (float, float) {
-  a = (hex_form::head_norm(h) as float) * PI / 6.0;
-  (cos(a), sin(a))
-}
+/// The direction of heading `h` (0 east, 3 north; steps of 30°): hex_shape's exact table.
+pub fn way(h: integer) -> (float, float) { (hex_shape::box_cos(h), hex_shape::box_sin(h)) }
 
 /// The heading of the twelve nearest the direction (x, y).
 pub fn heading_of(x: float, y: float) -> integer {
