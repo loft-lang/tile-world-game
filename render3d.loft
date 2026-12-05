@@ -1456,12 +1456,22 @@ fn line_wall(q: hex_edge::Quads, sf: const hex_edge::Surfaces, f: const hex_edge
   _ = hex_edge::wall_quads(q, sf, f, id, lo, hi, lo, hi, z.0, z.1, t, mat);
 }
 
+/// A level plane at height `z` over the outline (xs, ys) less `holes` (a court), in picture `sp`:
+/// `hex_roof`'s plane faces (`roof_plane_faces`) as quads (`hex_draw::roof_faces_quads`) — a floor,
+/// a lawn, a flat roof.
+fn plane_patches(out: vector<faces3d::Face>, sp: integer, z: float, xs: const vector<float>, ys: const vector<float>,
+                 holes: const hex_roof::RoofFaces, night: boolean) {
+  q = hex_edge::quads_new();
+  hex_draw::roof_faces_quads(q, hex_roof::roof_plane_faces(hex_roof::roof_level(z), xs, ys, holes), 1, 1, 1, hex_edge::PART_TOP);
+  quads_patches(out, q, 0, [-1, sp], night);
+}
+
 /// A patch of corners p00, p10, p11, p01 (metres) in pictures of about a tile, bilinear between
 /// them: a roof's slope, a floor.
 fn patch(out: vector<faces3d::Face>, sp: integer, p00: (float, float, float), p10: (float, float, float),
          p11: (float, float, float), p01: (float, float, float), night: boolean) {
-  du = sqrt((p10.0 - p00.0) * (p10.0 - p00.0) + (p10.1 - p00.1) * (p10.1 - p00.1) + (p10.2 - p00.2) * (p10.2 - p00.2));
-  dv = sqrt((p01.0 - p00.0) * (p01.0 - p00.0) + (p01.1 - p00.1) * (p01.1 - p00.1) + (p01.2 - p00.2) * (p01.2 - p00.2));
+  du = sqrt((p10.0 - p00.0) * (p10.0 - p00.0) + (p10.1 - p00.1) * (p10.1 - p00.1) + (p10.2 - p00.2) * (p10.2 - p00.2)) ?? 0.0;
+  dv = sqrt((p01.0 - p00.0) * (p01.0 - p00.0) + (p01.1 - p00.1) * (p01.1 - p00.1) + (p01.2 - p00.2) * (p01.2 - p00.2)) ?? 0.0;
   nu = ceil(du / TILE_M ?? 1.0) as integer;
   nv = ceil(dv / TILE_M ?? 1.0) as integer;
   if nu < 1 { nu = 1; }
@@ -1529,7 +1539,7 @@ fn house_faces(out: vector<faces3d::Face>, g: const game::Game, s: const hexscen
     if gp.kind != 3 { continue; }
     wa = (h.xs[(gp.wall + n - 1) % n ?? 0] ?? 0.0, h.ys[(gp.wall + n - 1) % n ?? 0] ?? 0.0);
     wb = (h.xs[gp.wall] ?? 0.0, h.ys[gp.wall] ?? 0.0);
-    l = sqrt((wb.0 - wa.0) * (wb.0 - wa.0) + (wb.1 - wa.1) * (wb.1 - wa.1));
+    l = sqrt((wb.0 - wa.0) * (wb.0 - wa.0) + (wb.1 - wa.1) * (wb.1 - wa.1)) ?? 0.0;
     if l < 0.001 { continue; }
     ux = (wb.0 - wa.0) / l ?? 0.0;
     uy = (wb.1 - wa.1) / l ?? 0.0;
@@ -1557,7 +1567,7 @@ fn house_faces(out: vector<faces3d::Face>, g: const game::Game, s: const hexscen
   }
   // its inner walls: a storey high, thin; a doorway through one 0.25 in from each end
   for iw in h.inner {
-    il = sqrt((iw.bx - iw.ax) * (iw.bx - iw.ax) + (iw.by - iw.ay) * (iw.by - iw.ay));
+    il = sqrt((iw.bx - iw.ax) * (iw.bx - iw.ax) + (iw.by - iw.ay) * (iw.by - iw.ay)) ?? 0.0;
     if il < 0.05 { continue; }
     ux = (iw.bx - iw.ax) / il ?? 0.0;
     uy = (iw.by - iw.ay) / il ?? 0.0;
@@ -1573,14 +1583,6 @@ fn house_faces(out: vector<faces3d::Face>, g: const game::Game, s: const hexscen
   quads_patches(out, q, from, hs, night);
   from = q.qd_n;
   // the floors between storeys, and the roof
-  cx = 0.0;
-  cy = 0.0;
-  for i in 0..n {
-    cx += h.xs[i] ?? 0.0;
-    cy += h.ys[i] ?? 0.0;
-  }
-  cx = (cx / (n as float)) ?? 0.0;
-  cy = (cy / (n as float)) ?? 0.0;
   planks = faces3d::mat_sprite(g, "bridge");
   roof = faces3d::mat_sprite(g, if storeys > 1 { "house_slate" } else { "house_roof" });
   // round a court: each corner of the house with the court's corner nearest it
@@ -1603,24 +1605,20 @@ fn house_faces(out: vector<faces3d::Face>, g: const game::Game, s: const hexscen
   }
   for st in 1..(if court || len(h.parts) == 0 { storeys } else { 1 }) {
     z = h.floor + (st as float) * s.storey;
-    for i in 0..n {
-      a = (h.xs[(i + n - 1) % n ?? 0] ?? 0.0, h.ys[(i + n - 1) % n ?? 0] ?? 0.0, z);
-      b = (h.xs[i] ?? 0.0, h.ys[i] ?? 0.0, z);
-      if court {
-        ca = ic[(i + n - 1) % n ?? 0] ?? (cx, cy);
-        cb = ic[i] ?? (cx, cy);
-        patch(out, planks, a, b, (cb.0, cb.1, z), (ca.0, ca.1, z), night);
-      } else {
-        patch(out, planks, (cx, cy, z), a, b, (cx, cy, z), night);
-      }
+    // round a court the floor is a ring: the court a hole in it
+    holes = hex_roof::roof_faces_none();
+    if court {
+      holes = hex_roof::RoofFaces { rfc_n: [4], rfc_xyz: [for k in 0..12 { if k % 3 == 0 { h.court_xs[k / 3] ?? 0.0 } else if k % 3 == 1 { h.court_ys[k / 3] ?? 0.0 } else { z } }],
+                                    rfc_seg: [0], rfc_side: [1] };
     }
+    plane_patches(out, planks, z, h.xs, h.ys, holes, night);
   }
   if !court && len(h.parts) > 0 {
     // in parts: the house and its wings, each with its floors and its own roof; the house's
     // wall over a lower wing's roof
     for pt in h.parts { part_faces(out, g, s, h, pt, walls, roof, night); }
     for rs in h.rises {
-      rl = sqrt((rs.bx - rs.ax) * (rs.bx - rs.ax) + (rs.by - rs.ay) * (rs.by - rs.ay));
+      rl = sqrt((rs.bx - rs.ax) * (rs.bx - rs.ax) + (rs.by - rs.ay) * (rs.by - rs.ay)) ?? 0.0;
       if rl < 0.001 { continue; }
       ux = (rs.bx - rs.ax) / rl ?? 0.0;
       uy = (rs.by - rs.ay) / rl ?? 0.0;
@@ -1632,15 +1630,8 @@ fn house_faces(out: vector<faces3d::Face>, g: const game::Game, s: const hexscen
   if h.roof == 1 {
     // a roof garden: flat, grass on it, a low wall round it
     lawn = faces3d::mat_sprite(g, "grass");
-    z = h.top + 0.3;
-    for i in 0..n {
-      ax = h.xs[(i + n - 1) % n ?? 0] ?? 0.0;
-      ay = h.ys[(i + n - 1) % n ?? 0] ?? 0.0;
-      bx = h.xs[i] ?? 0.0;
-      by = h.ys[i] ?? 0.0;
-      patch(out, lawn, (cx, cy, z), (ax, ay, z), (bx, by, z), (cx, cy, z), night);
-      _ = hex_draw::shell_wall_quads(q, sf, no_openings, sh, i, (h.top, h.top + 1.6), (H_WALL, H_WALL));
-    }
+    plane_patches(out, lawn, h.top + 0.3, h.xs, h.ys, hex_roof::roof_faces_none(), night);
+    for i in 0..n { _ = hex_draw::shell_wall_quads(q, sf, no_openings, sh, i, (h.top, h.top + 1.6), (H_WALL, H_WALL)); }
     quads_patches(out, q, from, hs, night);
     return;
   }
@@ -1653,13 +1644,13 @@ fn house_faces(out: vector<faces3d::Face>, g: const game::Game, s: const hexscen
       ob = (h.xs[i] ?? 0.0, h.ys[i] ?? 0.0);
       ca = ic[j] ?? oa;
       cb = ic[i] ?? ob;
-      wide = sqrt((ca.0 - oa.0) * (ca.0 - oa.0) + (ca.1 - oa.1) * (ca.1 - oa.1));
+      wide = sqrt((ca.0 - oa.0) * (ca.0 - oa.0) + (ca.1 - oa.1) * (ca.1 - oa.1)) ?? 0.0;
       zr = h.top + 0.3 * wide;
       ra = ((oa.0 + ca.0) * 0.5, (oa.1 + ca.1) * 0.5, zr);
       rb = ((ob.0 + cb.0) * 0.5, (ob.1 + cb.1) * 0.5, zr);
       patch(out, roof, (oa.0, oa.1, h.top), (ob.0, ob.1, h.top), rb, ra, night);
       patch(out, roof, ra, rb, (cb.0, cb.1, h.top), (ca.0, ca.1, h.top), night);
-      cl = sqrt((cb.0 - ca.0) * (cb.0 - ca.0) + (cb.1 - ca.1) * (cb.1 - ca.1));
+      cl = sqrt((cb.0 - ca.0) * (cb.0 - ca.0) + (cb.1 - ca.1) * (cb.1 - ca.1)) ?? 0.0;
       if cl < 0.001 { continue; }
       ux = (cb.0 - ca.0) / cl ?? 0.0;
       uy = (cb.1 - ca.1) / cl ?? 0.0;
@@ -1675,11 +1666,7 @@ fn house_faces(out: vector<faces3d::Face>, g: const game::Game, s: const hexscen
   }
   over = 0.4 + t * 0.5;
   if n != 4 {
-    z = h.top + 0.3;
-    for i in 0..n {
-      patch(out, roof, (cx, cy, z), (h.xs[(i + n - 1) % n ?? 0] ?? 0.0, h.ys[(i + n - 1) % n ?? 0] ?? 0.0, z),
-            (h.xs[i] ?? 0.0, h.ys[i] ?? 0.0, z), (cx, cy, z), night);
-    }
+    plane_patches(out, roof, h.top + 0.3, h.xs, h.ys, hex_roof::roof_faces_none(), night);
     return;
   }
   // a hipped roof: its ridge along the longer side, a rise of 0.45 times the shorter
@@ -1806,7 +1793,7 @@ fn part_faces(out: vector<faces3d::Face>, g: const game::Game, s: const hexscene
 /// What stands along a yard's side (owner, 2026-11-14): a low wall of stone, a hedge, a fence of
 /// posts and two rails, in pieces of 0.75 m at most, each on the ground under it.
 fn fence_faces(out: vector<faces3d::Face>, g: const game::Game, s: const hexscene::Scene, f: const hexscene::Fence, night: boolean) {
-  l = sqrt((f.bx - f.ax) * (f.bx - f.ax) + (f.by - f.ay) * (f.by - f.ay));
+  l = sqrt((f.bx - f.ax) * (f.bx - f.ax) + (f.by - f.ay) * (f.by - f.ay)) ?? 0.0;
   if l < 0.05 { return; }
   ux = (f.bx - f.ax) / l ?? 0.0;
   uy = (f.by - f.ay) / l ?? 0.0;
