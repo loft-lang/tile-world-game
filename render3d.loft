@@ -34,6 +34,7 @@ use hexterrain;
 use hex_field;
 use gridmesh;
 use mesh3d;
+use hex_roof;
 use frames;
 
 // A picture's side in pixels, and the atlas: SLOTS x SLOTS pictures, AT texels a side.
@@ -1655,33 +1656,36 @@ fn house_faces(out: vector<faces3d::Face>, g: const game::Game, s: const hexscen
     return;
   }
   // a hipped roof: its ridge along the longer side, a rise of 0.45 times the shorter
-  e0x = (h.xs[1] ?? 0.0) - (h.xs[0] ?? 0.0);
-  e0y = (h.ys[1] ?? 0.0) - (h.ys[0] ?? 0.0);
-  e1x = (h.xs[2] ?? 0.0) - (h.xs[1] ?? 0.0);
-  e1y = (h.ys[2] ?? 0.0) - (h.ys[1] ?? 0.0);
-  l0 = sqrt(e0x * e0x + e0y * e0y);
-  l1 = sqrt(e1x * e1x + e1y * e1y);
-  long_x = if l0 >= l1 { (e0x / l0) ?? 1.0 } else { (e1x / l1) ?? 1.0 };
-  long_y = if l0 >= l1 { (e0y / l0) ?? 0.0 } else { (e1y / l1) ?? 0.0 };
-  la = if l0 >= l1 { l0 } else { l1 };
+  hip_patches(out, roof, [for i in 0..4 { (h.xs[i] ?? 0.0, h.ys[i] ?? 0.0) }], over, h.top, 0.45, night);
+}
+
+// The hipped roof over the four corners `c` (a rectangle), reaching `over` out past them, its eaves
+// at `eaves` and its ridge along the longer side, rising `rise` times the shorter: `hex_roof`'s
+// (`roof_hip_fit`, `roof_hip_faces`), each face in pictures of about a tile from its eaves up.
+fn hip_patches(out: vector<faces3d::Face>, sp: integer, c: const vector<(float, float)>, over: float, eaves: float,
+               rise: float, night: boolean) {
+  cx = ((c[0]!.0 + c[1]!.0 + c[2]!.0 + c[3]!.0) * 0.25);
+  cy = ((c[0]!.1 + c[1]!.1 + c[2]!.1 + c[3]!.1) * 0.25);
+  e0 = (c[1]!.0 - c[0]!.0, c[1]!.1 - c[0]!.1);
+  e1 = (c[2]!.0 - c[1]!.0, c[2]!.1 - c[1]!.1);
+  l0 = sqrt(e0.0 * e0.0 + e0.1 * e0.1);
+  l1 = sqrt(e1.0 * e1.0 + e1.1 * e1.1);
+  // the long side's direction and half, the short side's half, each reaching `over` further
+  u = if l0 >= l1 { ((e0.0 / l0) ?? 1.0, (e0.1 / l0) ?? 0.0) } else { ((e1.0 / l1) ?? 1.0, (e1.1 / l1) ?? 0.0) };
   lb = if l0 >= l1 { l1 } else { l0 };
-  ha = la * 0.5 + over;
+  la = if l0 >= l1 { l0 } else { l1 };
   hb = lb * 0.5 + over;
-  rise = 0.45 * lb;
-  ridge = if ha > hb { ha - hb } else { 0.0 };
-  // the short axis, square to the long one
-  sx = -long_y;
-  sy = long_x;
-  c1 = (cx - long_x * ha - sx * hb, cy - long_y * ha - sy * hb, h.top);
-  c2 = (cx + long_x * ha - sx * hb, cy + long_y * ha - sy * hb, h.top);
-  c3 = (cx + long_x * ha + sx * hb, cy + long_y * ha + sy * hb, h.top);
-  c4 = (cx - long_x * ha + sx * hb, cy - long_y * ha + sy * hb, h.top);
-  r1 = (cx - long_x * ridge, cy - long_y * ridge, h.top + rise);
-  r2 = (cx + long_x * ridge, cy + long_y * ridge, h.top + rise);
-  patch(out, roof, c1, c2, r2, r1, night);
-  patch(out, roof, c3, c4, r1, r2, night);
-  patch(out, roof, c2, c3, r2, r2, night);
-  patch(out, roof, c4, c1, r1, r1, night);
+  fit = hex_roof::roof_hip_fit(cx, cy, u.0, u.1, la * 0.5 + over, hb, eaves, (rise * lb / hb) ?? 0.0);
+  f = hex_roof::roof_hip_faces(fit, eaves);
+  for k in 0..len(f) / 12 {
+    p: vector<(float, float, float)> = [for m in 0..4 { (f[k * 12 + m * 3] ?? 0.0, f[k * 12 + m * 3 + 1] ?? 0.0, f[k * 12 + m * 3 + 2] ?? 0.0) }];
+    // from its eaves: the corner whose next one is at the eaves too comes first
+    at = 0;
+    for m in 0..4 {
+      if (p[m]!.2 - eaves) * (p[m]!.2 - eaves) < 0.000001 && (p[(m + 1) % 4]!.2 - eaves) * (p[(m + 1) % 4]!.2 - eaves) < 0.000001 { at = m; }
+    }
+    patch(out, sp, p[at]!, p[(at + 1) % 4]!, p[(at + 2) % 4]!, p[(at + 3) % 4]!, night);
+  }
 }
 
 /// A part of a house (owner, 2026-11-14): its floors between storeys, and its roof — pitched and
@@ -1723,8 +1727,12 @@ fn part_faces(out: vector<faces3d::Face>, g: const game::Game, s: const hexscene
   sx = -ly;
   sy = lx;
   attic = pt.roof == 3;
-  rise = if attic { 0.9 * hb } else { 0.45 * lb };
-  ridge = if attic { ha } else if ha > hb { ha - hb } else { 0.0 };
+  if !attic {
+    hip_patches(out, roof, c, over, pt.top, 0.45, night);
+    return;
+  }
+  rise = 0.9 * hb;
+  ridge = ha;
   c1 = (cx - lx * ha - sx * hb, cy - ly * ha - sy * hb, pt.top);
   c2 = (cx + lx * ha - sx * hb, cy + ly * ha - sy * hb, pt.top);
   c3 = (cx + lx * ha + sx * hb, cy + ly * ha + sy * hb, pt.top);
@@ -1733,11 +1741,6 @@ fn part_faces(out: vector<faces3d::Face>, g: const game::Game, s: const hexscene
   r2 = (cx + lx * ridge, cy + ly * ridge, pt.top + rise);
   patch(out, roof, c1, c2, r2, r1, night);
   patch(out, roof, c3, c4, r1, r2, night);
-  if !attic {
-    patch(out, roof, c2, c3, r2, r2, night);
-    patch(out, roof, c4, c1, r1, r1, night);
-    return;
-  }
   // the gables, on the end walls
   for e in [-1.0, 1.0] {
     gx = cx + lx * la * 0.5 * e;
@@ -1805,10 +1808,12 @@ fn canopy_faces(out: vector<faces3d::Face>, g: const game::Game, c: const hexsce
   r = c.size * 0.5 + 0.3;
   top = (c.x, c.y, c.z + 1.5);
   cs = [(c.x - r, c.y - r, c.z), (c.x + r, c.y - r, c.z), (c.x + r, c.y + r, c.z), (c.x - r, c.y + r, c.z)];
+  half = c.size * 0.5;
+  hip_patches(out, roof, [(c.x - half, c.y - half), (c.x + half, c.y - half), (c.x + half, c.y + half), (c.x - half, c.y + half)],
+              0.3, c.z, (1.5 / c.size) ?? 0.0, night);
   for i in 0..4 {
     a = cs[i] ?? top;
     b = cs[(i + 1) % 4 ?? 0] ?? top;
-    patch(out, roof, a, b, top, top, night);
     wall_piece(out, wood, a.0, a.1, (b.0 - a.0) / (2.0 * r), (b.1 - a.1) / (2.0 * r), 0.3, 2.0 * r - 0.3, c.z - 0.25, c.z, 0.2, night);
   }
 }
