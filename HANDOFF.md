@@ -405,7 +405,7 @@ Everything is committed and pushed (`main` @ the commit adding this section).  3
 (`loft --native --lib libs checks/view3d.loft`) and the sheet check
 (`cd tools && loft --lib ../libs sheet.loft check`) pass.
 
-**On the new machine.**  Clone, `./fetch-libs.sh`, build loft (`~/workspace/loft`, `make components`
+**On the new machine.**  Clone, `loft install`, copy the newer libraries into `libs/` (§ Where the work is), build loft (`~/workspace/loft`, `make components`
 for the play server's `net`), then `./play-web.sh` and play at http://localhost:8080/orbury.  The
 session's own notes (Claude's memory) live on the old machine under `~/.claude/projects/` and do
 not come along; what they held is here.  **Push** with gh's credentials (plain `git push` has none):
@@ -474,7 +474,7 @@ then the rat's leap.  Tests: `loft --lib libs --tests tests`, `checks/game.loft`
 | What | Where | State |
 |---|---|---|
 | The game | `~/workspace/tile-world-game`, hosted at [loft-lang/tile-world-game](https://github.com/loft-lang/tile-world-game) (public, `origin`) | `main` is the game; push there |
-| Game libraries | `./fetch-libs.sh` → `libs/` (git-ignored) | every library from `main` |
+| Game libraries | `loft.toml` / `loft.lock` → the registry (`loft install`); `libs/` (git-ignored) the copies newer than it, read with `--lib libs` | the registry's releases, `libs/` as listed under § Where the work is |
 | loft branch | `~/workspace/loft2`, branch `tuxedo-pln204-int32` @ `72602f4b6` | = `main` (ec098768e) + one commit, the loft#2222 fix; force-pushed, no PR yet.  Use its RELEASE build (`target/release/loft`) for the game: an older loft stalls in `parse` on `input` → `graphics` → `mesh3d` |
 
 **2026-11-07: the toolchain moved.**  `~/workspace/loft2` is gone; the game builds with
@@ -488,8 +488,8 @@ pair was renamed (`each_*`, `loop_*` and the like) — keep new loop names uniqu
 **2026-11-07: the play log over a WebSocket** (`playlog.loft`, `tools/playserver.loft`,
 `./play-web.sh`, `checks/playlog.sh`) uses `web` and `server` from loft-libs-net `main` (0.5.0,
 0.7.6).  Their natives are loft's `net` component: run `make components` in `~/workspace/loft`
-first (it writes `target/components/libloft_net.dylib`), and re-run `./fetch-libs.sh` if a
-`libs/web/native-auto` from before that is left — a stale one fails to link the WebSocket client.
+first (it writes `target/components/libloft_net.dylib`), and remove a
+`libs/web/native-auto` from before that if one is left — a stale one fails to link the WebSocket client.
 Found on the way: a WebSocket server and a `web` client in ONE process never connect (the server
 sees the client connect, the client never sees it open, and retries) — across two processes they
 do at once; so the check runs the server and the client as two.  The `Server` side of `run` has no
