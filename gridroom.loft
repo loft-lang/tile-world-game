@@ -517,7 +517,7 @@ fn set_down(g: Ground, rm: Room, id: integer, x: float, y: float, ops: vector<Op
     }
   }
   for i in 0..len(rm.openings) {
-    o = rm.openings[i]!;
+    o = &rm.openings[i]!;
     o.heading = room_heading(rm, o.dx, o.dy);
     d = tile_centre(rm, (o.x + o.dx) as float, (o.y + o.dy) as float);
     (hq, hr) = hexterrain::cell_near(d.0, d.1);

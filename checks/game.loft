@@ -333,7 +333,9 @@ fn test_floor_text_is_walked_over() {
   bare = frame(g);
   g.file.labels = labels;
   assert(changed(with, bare) > 0, "the text shows");
+  // Walked north, the hero shows its back: both of its pictures go.
   g.look.hero = -1;
+  g.look.hero_back = -1;
   assert(changed(with, frame(g)) > 0, "the hero is drawn over it");
 }
 
@@ -557,7 +559,7 @@ fn test_the_alchemist_takes_from_the_sack() {
   if !m { assert(false, "the game loads"); return; }
   g = m;
   assert(game::start_world(g, "the_herb_patch"), "the herb patch opens");
-  w = g.world;
+  w = &g.world;
   rules::put_hero(w, 7, 10, 0);
   w.face_x = -1;
   w.face_y = 0;

@@ -588,7 +588,7 @@ pub fn cards_of(v: View3D, g: const game::Game, ms: integer, cx: integer, cy: in
   for e in w.enemies {
     if e.away || e.z < z0 || e.z > z1 { continue; }
     if !v.seen[e.id] { v.seen += [Seen { id: e.id, x: e.x as float, y: e.y as float }]; }
-    at = v.seen[e.id]!;
+    at = &v.seen[e.id]!;
     ex = e.x as float;
     ey = e.y as float;
     // Gone far in one go (a door, a fall): there at once.
@@ -1062,7 +1062,7 @@ fn hex_build(v: View3D, gl: Gl, g: const game::Game) {
   relight = !first && night != v.hex_night;
   v.hex_night = night;
   hex_ready(v, s);
-  f = v.hex_field[0]!;
+  f = &v.hex_field[0]!;
   inputs = if first { gridmesh::all_inputs(f, 1) } else { gridmesh::collect_dirty_inputs(f, 1) };
   if len(inputs) == 0 && !relight { return; }
   kinds = hex_kinds(g);
@@ -1135,7 +1135,7 @@ fn hex_draw(v: View3D, gl: Gl, ex: float, ez: float, fogd: float) {
     d = sqrt(dx * dx + dz * dz);
     if d - grp.radius > reach { continue; }
     if dx * fx + dz * fz < -grp.radius { continue; }
-    buf = gl.hex[grp.slot]!;
+    buf = &gl.hex[grp.slot]!;
     cnt = buf.floats() / 8 ?? 0;
     if cnt > 0 {
       gl.dev.vertices(buf);

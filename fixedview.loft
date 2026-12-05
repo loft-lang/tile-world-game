@@ -857,7 +857,7 @@ fn put_tile(v: FixedView, g: const game::Game, tx: integer, ty: integer, faces: 
   key = key_of(tx, ty);
   e_tile(v, key, faces);
   flames = moving(v, g, tx, ty);
-  t = v.tiles[key];
+  t = &v.tiles[key];
   if t {
     t.faces = faces;
     t.flames = flames;

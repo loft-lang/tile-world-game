@@ -472,7 +472,7 @@ pub fn sound(g: Game, name: text, volume: float = 0.8) {
     if at - g.step_heard < PACE_MS { return; }
     g.step_heard = at;
   }
-  sd = g.sounds[name];
+  sd = &g.sounds[name];
   if !sd { return; }
   n = len(sd.sd_clips);
   if n == 0 { return; }
@@ -740,7 +740,7 @@ fn load_town(g: Game) -> boolean {
 // The river worked out anew (water.loft): its bed is the ground's bed and the pools in it, kept
 // as it is; water comes in at the bed's west end at `g.river` and leaves at its east end.
 fn run_river(g: Game) {
-  gr = g.fplay.ground;
+  gr = &g.fplay.ground;
   q0 = hex_field::hexset_q0(gr.fixed);
   r0 = hex_field::hexset_r0(gr.fixed);
   w = hex_field::hexset_w(gr.fixed);
@@ -1843,7 +1843,7 @@ pub fn editor_panel(g: Game, u: ui::Ui, width: float) -> boolean {
   for wd in g.words {
     has = picked && g.file.intent.rooms[g.room_pick]!.words.contains(wd.name);
     if ui::button(u, "word_{wd.name}", x + 4.0, wy, 112.0, 12.0, if has { "*{wd.name}" } else { wd.name }) && picked {
-      r = g.file.intent.rooms[g.room_pick]!;
+      r = &g.file.intent.rooms[g.room_pick]!;
       if has {
         kept: vector<text> = [];
         for w in r.words { if w != wd.name { kept += [w]; } }
@@ -2101,7 +2101,7 @@ pub fn move(g: Game, dx: integer, dy: integer, pull: boolean) {
   // In a town on the new rules, out of a house by its door: onto the ground before it.  The
   // square map's own outdoors is not stepped on — what stands there is not on the ground yet.
   if !pull && on_town(g) && town_out(g, dx, dy) { return; }
-  w = g.world;
+  w = &g.world;
   z = w.hero_z;
   // What the move will act on: the thing ahead for a push, the thing behind for a pull.
   thing = if pull {
@@ -2566,16 +2566,16 @@ pub fn update(g: Game, ms: integer, now: integer) -> boolean {
     return update_play(g, ms, now);
   }
   g.world.log_on = true;
-  w = g.world;
+  old = g.world;
   was = "{hero_state(g)}";
-  struck = w.struck;
-  parries = w.parries;
-  blocks = w.blocks;
-  misses = w.misses;
+  struck = old.struck;
+  parries = old.parries;
+  blocks = old.blocks;
+  misses = old.misses;
   changed = update_play(g, ms, now);
   // The place may have changed: its world is another, logging too.
   g.world.log_on = true;
-  w = g.world;
+  w = &g.world;
   for line in w.log { g.log += [line]; }
   w.log = [];
   state = hero_state(g);
@@ -2968,7 +2968,7 @@ fn cross_y(g: Game, pulling: boolean) {
 
 // Q let go with no step: the small item taken (heard picked up), or the held one put down.
 fn take(g: Game) {
-  w = g.world;
+  w = &g.world;
   drunk = w.drunk;
   step = rules::take(w);
   if step == rules::Step.Took || step == rules::Step.Swapped {
