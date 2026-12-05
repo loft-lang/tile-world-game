@@ -895,7 +895,7 @@ pub fn hex_faces(v: View3D, g: const game::Game, night: boolean, keys: vector<in
 pub fn hex_pieces(v: View3D, g: const game::Game, night: boolean, kinds: vector<integer>) -> vector<vector<faces3d::Face>> {
   out: vector<vector<faces3d::Face>> = [];
   if !hex_loaded(v, g) { return out; }
-  s = v.hex[0]!;
+  s = &v.hex[0]!;
   hex_ready(v, s);
   pics = hex_kinds(g);
   f = v.hex_field[0]!;
@@ -939,7 +939,7 @@ pub fn hex_shards(v: View3D, shift: integer) {
 pub fn hex_piece_spots(v: View3D, g: const game::Game, kinds: vector<i64>) -> vector<single> {
   out: vector<single> = [];
   if !hex_loaded(v, g) { return out; }
-  s = v.hex[0]!;
+  s = &v.hex[0]!;
   hex_ready(v, s);
   f = v.hex_field[0]!;
   for b in f.buckets {
@@ -977,7 +977,7 @@ pub fn hex_piece_spots(v: View3D, g: const game::Game, kinds: vector<i64>) -> ve
 pub fn hex_piece(v: View3D, g: const game::Game, night: boolean, at: integer) -> vector<faces3d::Face> {
   fs: vector<faces3d::Face> = [];
   if !hex_loaded(v, g) || at < 0 { return fs; }
-  s = v.hex[0]!;
+  s = &v.hex[0]!;
   hex_ready(v, s);
   f = v.hex_field[0]!;
   i = 0;
