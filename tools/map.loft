@@ -6,7 +6,6 @@
 // PLACE is a file in levels/ (without `.json`); SCALE, the picture's pixels per pixel (2).
 use tile_world;
 use tiles;
-use camera;
 use game;
 use frames;
 
@@ -23,7 +22,7 @@ fn main() {
   if !m { println("the game does not load"); exit(1); }
   g = m;
   if !game::start_world(g, place) { println("no place {place} in levels/"); exit(1); }
-  b = camera::bounds(g.world.w);
+  b = tile_world::stamp_box(g.world.w);
   top = 0;
   for z in tile_world::layers(g.world.w) { if z > top { top = z; } }
   ts = g.look.tile_size;

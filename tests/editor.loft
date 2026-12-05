@@ -185,7 +185,7 @@ fn test_a_played_copy_leaves_the_level() {
 // moves when the hero passes cell 10 (two from its right edge) and stops at 27; a level as
 // wide as the view never moves.  Rooms of 13 count from the level's edge, both ways.
 fn test_camera() {
-  b = camera::bounds(first_climb().level.w);
+  b = tile_world::stamp_box(first_climb().level.w);
   assert(b.0 == 0 && b.1 == 0 && b.2 == 12 && b.3 == 8, "bounds {b.0} {b.1} {b.2} {b.3}");
   assert(camera::follow(0, 10, 13, 0, 39) == 0, "inside the margin");
   assert(camera::follow(0, 11, 13, 0, 39) == 1, "one cell past it");

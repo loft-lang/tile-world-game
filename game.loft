@@ -717,7 +717,7 @@ fn load_town(g: Game) -> boolean {
     exits += [FieldExit { q: q, r: r, door: i, x: d.x, y: d.y, z: d.z }];
   }
   down = rules::terrain_id(g.kinds, "stairs_down");
-  area = camera::bounds(g.world.w);
+  area = tile_world::stamp_box(g.world.w);
   for z in 0..4 {
     for y in area.1..area.3 + 1 {
       for x in area.0..area.2 + 1 {
@@ -1279,7 +1279,7 @@ fn travel(g: Game, to: text, there: text, home: boolean) -> boolean {
   g.asking_back = false;
   g.just_back = false;
   g.note = "";
-  g.area = camera::bounds(g.world.w);
+  g.area = tile_world::stamp_box(g.world.w);
   g.cam_x = g.area.0;
   g.cam_y = g.area.1;
   aim(g);
@@ -1457,7 +1457,7 @@ pub fn load_files(g: Game, files: const vector<(text, text)>) -> boolean {
   g.motion = motion::still();
   g.movers = [];
   g.note = "";
-  g.area = camera::bounds(g.world.w);
+  g.area = tile_world::stamp_box(g.world.w);
   g.cam_x = g.area.0;
   g.cam_y = g.area.1;
   aim(g);
@@ -1927,7 +1927,7 @@ pub fn restart(g: Game) {
     g.world = g.file.level;
     rules::put_hero(g.world, g.file.start_x, g.file.start_y, g.file.start_z);
   }
-  g.area = camera::bounds(g.world.w);
+  g.area = tile_world::stamp_box(g.world.w);
   g.cam_x = g.area.0;
   g.cam_y = g.area.1;
   aim(g);
@@ -2283,7 +2283,7 @@ fn back_to_place(g: Game, name: text) {
   if !g.in_world || name == g.place || name == "" { return; }
   stash(g);
   _ = open_place(g, name);
-  g.area = camera::bounds(g.saved.w);
+  g.area = tile_world::stamp_box(g.saved.w);
   g.cam_x = g.area.0;
   g.cam_y = g.area.1;
 }
