@@ -14,7 +14,9 @@ walk round and onto it, and what is still owed.
   to wait before committing library changes:
   - hex_roof 0.1.13: `roof_plane_faces` subtracts holes side by side; a non-convex outline is cut
     into convex pieces; ROOF_FLAT/NONE/NEAR are relative; `roof_level(z)` and `roof_faces_none()`,
-    the constructors the game, hex_draw and hex_ground each wrote out (both floor hex_roof 0.1.13).
+    the constructors the game, hex_draw and hex_ground each wrote out (both floor hex_roof 0.1.13);
+    `roof_ridge_faces` takes a convex outline whole, so a slope nothing crosses is one face (it was
+    cut into ear triangles first).
   - hex_ground 0.1.6: uses those constructors.
   - hex_edge 0.2.13: `quads_compose` free of float noise; `quads_place` (tests/12-place.loft is
     new).
@@ -25,6 +27,8 @@ walk round and onto it, and what is still owed.
     walls between rings take openings and materials as any shell wall; `shell_outline`.  The castle
     and the hoverbike draw through them (faces identical to before, all 33,121 compared).  Owed:
     the hex library's other walls (cells, outlines) run on into a round structure the same way.
+    `shell_of_middle`, a shell whose outline runs down its walls' middle (Orbury's houses); a corner
+    where two walls run on in one line keeps its sides (it lay half a wall out).
 
   All seven libraries pass the four modes.  The game's `libs/` is git-ignored and holds copies
   identical to that worktree.  **A fresh clone of the game does not build the hoverbike** until

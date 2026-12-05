@@ -35,6 +35,7 @@ use hex_field;
 use gridmesh;
 use mesh3d;
 use hex_roof;
+use hex_way;
 use hex_draw;
 use hex_edge;
 use frames;
@@ -1447,13 +1448,22 @@ fn line_param(sf: const hex_edge::Surfaces, id: integer, ax: float, ay: float, u
 
 /// A straight wall `t` thick, centred on surface `id` of the line through (ax, ay) along (ux, uy)
 /// (`line_surf`), from `along.0` to `along.1` on it and from `z.0` up to `z.1`, square at its ends:
-/// `hex_edge::wall_quads`, the openings `f` holds on the surface left out, of material `mat`.
+/// `hex_edge::wall_quads`, the openings `f` holds on the surface left out, of material `mat`.  With
+/// `tops` — (distance along, height) pairs in order — its top follows them instead of `z.1`.
 fn line_wall(q: hex_edge::Quads, sf: const hex_edge::Surfaces, f: const hex_edge::Features, id: integer, ax: float, ay: float,
-             ux: float, uy: float, along: (float, float), z: (float, float), t: float, mat: integer) {
+             ux: float, uy: float, along: (float, float), z: (float, float), t: float, mat: integer,
+             tops: const vector<float> = []) {
   a = line_param(sf, id, ax, ay, ux, uy, along.0);
   b = line_param(sf, id, ax, ay, ux, uy, along.1);
   (lo, hi) = if a < b { (a, b) } else { (b, a) };
-  _ = hex_edge::wall_quads(q, sf, f, id, lo, hi, lo, hi, z.0, z.1, t, mat);
+  m = len(tops) / 2;
+  ts: vector<float> = [];
+  for k in 0..m {
+    // in the surface's measure, in its order
+    kk = if a < b { k } else { m - 1 - k };
+    ts += [line_param(sf, id, ax, ay, ux, uy, tops[kk * 2] ?? 0.0), tops[kk * 2 + 1] ?? 0.0];
+  }
+  _ = hex_edge::wall_quads(q, sf, f, id, lo, hi, lo, hi, z.0, z.1, t, mat, ts);
 }
 
 /// A level plane at height `z` over the outline (xs, ys) less `holes` (a court), in picture `sp`:
@@ -1710,16 +1720,16 @@ fn part_faces(out: vector<faces3d::Face>, g: const game::Game, s: const hexscene
   if len(pt.xs) < 4 { return; }
   c: vector<(float, float)> = [for i in 0..4 { (pt.xs[i] ?? 0.0, pt.ys[i] ?? 0.0) }];
   planks = faces3d::mat_sprite(g, "bridge");
+  pxs = [for k in 0..4 { c[k]!.0 }];
+  pys = [for k in 0..4 { c[k]!.1 }];
   st = 1;
   while h.floor + (st as float) * s.storey < pt.top - 0.1 {
-    z = h.floor + (st as float) * s.storey;
-    patch(out, planks, (c[0]!.0, c[0]!.1, z), (c[1]!.0, c[1]!.1, z), (c[2]!.0, c[2]!.1, z), (c[3]!.0, c[3]!.1, z), night);
+    plane_patches(out, planks, h.floor + (st as float) * s.storey, pxs, pys, hex_roof::roof_faces_none(), night);
     st += 1;
   }
   if pt.roof == 1 || pt.roof == 2 || pt.roof == 4 {
     sp = faces3d::mat_sprite(g, if pt.roof == 1 { "grass" } else { "paving" });
-    z = pt.top + (if pt.roof == 4 { 0.05 } else { 0.3 });
-    patch(out, sp, (c[0]!.0, c[0]!.1, z), (c[1]!.0, c[1]!.1, z), (c[2]!.0, c[2]!.1, z), (c[3]!.0, c[3]!.1, z), night);
+    plane_patches(out, sp, pt.top + (if pt.roof == 4 { 0.05 } else { 0.3 }), pxs, pys, hex_roof::roof_faces_none(), night);
     return;
   }
   // its long axis and its short one, from its middle
@@ -1751,18 +1761,25 @@ fn part_faces(out: vector<faces3d::Face>, g: const game::Game, s: const hexscene
   c2 = (cx + lx * ha - sx * hb, cy + ly * ha - sy * hb, pt.top);
   c3 = (cx + lx * ha + sx * hb, cy + ly * ha + sy * hb, pt.top);
   c4 = (cx - lx * ha + sx * hb, cy - ly * ha + sy * hb, pt.top);
-  r1 = (cx - lx * ridge, cy - ly * ridge, pt.top + rise);
-  r2 = (cx + lx * ridge, cy + ly * ridge, pt.top + rise);
-  patch(out, roof, c1, c2, r2, r1, night);
-  patch(out, roof, c3, c4, r1, r2, night);
-  // the gables, on the end walls
+  // its roof a ridge along it, over its eaves all round (`hex_roof::roof_ridge_faces`)
+  ridge_way = hex_way::track_new();
+  hex_way::track_straight(ridge_way, cx - lx * ridge, cy - ly * ridge, cx + lx * ridge, cy + ly * ridge);
+  rq = hex_edge::quads_new();
+  hex_draw::roof_faces_quads(rq, hex_roof::roof_ridge_faces(ridge_way, pt.top + rise, (rise / hb) ?? 0.0, [c1.0, c2.0, c3.0, c4.0],
+                                                            [c1.1, c2.1, c3.1, c4.1]), 1, 1, 1, hex_edge::PART_TOP);
+  quads_patches(out, rq, 0, [-1, roof], night);
+  // the gables, the end walls carried up under it, as far below it as the walls along it are
+  sf = hex_edge::surfaces_new();
+  none = hex_edge::features_new();
+  gq = hex_edge::quads_new();
+  peak = pt.top + rise * (lb * 0.5) / hb ?? pt.top;
   for e in [-1.0, 1.0] {
-    gx = cx + lx * la * 0.5 * e;
-    gy = cy + ly * la * 0.5 * e;
-    peak = pt.top + rise * (lb * 0.5) / hb ?? pt.top;
-    patch(out, walls, (gx - sx * lb * 0.5, gy - sy * lb * 0.5, pt.top), (gx + sx * lb * 0.5, gy + sy * lb * 0.5, pt.top),
-          (gx, gy, peak), (gx, gy, peak), night);
+    gx = cx + lx * la * 0.5 * e - sx * lb * 0.5;
+    gy = cy + ly * la * 0.5 * e - sy * lb * 0.5;
+    line_wall(gq, sf, none, line_surf(sf, gx, gy, sx, sy), gx, gy, sx, sy, (0.0, lb), (pt.top, peak), s.wall, 1,
+              [0.0, pt.top, lb * 0.5, peak, lb, pt.top]);
   }
+  quads_patches(out, gq, 0, [-1, walls], night);
   // the dormers: an upright front standing out of each slope, cheeks to the roof, a lid back to it
   for d in pt.dormers {
     for e in [-1.0, 1.0] {
