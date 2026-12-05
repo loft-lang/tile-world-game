@@ -80,43 +80,24 @@ pub fn from_text(raw: text) -> HexTemplate {
   rows: vector<text> = [];
   rv = doc.field("rows");
   for i in 0..rv.len() { rows += [rv.item(i).as_text()]; }
-  // the middle cell: the cell character nearest the middle of them all
-  sum_l = 0;
-  sum_c = 0;
-  n = 0;
-  for li in 0..len(rows) {
-    ci = 0;
-    for c in rows[li] ?? "" {
-      for o in lg.sl_cells {
-        if o == c {
-          sum_l += li;
-          sum_c += ci;
-          n += 1;
-        }
-      }
-      ci += 1;
-    }
-  }
+  // the middle cell: the cell nearest the middle of them all (`hex_place::cells_middle`), its
+  // place in the text from the first cell's — two columns a lattice step, two lines a row
   line = 0;
   col = 0;
-  near = -1;
+  found = false;
   for li in 0..len(rows) {
     ci = 0;
     for c in rows[li] ?? "" {
-      for o in lg.sl_cells {
-        if o != c { continue; }
-        // lines are half a row and columns a quarter of a cell: weigh them so
-        d = 4 * (li * n - sum_l) * (li * n - sum_l) + (ci * n - sum_c) * (ci * n - sum_c);
-        if near < 0 || d < near {
-          near = d;
-          line = li;
-          col = ci;
-        }
+      if !found && lg.sl_cells.find("{c}") != null {
+        found = true;
+        line = li;
+        col = ci;
       }
       ci += 1;
     }
   }
-  got = hex_place::stencil_read(rows, lg, line, col);
+  (mq, mr) = hex_place::cells_middle(hex_place::stencil_read(rows, lg, line, col).sr_stencil.sn_cells);
+  got = hex_place::stencil_read(rows, lg, line - 2 * mr, col + 2 * hex_field::lattice_k(mq, mr));
   for e in got.sr_errors { errors += [e]; }
   st = got.sr_stencil;
   // an edge of the template with nothing marked on it is its outer wall

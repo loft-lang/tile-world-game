@@ -1023,7 +1023,8 @@ heading's direction (`gridroom::way`) is `hex_shape`'s exact table (`box_cos`, `
 JSON string (`levels::quoted`, `talk`'s) is the standard library's `json_string`; the hex town's
 point in an outline, its paving and the hill a house faces are `hex_ground`'s `sides_inside`,
 `ground_lay` and `ground_height_at`; the house review's is `sides_inside` too; a level's box of
-cells (`camera::bounds`) is `tile_world::stamp_box`.  Goes red when: `tools/hextown.loft level` no longer writes
+cells (`camera::bounds`) is `tile_world::stamp_box`; a hex template's middle cell is
+`hex_place::cells_middle`'s.  Goes red when: `tools/hextown.loft level` no longer writes
 `levels/orbury.hex.json` byte for byte, or the town's face list differs.
 
 ### Move 3 — the square world as faces, beside `tile_world` (M)
