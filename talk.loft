@@ -249,16 +249,8 @@ pub fn from_json(v: const JsonValue) -> vector<Talk> {
   out
 }
 
-// A JSON string literal of `s`.
-fn quoted(s: text) -> text {
-  out = "\"";
-  for c in s {
-    if c == '"' { out += "\\\""; }
-    else if c == '\\' { out += "\\\\"; }
-    else { out += "{c}"; }
-  }
-  out + "\""
-}
+// A JSON string literal of `s` (the stdlib's: `json_string`, `to_json`).
+fn quoted(s: text) -> text { json_string(s).to_json() }
 
 // A `bump` as the file writes it: the one line's id, or a map by figure.
 fn bumps_json(t: const Talk, bs: const vector<Bump>) -> text {
