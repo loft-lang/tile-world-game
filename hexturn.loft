@@ -33,23 +33,10 @@ pub fn turn(cells: hex_field::HexSet, pq: integer, pr: integer, steps: integer,
 /// The cell whose centre is at doubled coordinates (k, m) (`hex_field::lattice_to_cell`).
 pub fn cell_at(k: integer, m: integer) -> (integer, integer) { hex_field::lattice_to_cell(k, m) }
 
-/// The structure's cell nearest its middle: a pivot to turn it about when none is given.
-pub fn middle(cells: hex_field::HexSet) -> (integer, integer) { hex_place::cells_middle(cells) }
-
 /// A structure as the editor holds it: its cells and the doors and windows marked on its edges.
 pub struct Data {
   pub cells: hex_field::HexSet,
   pub marks: hex_field::EdgeSet
-}
-
-// @FR-HO-Place: an opening at a point marks the nearest wall's edges within half its width
-/// Mark an opening of `kind` at the point (x, y) (world units) on the structure's nearest wall
-/// (`hex_draw::cells_place_opening`).  For several openings on one structure, build its walls
-/// once (`hex_draw::cells_built`) and place each on them, as hexhouse.loft does.
-pub fn place(d: Data, kind: integer, x: float, y: float, hint: integer = -1,
-             sz: hexwalls::Sizes = hexwalls::default_sizes()) -> boolean {
-  hex_draw::cells_place_opening(hex_draw::cells_built(d.cells, hexwalls::WALL, hint), d.marks, kind, x, y,
-                                hexwalls::open_sizes(sz))
 }
 
 // @FR-HO-Turn60, @FR-HO-Turn30: the openings carried through a turn

@@ -56,10 +56,6 @@ pub struct VehicleBuilt {
   pub vb_at: hex_edge::Frame
 }
 
-fn num(v: const JsonValue, default: float) -> float {
-  if v.kind() == "JInteger" || v.kind() == "JNumber" { v.as_number() } else { default }
-}
-
 fn level(z: float) -> hex_roof::RoofFit {
   hex_roof::RoofFit { rf_kind: hex_roof::ROOF_PLANE, rf_x: 0.0, rf_y: 0.0, rf_z: z, rf_slope: 0.0, rf_res: 0.0 }
 }
@@ -74,14 +70,14 @@ fn no_holes() -> hex_roof::RoofFaces {
 fn chain(v: const JsonValue, s: float) -> (vector<float>, vector<float>, text) {
   xs: vector<float> = [];
   ys: vector<float> = [];
-  x = num(v.field("start").item(0), 0.0) * s;
-  y = num(v.field("start").item(1), 0.0) * s;
+  x = (v.field("start").item(0).as_number() ?? 0.0) * s;
+  y = (v.field("start").item(1).as_number() ?? 0.0) * s;
   sides = v.field("sides");
   if sides.len() < 3 { return (xs, ys, "an outline has fewer than three sides"); }
   run = 0.0;
   for i in 0..sides.len() {
-    h = num(sides.item(i).item(0), -1.0);
-    l = num(sides.item(i).item(1), 0.0) * s;
+    h = sides.item(i).item(0).as_number() ?? -1.0;
+    l = (sides.item(i).item(1).as_number() ?? 0.0) * s;
     if !hex_draw::ring_heading_ok(h) { return (xs, ys, "side {i} runs at {h}°, not a multiple of 30°"); }
     if l <= 0.0 { return (xs, ys, "side {i} has no length"); }
     xs += [x];
@@ -244,18 +240,18 @@ fn item_box(iv: const JsonValue, name: text, s: float) -> (float, float, float, 
     it = iv.item(i);
     if (it.field("name").as_text() ?? "") == name {
       pl = it.field("plan");
-      lo = num(pl.item(0).item(1), 0.0) * s;
+      lo = (pl.item(0).item(1).as_number() ?? 0.0) * s;
       hi = lo;
       for k in 0..pl.len() {
-        y = num(pl.item(k).item(1), 0.0) * s;
+        y = (pl.item(k).item(1).as_number() ?? 0.0) * s;
         if y < lo { lo = y; }
         if y > hi { hi = y; }
       }
       tv = it.field("top");
-      top = num(tv, 0.0) * s;
+      top = (tv.as_number() ?? 0.0) * s;
       if tv.kind() == "JArray" {
-        top = num(tv.item(0), 0.0) * s;
-        for k in 0..tv.len() { if num(tv.item(k), 0.0) * s > top { top = num(tv.item(k), 0.0) * s; } }
+        top = (tv.item(0).as_number() ?? 0.0) * s;
+        for k in 0..tv.len() { if (tv.item(k).as_number() ?? 0.0) * s > top { top = (tv.item(k).as_number() ?? 0.0) * s; } }
       }
       return (lo, hi, top, "");
     }
@@ -281,7 +277,7 @@ fn driver_add(q: hex_edge::Quads, dv: const JsonValue, iv: const JsonValue, s: f
     ax = t.item(1).as_text() ?? "";
     if ax != "x" && ax != "y" && ax != "z" { return "turn {i} is about '{ax}', not x, y or z"; }
     axis = mesh3d::vec3(if ax == "x" { 1.0 } else { 0.0 }, if ax == "y" { 1.0 } else { 0.0 }, if ax == "z" { 1.0 } else { 0.0 });
-    turns += [glb::GlbTurn { joint: t.item(0).as_text() ?? "", axis: axis, degrees: num(t.item(2), 0.0) }];
+    turns += [glb::GlbTurn { joint: t.item(0).as_text() ?? "", axis: axis, degrees: (t.item(2).as_number() ?? 0.0) }];
   }
   posed = glb::pose_glb(rig, turns);
   if posed.why != "" { return posed.why; }
@@ -289,7 +285,7 @@ fn driver_add(q: hex_edge::Quads, dv: const JsonValue, iv: const JsonValue, s: f
   if swhy != "" { return swhy; }
   (_, by1, btop, bwhy) = item_box(iv, dv.field("back").as_text() ?? "back", s);
   if bwhy != "" { return bwhy; }
-  k = num(dv.field("size"), 1.0) * s;
+  k = (dv.field("size").as_number() ?? 1.0) * s;
   pts: vector<(float, float, float)> = [for vt in posed.mesh.vertices { (0.0 - vt.pos.x * k, vt.pos.z * k, vt.pos.y * k) }];
   if len(pts) == 0 { return "the figure has no vertices"; }
   xlo = pts[0].0;
@@ -346,15 +342,15 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
   f = hex_edge::features_new();
   world = hex_edge::frame_new(0.0, 0.0, 0.0, 1.0, 0.0);
   bv = v.field("body");
-  rim = num(bv.field("rim"), 0.08) * s;
-  duct = num(bv.field("duct"), 0.03) * s;
-  foot = num(bv.field("foot"), 0.2) * s;
-  top = num(bv.field("top"), 0.44) * s;
-  skin = num(bv.field("skin"), 0.03) * s;
+  rim = (bv.field("rim").as_number() ?? 0.08) * s;
+  duct = (bv.field("duct").as_number() ?? 0.03) * s;
+  foot = (bv.field("foot").as_number() ?? 0.2) * s;
+  top = (bv.field("top").as_number() ?? 0.44) * s;
+  skin = (bv.field("skin").as_number() ?? 0.03) * s;
   // the rim's top edge bevelled, `bevel` in and down; its wall's skirt to `skirt` over the foot
-  bev_in = num(bv.field("bevel").item(0), 0.0) * s;
-  bev_down = num(bv.field("bevel").item(1), 0.0) * s;
-  skirt = num(bv.field("skirt"), 0.0) * s;
+  bev_in = (bv.field("bevel").item(0).as_number() ?? 0.0) * s;
+  bev_down = (bv.field("bevel").item(1).as_number() ?? 0.0) * s;
+  skirt = (bv.field("skirt").as_number() ?? 0.0) * s;
   if bev_in < 0.0 || bev_down < 0.0 || bev_down >= top - foot { none.vb_why = "the body's bevel goes {bev_down} down, past its foot"; return none; }
   // a bevel ends on the deck, past the wall: in by at least the wall's skin, or none
   if bev_in > 0.0 && bev_in < skin { none.vb_why = "the body's bevel comes in {bev_in}, less than its skin {skin}"; return none; }
@@ -368,14 +364,14 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
   insets: vector<float> = [];
   for i in 0..n {
     r = rv.item(i);
-    rad = num(r.field("radius"), 0.4) * s;
+    rad = (r.field("radius").as_number() ?? 0.4) * s;
     radii += [rad];
     sv = r.field("side");
     hs: vector<float> = [];
-    for k in 0..sv.len() { hs += [num(sv.item(k), -1.0)]; }
+    for k in 0..sv.len() { hs += [sv.item(k).as_number() ?? -1.0]; }
     bends += [hs];
-    insets += [num(r.field("in"), 0.0) * s];
-    rims += [hex_draw::Ring { rg_x: num(r.field("at").item(0), 0.0) * s, rg_y: num(r.field("at").item(1), 0.0) * s, rg_r: rad + rim }];
+    insets += [(r.field("in").as_number() ?? 0.0) * s];
+    rims += [hex_draw::Ring { rg_x: (r.field("at").item(0).as_number() ?? 0.0) * s, rg_y: (r.field("at").item(1).as_number() ?? 0.0) * s, rg_r: rad + rim }];
   }
   // the body's rim, light plastic (a real quadcopter's is foam, holding the rotors' air down): a shell
   // round the rotors' circles (`hex_draw::shell_of_rings`), `skin` thick — on each circle an arc, and
@@ -448,23 +444,23 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
   // the rotor's hub, its struts from the hub to the duct (from `from` degrees, every `every`), its
   // blades — a plate each, from the hub to `clear` short of the duct, its leading edge `pitch` up
   ro = v.field("rotor");
-  lip_hi = num(ro.field("lip").item(0), 0.0) * s;
-  lip_wide = num(ro.field("lip").item(1), 0.0) * s;
-  hub_r = num(ro.field("hub").item(0), 0.07) * s;
-  hub_lo = num(ro.field("hub").item(1), 0.22) * s;
-  hub_hi = num(ro.field("hub").item(2), 0.42) * s;
+  lip_hi = (ro.field("lip").item(0).as_number() ?? 0.0) * s;
+  lip_wide = (ro.field("lip").item(1).as_number() ?? 0.0) * s;
+  hub_r = (ro.field("hub").item(0).as_number() ?? 0.07) * s;
+  hub_lo = (ro.field("hub").item(1).as_number() ?? 0.22) * s;
+  hub_hi = (ro.field("hub").item(2).as_number() ?? 0.42) * s;
   bl = ro.field("blade");
-  bwide = num(bl.field("wide"), 0.07) * s;
-  bthick = num(bl.field("thick"), 0.015) * s;
-  bat = num(bl.field("at"), 0.36) * s;
-  bpitch = num(bl.field("pitch"), 0.015) * s;
-  bclear = num(bl.field("clear"), 0.02) * s;
+  bwide = (bl.field("wide").as_number() ?? 0.07) * s;
+  bthick = (bl.field("thick").as_number() ?? 0.015) * s;
+  bat = (bl.field("at").as_number() ?? 0.36) * s;
+  bpitch = (bl.field("pitch").as_number() ?? 0.015) * s;
+  bclear = (bl.field("clear").as_number() ?? 0.02) * s;
   stv = ro.field("strut");
-  st_at = num(stv.field("at"), 0.27) * s;
+  st_at = (stv.field("at").as_number() ?? 0.27) * s;
   st_sec: vector<(float, float)> = [for i in 0..stv.field("section").len() {
-    (num(stv.field("section").item(i).item(0), 0.0) * s, num(stv.field("section").item(i).item(1), 0.0) * s) }];
-  st_from = num(stv.field("from"), 90.0);
-  st_every = num(stv.field("every"), 120.0);
+    ((stv.field("section").item(i).item(0).as_number() ?? 0.0) * s, (stv.field("section").item(i).item(1).as_number() ?? 0.0) * s) }];
+  st_from = stv.field("from").as_number() ?? 90.0;
+  st_every = stv.field("every").as_number() ?? 120.0;
   if !hex_draw::ring_heading_ok(st_from) || !hex_draw::ring_heading_ok(st_every) || st_every <= 0.0 { none.vb_why = "the struts stand from {st_from}° every {st_every}°, not multiples of 30°"; return none; }
   for i in 0..n {
     c = rims[i]!;
@@ -487,7 +483,7 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
                         st_sec, mats.vm_metal, hex_edge::PART_FACE);
       sa += st_every;
     }
-    nb = num(rv.item(i).field("blades"), 3.0) as integer;
+    nb = (rv.item(i).field("blades").as_number() ?? 3.0) as integer;
     for k in 0..nb {
       ba = st_from * PI / 180.0 + 2.0 * PI * (k as float) / (nb as float) ?? 0.0;
       fr = hex_edge::frame_new(c.rg_x, c.rg_y, 0.0, cos(ba), sin(ba));
@@ -503,10 +499,10 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
     m = it.field("mat").as_text();
     mat = if m == "seat" { mats.vm_seat } else if m == "frame" { mats.vm_frame } else if m == "metal" { mats.vm_metal } else { mats.vm_body };
     plan: vector<(float, float)> = [for k in 0..it.field("plan").len() {
-      (num(it.field("plan").item(k).item(0), 0.0) * s, num(it.field("plan").item(k).item(1), 0.0) * s) }];
-    ifoot = num(it.field("foot"), 0.0) * s;
-    tops: vector<float> = if it.field("top").kind() == "JArray" { [for k in 0..it.field("top").len() { num(it.field("top").item(k), 0.0) * s }] }
-                          else { [num(it.field("top"), 0.1) * s] };
+      ((it.field("plan").item(k).item(0).as_number() ?? 0.0) * s, (it.field("plan").item(k).item(1).as_number() ?? 0.0) * s) }];
+    ifoot = (it.field("foot").as_number() ?? 0.0) * s;
+    tops: vector<float> = if it.field("top").kind() == "JArray" { [for k in 0..it.field("top").len() { (it.field("top").item(k).as_number() ?? 0.0) * s }] }
+                          else { [(it.field("top").as_number() ?? 0.1) * s] };
     hex_edge::prism_add(q, world, plan, [ifoot], tops, mat, hex_edge::PART_FACE, -1, 0);
   }
   // the driver, sat in the seat (`driver_add`)
@@ -518,16 +514,16 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
   // the skids: along the body (heading 90°) each side, their tips turned up, on struts up to its foot
   kv = v.field("skids");
   k_sec: vector<(float, float)> = [for i in 0..kv.field("section").len() {
-    (num(kv.field("section").item(i).item(0), 0.0) * s, num(kv.field("section").item(i).item(1), 0.0) * s) }];
-  k_strut = num(kv.field("strut"), 0.04) * s * 0.5;
+    ((kv.field("section").item(i).item(0).as_number() ?? 0.0) * s, (kv.field("section").item(i).item(1).as_number() ?? 0.0) * s) }];
+  k_strut = (kv.field("strut").as_number() ?? 0.04) * s * 0.5;
   for a in 0..kv.field("across").len() {
-    kx = num(kv.field("across").item(a), 0.0) * s;
+    kx = (kv.field("across").item(a).as_number() ?? 0.0) * s;
     path: vector<(float, float, float)> = [for i in 0..kv.field("path").len() {
-      (kx, num(kv.field("path").item(i).item(0), 0.0) * s, num(kv.field("path").item(i).item(1), 0.0) * s) }];
+      (kx, (kv.field("path").item(i).item(0).as_number() ?? 0.0) * s, (kv.field("path").item(i).item(1).as_number() ?? 0.0) * s) }];
     hex_edge::run_add(q, world, path, k_sec, mats.vm_metal, hex_edge::PART_FACE);
-    z0 = num(kv.field("path").item(0).item(1), 0.0) * s;
+    z0 = (kv.field("path").item(0).item(1).as_number() ?? 0.0) * s;
     for j in 0..kv.field("struts").len() {
-      sy = num(kv.field("struts").item(j), 0.0) * s;
+      sy = (kv.field("struts").item(j).as_number() ?? 0.0) * s;
       hex_edge::prism_add(q, world, [(kx - k_strut, sy - k_strut), (kx + k_strut, sy - k_strut), (kx + k_strut, sy + k_strut), (kx - k_strut, sy + k_strut)],
                           [z0], [foot], mats.vm_metal, hex_edge::PART_FACE);
     }
@@ -537,12 +533,12 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
   lv = v.field("lights");
   for i in 0..lv.len() {
     lt = lv.item(i);
-    ri = num(lt.field("rotor"), -1.0) as integer;
-    la = num(lt.field("at"), -1.0);
+    ri = (lt.field("rotor").as_number() ?? -1.0) as integer;
+    la = lt.field("at").as_number() ?? -1.0;
     if ri < 0 || ri >= n || !hex_draw::ring_heading_ok(la) { none.vb_why = "light {i}: on rotor {ri} at {la}°, not a rotor's rim at a multiple of 30°"; return none; }
     c = rims[ri]!;
-    lw = num(lt.field("wide"), 0.1) * s;
-    lo_ = num(lt.field("out"), 0.01) * s;
+    lw = (lt.field("wide").as_number() ?? 0.1) * s;
+    lo_ = (lt.field("out").as_number() ?? 0.01) * s;
     th = la * PI / 180.0;
     half = lw * 0.5 / c.rg_r ?? 0.0;
     a0 = rs.rs_from[ri] ?? 0.0;
@@ -557,7 +553,7 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
     lmat = if lt.field("mat").as_text() == "tail" { mats.vm_tail } else { mats.vm_light };
     hex_edge::prism_add(q, world, [(c.rg_x + ux * rin + uy * hw, c.rg_y + uy * rin - ux * hw), (c.rg_x + ux * rout + uy * hw, c.rg_y + uy * rout - ux * hw),
                                    (c.rg_x + ux * rout - uy * hw, c.rg_y + uy * rout + ux * hw), (c.rg_x + ux * rin - uy * hw, c.rg_y + uy * rin + ux * hw)],
-                        [num(lt.field("from"), 0.3) * s], [num(lt.field("to"), 0.36) * s], lmat, hex_edge::PART_FACE);
+                        [(lt.field("from").as_number() ?? 0.3) * s], [(lt.field("to").as_number() ?? 0.36) * s], lmat, hex_edge::PART_FACE);
   }
   // the cap, shut: on the deck round the cockpit, its tail over the deck behind the seat; glass from its
   // outline up through its rings — each inset, and risen by its profile along the vehicle (its height
@@ -567,7 +563,7 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
   pv = v.field("cap");
   (cxs, cys, cwhy) = chain(pv, s);
   if cwhy != "" { none.vb_why = "the cap: {cwhy}"; return none; }
-  knots: vector<float> = [for i in 0..pv.field("at").len() { num(pv.field("at").item(i), 0.0) * s }];
+  knots: vector<float> = [for i in 0..pv.field("at").len() { (pv.field("at").item(i).as_number() ?? 0.0) * s }];
   cq = hex_edge::quads_new();
   // the hull: the body risen round the cap's foot — its top the cap's outline, at its heights over the
   // deck along y as a ring's (at the cap's back, at each `at`, at its front), its foot on the deck `out`
@@ -583,8 +579,8 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
   if hv.kind() == "JObject" {
     hh = hv.field("heights");
     if hh.len() != len(hpy) { none.vb_why = "the hull gives {hh.len()} heights, not {len(hpy)}: at the cap's back, at each `at`, at its front"; return none; }
-    hpz = [for k in 0..len(hpy) { top + num(hh.item(k), 0.0) * s }];
-    hout = num(hv.field("out"), 0.0) * s;
+    hpz = [for k in 0..len(hpy) { top + (hh.item(k).as_number() ?? 0.0) * s }];
+    hout = (hv.field("out").as_number() ?? 0.0) * s;
     hfoot = with_knots(outset(cxs, cys, hout), knots);
     if len(hfoot) != len(capk) { none.vb_why = "the hull's foot crosses the cap's `at` where its top does not"; return none; }
     htop = [for p in capk { (p.0, p.1, profile_at(hpy, hpz, p.1)) }];
@@ -614,20 +610,20 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
     }
   }
   was = [for p in capk { (p.0, p.1, profile_at(hpy, hpz, p.1)) }];
-  fw = num(pv.field("frame").item(0), 0.03) * s;
-  fh = num(pv.field("frame").item(1), 0.03) * s;
+  fw = (pv.field("frame").item(0).as_number() ?? 0.03) * s;
+  fh = (pv.field("frame").item(1).as_number() ?? 0.03) * s;
   fsec = [(0.0 - fw, 0.0), (0.0, 0.0), (0.0, fh), (0.0 - fw, fh)];
   hex_edge::run_add(cq, world, was, fsec, mats.vm_frame, hex_edge::PART_FRAME, true);
   rings = pv.field("rings");
   for i in 0..rings.len() {
     // a ring: inset, its height over the deck at its front and at its back, straight between (a plane)
     rg = rings.item(i);
-    flat_ring = with_knots(inset(cxs, cys, num(rg.item(0), 0.0) * s), knots);
+    flat_ring = with_knots(inset(cxs, cys, (rg.item(0).as_number() ?? 0.0) * s), knots);
     y0 = 1000000.0;
     y1 = -1000000.0;
     for p in flat_ring { if p.1 < y0 { y0 = p.1; } if p.1 > y1 { y1 = p.1; } }
     py = [y0] + knots + [y1];
-    pz: vector<float> = [for k in 1..rg.len() { top + num(rg.item(k), 0.0) * s }];
+    pz: vector<float> = [for k in 1..rg.len() { top + (rg.item(k).as_number() ?? 0.0) * s }];
     for k in 0..len(pz) { if (pz[k] ?? 0.0) <= (hpz[k] ?? top) { none.vb_why = "the cap's ring {i} is not over the hull at its height {k}"; return none; } }
     ring = [for p in flat_ring { (p.0, p.1, profile_at(py, pz, p.1)) }];
     band_add(cq, was, ring, mats.vm_glass, hex_edge::PART_GLASS, 1.0, true);
@@ -645,7 +641,7 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
   for y in cys { if y < back { back = y; } }
   rig = hex_body::rig_new();
   rig = hex_body::rig_bone3(rig, -1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
-  open = num(pv.field("open"), 0.3);
+  open = pv.field("open").as_number() ?? 0.3;
   rig = hex_body::rig_bone3(rig, 0, 0.0, back, hpz[0] ?? top, 0.0, 1.0, 0.0, 0.0, 0.0, open);
   pt = v.field("paint");
   st = v.field("start");
@@ -654,9 +650,9 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
   for i in 0..q.qd_n { hex_edge::quad_copy(into, q, i); }
   hex_edge::quads_place(into, n0, at);
   placed = [for p in outline { hex_edge::frame_at(at, p.0, p.1, 0.0) }];
-  sp = hex_edge::frame_at(at, num(st.item(0), 3.0) * s, num(st.item(1), 3.0) * s, 0.0);
+  sp = hex_edge::frame_at(at, (st.item(0).as_number() ?? 3.0) * s, (st.item(1).as_number() ?? 3.0) * s, 0.0);
   turn = atan2(at.fr_uy, at.fr_ux) * 180.0 / PI;
-  VehicleBuilt { vb_why: "", vb_start: (sp.0, sp.1, num(st.item(2), 0.0) - turn), vb_at: at,
+  VehicleBuilt { vb_why: "", vb_start: (sp.0, sp.1, (st.item(2).as_number() ?? 0.0) - turn), vb_at: at,
                  vb_xs: [for p in placed { p.0 }], vb_ys: [for p in placed { p.1 }], vb_canopy: cq, vb_hinge: rig, vb_open: open,
                  vb_ladders: [], vb_deck: top,
                  vb_paint: [paint_of(pt, "body", mats.vm_body), paint_of(pt, "deck", mats.vm_deck), paint_of(pt, "duct", mats.vm_duct),

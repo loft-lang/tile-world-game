@@ -131,7 +131,7 @@ fn test_the_river_stale_as_it_starts_and_running_when_fed() {
   for _n in 0..400 {
     way = hex_field::label_get(gr.flow_way, at.0, at.1);
     if hex_field::label_get(gr.flow_speed, at.0, at.1) <= 0 || way < 0 { break; }
-    at = gridroom::hex_step(at.0, at.1, way);
+    at = hexterrain::hex_step(at.0, at.1, way);
   }
   assert(at.0 >= 86, "down the whole river: from q 0 to q {at.0}");
   // the hero in it, standing still: carried east

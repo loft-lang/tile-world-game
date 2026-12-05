@@ -128,16 +128,6 @@ pub struct Theme {
   slants: hash<SlantLook[sprite]> = []
 }
 
-fn num(v: const JsonValue, name: text, default: integer) -> integer {
-  f = v.field(name);
-  if f.kind() == "JInteger" || f.kind() == "JNumber" { (f.as_number() as integer) ?? default } else { default }
-}
-
-fn word(v: const JsonValue, name: text) -> text {
-  f = v.field(name);
-  if f.kind() == "JString" { f.as_text() } else { "" }
-}
-
 // The look a theme.json entry gives: a "sheet:tile" text, or an object with a "tile", or with
 // "frames" (and a "low") — `tile` is the first frame when there are no frames.
 fn frames_of(th: const Theme, e: const JsonValue) -> Frames {
@@ -145,8 +135,8 @@ fn frames_of(th: const Theme, e: const JsonValue) -> Frames {
   fs: vector<integer> = [];
   f = e.field("frames");
   for i in 0..f.len() { fs += [sprite(th, f.item(i).as_text())]; }
-  if len(fs) == 0 { fs += [sprite(th, word(e, "tile"))]; }
-  low = word(e, "low");
+  if len(fs) == 0 { fs += [sprite(th, e.field("tile").as_text() ?? "")]; }
+  low = e.field("low").as_text() ?? "";
   Frames { frames: fs, low: if low == "" { -1 } else { sprite(th, low) } }
 }
 
@@ -174,7 +164,7 @@ pub fn sprite(th: const Theme, s: text) -> integer {
 pub fn load(raw: text, dir: text, k: const rules::Kinds) -> Theme? {
   v = json_parse(raw);
   if v.kind() != "JObject" { return null; }
-  ts = num(v, "tile_size", 16);
+  ts = v.field("tile_size").as_long() ?? 16;
   th = Theme {
     tile_size: ts, sheets: [], slots: [], terrain: [], things: [], carried: [], tracks: [], chars: [], blast: [], enemies: [],
     hero: -1, heart: -1, font: 0, digits: 0, letters: 0
@@ -186,20 +176,20 @@ pub fn load(raw: text, dir: text, k: const rules::Kinds) -> Theme? {
     th.sheets += [Sheet { name: name, handle: h, path: "{dir}/{sheets.field(name).as_text()}" }];
     th.slots += [h];
   }
-  th.hero = sprite(th, word(v, "hero"));
-  th.hero_back = if word(v, "hero_back") != "" { sprite(th, word(v, "hero_back")) } else { -1 };
-  th.arrow = sprite(th, word(v, "arrow"));
-  th.aim = sprite(th, word(v, "aim"));
+  th.hero = sprite(th, v.field("hero").as_text() ?? "");
+  th.hero_back = if (v.field("hero_back").as_text() ?? "") != "" { sprite(th, v.field("hero_back").as_text() ?? "") } else { -1 };
+  th.arrow = sprite(th, v.field("arrow").as_text() ?? "");
+  th.aim = sprite(th, v.field("aim").as_text() ?? "");
   en = v.field("enemies");
   for name in en.keys() { th.enemies += [EnemyLook { name: name, tile: sprite(th, en.field(name).as_text()) }]; }
   bl = v.field("blast");
   for i in 0..bl.len() { th.blast += [sprite(th, bl.item(i).as_text())]; }
-  th.heart = sprite(th, word(v, "heart"));
+  th.heart = sprite(th, v.field("heart").as_text() ?? "");
   f = v.field("font");
-  fs = th.sheets[word(f, "sheet")];
+  fs = th.sheets[f.field("sheet").as_text() ?? ""];
   th.font = if fs { fs.handle } else { 0 };
-  th.digits = num(f, "digits", -1);
-  th.letters = num(f, "letters", -1);
+  th.digits = f.field("digits").as_long() ?? -1;
+  th.letters = f.field("letters").as_long() ?? -1;
   cs = f.field("chars");
   for c in cs.keys() {
     cv = cs.field(c);
@@ -216,20 +206,20 @@ pub fn load(raw: text, dir: text, k: const rules::Kinds) -> Theme? {
     vs: vector<integer> = [];
     vars = e.field("variants");
     for i in 0..vars.len() { vs += [sprite(th, vars.item(i).as_text())]; }
-    under = word(e, "under");
+    under = e.field("under").as_text() ?? "";
     th.terrain += [TerrainLook {
-      id: rules::terrain_id(k, name), tile: sprite(th, word(e, "tile")), variants: vs,
-      upper: sprite(th, word(e, "upper")),
+      id: rules::terrain_id(k, name), tile: sprite(th, e.field("tile").as_text() ?? ""), variants: vs,
+      upper: sprite(th, e.field("upper").as_text() ?? ""),
       under: if under == "" { 0 } else { rules::terrain_id(k, under) },
-      along: sprite(th, word(e, "along")),
+      along: sprite(th, e.field("along").as_text() ?? ""),
       upright: e.field("upright").as_bool() ?? false
     }];
   }
   things = v.field("things");
   for name in things.keys() {
     e = things.field(name);
-    tile = if e.kind() == "JString" { sprite(th, e.as_text()) } else { sprite(th, word(e, "tile")) };
-    sound = if e.kind() == "JString" { "" } else { word(e, "sound") };
+    tile = if e.kind() == "JString" { sprite(th, e.as_text()) } else { sprite(th, e.field("tile").as_text() ?? "") };
+    sound = if e.kind() == "JString" { "" } else { e.field("sound").as_text() ?? "" };
     held: vector<HeldLook> = [];
     hs = e.field("holding");
     for held_name in hs.keys() {
@@ -254,8 +244,8 @@ pub fn load(raw: text, dir: text, k: const rules::Kinds) -> Theme? {
   for name in carried.keys() {
     e = carried.field(name);
     th.carried += [CarriedLook {
-      id: rules::thing_id(k, name), tile: sprite(th, word(e, "tile")), look: frames_of(th, e),
-      grip_x: num(e, "grip_x", ts / 2 - 1), grip_y: num(e, "grip_y", ts - 3)
+      id: rules::thing_id(k, name), tile: sprite(th, e.field("tile").as_text() ?? ""), look: frames_of(th, e),
+      grip_x: (e.field("grip_x").as_long() ?? (ts / 2 - 1)), grip_y: (e.field("grip_y").as_long() ?? (ts - 3))
     }];
   }
   if !add_slants(th, v, k) { return null; }
@@ -277,12 +267,12 @@ fn add_slants(th: Theme, v: const JsonValue, k: const rules::Kinds) -> boolean {
   sets = v.field("autotiles");
   for name in mats.keys() {
     e = mats.field(name);
-    look = th.terrain[rules::terrain_id(k, word(e, "kind"))];
+    look = th.terrain[rules::terrain_id(k, e.field("kind").as_text() ?? "")];
     if !look || !look.upright { continue; }
-    names: vector<text> = [word(e, "tile")];
+    names: vector<text> = [e.field("tile").as_text() ?? ""];
     vars = e.field("variants");
     for i in 0..vars.len() { names += [vars.item(i).as_text()]; }
-    set = sets.field(word(e, "autotile"));
+    set = sets.field(e.field("autotile").as_text() ?? "");
     for piece in set.keys() { names += [set.field(piece).as_text()]; }
     for n in names {
       s = sprite(th, n);

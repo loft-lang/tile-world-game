@@ -183,14 +183,6 @@ pub fn tile_corners(rm: const Room, x: integer, y: integer) -> vector<(float, fl
    tile_centre(rm, (x as float) + 0.5, (y as float) - 0.5), tile_centre(rm, (x as float) - 0.5, (y as float) - 0.5)]
 }
 
-/// Where (x, y) metres lies on the room's own grid, in tiles from its first tile (a tile's centre a
-/// whole number).
-pub fn local(rm: const Room, x: float, y: float) -> (float, float) {
-  (ex, ey) = way(rm.turn);
-  (sx, sy) = way(rm.turn + 9);
-  (((x - rm.ox) * ex + (y - rm.oy) * ey) / TILE ?? 0.0, ((x - rm.ox) * sx + (y - rm.oy) * sy) / TILE ?? 0.0)
-}
-
 /// The room's tile under (x, y) metres, as (inside, tile x, tile y).
 pub fn tile_at(rm: const Room, x: float, y: float) -> (boolean, integer, integer) {
   (ex, ey) = way(rm.turn);
@@ -200,13 +192,6 @@ pub fn tile_at(rm: const Room, x: float, y: float) -> (boolean, integer, integer
   tx = round(u) as integer + rm.x0;
   ty = round(v) as integer + rm.y0;
   (u > -0.5 && v > -0.5 && u < (rm.w as float) - 0.5 && v < (rm.h as float) - 0.5, tx, ty)
-}
-
-/// The hex a step of heading `h` from (q, r) comes to: a neighbour (even), or the next full hex
-/// between two neighbours (odd).
-pub fn hex_step(q: integer, r: integer, h: integer) -> (integer, integer) {
-  (dk, dm) = hex_form::head_step(h);
-  hex_field::lattice_to_cell(hex_field::lattice_k(q, r) + dk, hex_field::lattice_m(q, r) + dm)
 }
 
 /// How far two points are apart.
@@ -586,7 +571,7 @@ pub fn fence(g: Ground, ax: float, ay: float, bx: float, by: float) -> integer {
       if side < 0.0 || side > 1.6 { continue; }
       if (c.0 - ax) * ux + (c.1 - ay) * uy < -1.6 || (c.0 - ax) * ux + (c.1 - ay) * uy > long + 1.6 { continue; }
       for h in [0, 2, 4, 6, 8, 10] {
-        (tq, tr) = hex_step(q, r, h);
+        (tq, tr) = hexterrain::hex_step(q, r, h);
         t = hexterrain::centre(tq, tr);
         if (t.0 - ax) * uy - (t.1 - ay) * ux >= 0.0 { continue; }
         along = ((c.0 + t.0) * 0.5 - ax) * ux + ((c.1 + t.1) * 0.5 - ay) * uy;
@@ -725,13 +710,13 @@ pub fn push_on_ground(g: Ground, rm: Room, q: integer, r: integer, h: integer) -
     return Move { how: IN, room: true, x: o.x, y: o.y, heading: h, metres: far, ms: ms_of(far) };
   }
   if (h & 1) == 0 {
-    (tq, tr) = hex_step(q, r, h);
+    (tq, tr) = hexterrain::hex_step(q, r, h);
     if !hex_free(g, tq, tr) || hex_field::edge_mat(g.fences, q, r, tq, tr) != 0 { return Move { how: BLOCKED, q: q, r: r }; }
     return hex_move(g, q, r, tq, tr, AHEAD, h);
   }
-  (aq, ar) = hex_step(q, r, h);
-  (lq, lr) = hex_step(q, r, h + 1);
-  (rq, rr) = hex_step(q, r, h - 1);
+  (aq, ar) = hexterrain::hex_step(q, r, h);
+  (lq, lr) = hexterrain::hex_step(q, r, h + 1);
+  (rq, rr) = hexterrain::hex_step(q, r, h - 1);
   if hex_free(g, aq, ar) && hex_field::edge_mat(g.fences, lq, lr, rq, rr) == 0 { return hex_move(g, q, r, aq, ar, AHEAD, h); }
   right_first = rules::prefers_right(q, r, 0);
   for pass in 0..2 {

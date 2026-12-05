@@ -131,10 +131,6 @@ fn take(h: Heap) -> (float, integer, integer) {
   out
 }
 
-fn step(q: integer, r: integer, h: integer) -> (integer, integer) {
-  (dk, dm) = hex_form::head_step(h);
-  hex_field::lattice_to_cell(hex_field::lattice_k(q, r) + dk, hex_field::lattice_m(q, r) + dm)
-}
 
 // @FR-UW-Way: the way that climbs least, and of those the shortest
 fn ways(heights: hex_field::Heights, open: hex_field::HexSet, outlets: const vector<(integer, integer)>) -> Ways {
@@ -153,7 +149,7 @@ fn ways(heights: hex_field::Heights, open: hex_field::HexSet, outlets: const vec
   while len(heap.level) > 0 {
     (level, q, r) = take(heap);
     for h in [0, 2, 4, 6, 8, 10] {
-      (nq, nr) = step(q, r, h);
+      (nq, nr) = hexterrain::hex_step(q, r, h);
       if !hex_field::hexset_get(open, nq, nr) || hex_field::label_get(wy.far, nq, nr) >= 0 { continue; }
       high = hex_field::height_get(heights, nq, nr);
       over = if high > level { high } else { level };
@@ -206,11 +202,11 @@ pub fn flow(heights: hex_field::Heights, open: hex_field::HexSet, pools: hex_fie
     here = hex_field::label_get(wy.far, q, r);
     floor = hex_field::height_get(wy.over, q, r);
     for h in [0, 2, 4, 6, 8, 10] {
-      (nq, nr) = step(q, r, h);
+      (nq, nr) = hexterrain::hex_step(q, r, h);
       if !hex_field::hexset_get(open, nq, nr) || hex_field::label_get(wy.far, nq, nr) < here { continue; }
       if hex_field::height_get(wy.over, nq, nr) < floor { floor = hex_field::height_get(wy.over, nq, nr); }
       for h2 in [0, 2, 4, 6, 8, 10] {
-        (mq, mr) = step(nq, nr, h2);
+        (mq, mr) = hexterrain::hex_step(nq, nr, h2);
         if hex_field::hexset_get(open, mq, mr) && hex_field::label_get(wy.far, mq, mr) >= here && hex_field::height_get(wy.over, mq, mr) < floor { floor = hex_field::height_get(wy.over, mq, mr); }
       }
     }
@@ -234,7 +230,7 @@ pub fn flow(heights: hex_field::Heights, open: hex_field::HexSet, pools: hex_fie
       next = if far == 0 { -1 } else { hex_field::label_get(wy.next, q, r) };
       drop = 0;
       if next >= 0 {
-        (nq, nr) = step(q, r, next);
+        (nq, nr) = hexterrain::hex_step(q, r, next);
         d = round((high - hex_field::height_get(heights, nq, nr)) / UNIT ?? 0.0) as integer;
         if d > 0 { drop = d; }
       }
@@ -244,7 +240,7 @@ pub fn flow(heights: hex_field::Heights, open: hex_field::HexSet, pools: hex_fie
       wa.running += 1;
     }
     for h in [0, 2, 4, 6, 8, 10] {
-      (nq, nr) = step(q, r, h);
+      (nq, nr) = hexterrain::hex_step(q, r, h);
       if !hex_field::hexset_get(open, nq, nr) || hex_field::hexset_get(seen, nq, nr) { continue; }
       if hex_field::label_get(wy.far, nq, nr) < 0 || hex_field::label_get(wy.far, nq, nr) > hex_field::label_get(wy.far, q, r) { continue; }
       // past a dry bank only along the bed, not up it
@@ -262,7 +258,7 @@ pub fn flow(heights: hex_field::Heights, open: hex_field::HexSet, pools: hex_fie
 pub fn drift(wa: Water, q: integer, r: integer, steps: integer) -> (integer, integer) {
   for _n in 0..steps {
     if hex_field::label_get(wa.speed, q, r) <= 0 || hex_field::label_get(wa.way, q, r) < 0 { break; }
-    (nq, nr) = step(q, r, hex_field::label_get(wa.way, q, r));
+    (nq, nr) = hexterrain::hex_step(q, r, hex_field::label_get(wa.way, q, r));
     q = nq;
     r = nr;
   }

@@ -58,14 +58,6 @@ fn grow(b: Box, x: integer, y: integer) {
   if y > b.y1 { b.y1 = y; }
 }
 
-/// The size of `t`'s part, (width, height), once turned `turn` quarters.
-pub fn size(t: const levels::LevelFile, turn: integer) -> (integer, integer) {
-  b = box_of(t);
-  w = b.x1 - b.x0 + 1;
-  h = b.y1 - b.y0 + 1;
-  if quarter(turn) % 2 == 1 { (h, w) } else { (w, h) }
-}
-
 fn quarter(turn: integer) -> integer { ((turn % 4) + 4) % 4 }
 
 /// Where cell (x, y) of the template lands, relative to the turned box's north-west corner:
@@ -336,7 +328,7 @@ pub fn cells_of(sh: const Shape, x: integer, y: integer, z: integer, turn: integ
   out
 }
 
-/// The cells the shape sets to ground a walker stands on (as `walkable_cells`).
+/// The cells the shape sets to ground a walker stands on.
 pub fn walkable_of(sh: const Shape, x: integer, y: integer, z: integer, turn: integer,
                    flip: boolean) -> vector<(integer, integer, integer)> {
   out: vector<(integer, integer, integer)> = [];
@@ -425,13 +417,6 @@ pub fn stretched(t: const levels::LevelFile, k: integer) -> levels::LevelFile {
   }
   if out.start_y > sr { out.start_y += k; }
   out
-}
-
-/// The cells of `t` laid at (x, y, z), turned and mirrored, that it sets to ground a walker stands
-/// on (a tunnel's passage, its stairs).
-pub fn walkable_cells(t: const levels::LevelFile, x: integer, y: integer, z: integer, turn: integer,
-                      flip: boolean) -> vector<(integer, integer, integer)> {
-  walkable_of(shape_of(t), x, y, z, turn, flip)
 }
 
 /// Every template under `dir` (levels/templates/): each `.json` that loads and has a `template`

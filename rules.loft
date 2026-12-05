@@ -447,18 +447,8 @@ pub struct Kinds {
   pub arrow_ms: integer
 }
 
-fn num(v: const JsonValue, name: text, default: integer) -> integer {
-  f = v.field(name);
-  if f.kind() == "JInteger" || f.kind() == "JNumber" { (f.as_number() as integer) ?? default } else { default }
-}
-
 fn flag(v: const JsonValue, name: text) -> boolean {
   v.field(name).as_bool() ?? false
-}
-
-fn word(v: const JsonValue, name: text, default: text) -> text {
-  f = v.field(name);
-  if f.kind() == "JString" { f.as_text() } else { default }
 }
 
 /// The kinds a JSON text declares (kinds.json's shape); null when it does not parse.
@@ -468,35 +458,35 @@ pub fn kinds_from_json(raw: text) -> Kinds? {
   r = v.field("rules");
   k = Kinds {
     terrain: [], things: [], edges: [], enemies: [],
-    push_strength: num(r, "push_strength", 3),
-    pull_strength: num(r, "pull_strength", 2),
-    boost: num(r, "boost", 2),
-    boost_ms: num(r, "boost_ms", 60000),
-    layer_height: num(r, "layer_height", 4),
-    health: num(r, "health", 6),
+    push_strength: r.field("push_strength").as_long() ?? 3,
+    pull_strength: r.field("pull_strength").as_long() ?? 2,
+    boost: r.field("boost").as_long() ?? 2,
+    boost_ms: r.field("boost_ms").as_long() ?? 60000,
+    layer_height: r.field("layer_height").as_long() ?? 4,
+    health: r.field("health").as_long() ?? 6,
     fall_damage: [],
-    burn_ms: num(r, "burn_ms", 600000),
-    low_ms: num(r, "low_ms", 60000),
-    fade: num(r, "fade", 4),
-    flicker_ms: num(r, "flicker_ms", 500),
-    flicker_odds: num(r, "flicker_odds", 4),
-    roll_ms: num(r, "roll_ms", 600),
-    max_speed: num(r, "max_speed", 4),
-    coast: num(r, "coast", 2),
-    bomb_coast: num(r, "bomb_coast", 4),
-    blast_radius: num(r, "blast_radius", 3),
-    ripple_ms: num(r, "ripple_ms", 150),
-    throw_speed: num(r, "throw_speed", 4),
-    bomb_fall: num(r, "bomb_fall", 2),
-    flash_ms: num(r, "flash_ms", 300),
-    hear_blast: num(r, "hear_blast", 8),
-    scare_ms: num(r, "scare_ms", 5000),
-    clear_area: num(r, "clear_area", 10),
-    search_ms: num(r, "search_ms", 6000),
-    struggle_presses: num(r, "struggle_presses", 3),
-    blow_ms: num(r, "blow_ms", 400),
-    arrow_range: num(r, "arrow_range", 8),
-    arrow_ms: num(r, "arrow_ms", 30)
+    burn_ms: r.field("burn_ms").as_long() ?? 600000,
+    low_ms: r.field("low_ms").as_long() ?? 60000,
+    fade: r.field("fade").as_long() ?? 4,
+    flicker_ms: r.field("flicker_ms").as_long() ?? 500,
+    flicker_odds: r.field("flicker_odds").as_long() ?? 4,
+    roll_ms: r.field("roll_ms").as_long() ?? 600,
+    max_speed: r.field("max_speed").as_long() ?? 4,
+    coast: r.field("coast").as_long() ?? 2,
+    bomb_coast: r.field("bomb_coast").as_long() ?? 4,
+    blast_radius: r.field("blast_radius").as_long() ?? 3,
+    ripple_ms: r.field("ripple_ms").as_long() ?? 150,
+    throw_speed: r.field("throw_speed").as_long() ?? 4,
+    bomb_fall: r.field("bomb_fall").as_long() ?? 2,
+    flash_ms: r.field("flash_ms").as_long() ?? 300,
+    hear_blast: r.field("hear_blast").as_long() ?? 8,
+    scare_ms: r.field("scare_ms").as_long() ?? 5000,
+    clear_area: r.field("clear_area").as_long() ?? 10,
+    search_ms: r.field("search_ms").as_long() ?? 6000,
+    struggle_presses: r.field("struggle_presses").as_long() ?? 3,
+    blow_ms: r.field("blow_ms").as_long() ?? 400,
+    arrow_range: r.field("arrow_range").as_long() ?? 8,
+    arrow_ms: r.field("arrow_ms").as_long() ?? 30
   };
   fd = r.field("fall_damage");
   for i in 0..fd.len() { k.fall_damage += [(fd.item(i).as_number() as integer) ?? 0]; }
@@ -504,41 +494,41 @@ pub fn kinds_from_json(raw: text) -> Kinds? {
   for name in t.keys() {
     e = t.field(name);
     k.terrain += [TerrainProps {
-      id: num(e, "id", 0), name: name, walk: flag(e, "walk"), opaque: flag(e, "opaque"),
-      rail: flag(e, "rail"), mount: flag(e, "mount"), height: num(e, "height", 0),
-      blocks_things: flag(e, "blocks_things"), opens_to: word(e, "opens_to", ""),
-      stairs: num(e, "stairs", 0), chopped_to: word(e, "chopped_to", ""),
-      hits: num(e, "hits", 1), drops: word(e, "drops", ""),
+      id: e.field("id").as_long() ?? 0, name: name, walk: flag(e, "walk"), opaque: flag(e, "opaque"),
+      rail: flag(e, "rail"), mount: flag(e, "mount"), height: e.field("height").as_long() ?? 0,
+      blocks_things: flag(e, "blocks_things"), opens_to: e.field("opens_to").as_text() ?? "",
+      stairs: e.field("stairs").as_long() ?? 0, chopped_to: e.field("chopped_to").as_text() ?? "",
+      hits: e.field("hits").as_long() ?? 1, drops: e.field("drops").as_text() ?? "",
       saves: flag(e, "saves"), water: flag(e, "water"), wade: flag(e, "wade"), rough: flag(e, "rough"), props: flag(e, "props"),
-      barred: flag(e, "barred"), lifts_to: word(e, "lifts_to", ""),
-      glyph: word(e, "glyph", "?")
+      barred: flag(e, "barred"), lifts_to: e.field("lifts_to").as_text() ?? "",
+      glyph: e.field("glyph").as_text() ?? "?"
     }];
   }
   ed = v.field("edges");
   for name in ed.keys() {
     e = ed.field(name);
     k.edges += [EdgeProps {
-      id: num(e, "id", 0), name: name, walk: flag(e, "walk"), opaque: flag(e, "opaque"),
-      climb: flag(e, "climb"), slope: flag(e, "slope"), over: num(e, "over", 0), glyph: word(e, "glyph", "|")
+      id: e.field("id").as_long() ?? 0, name: name, walk: flag(e, "walk"), opaque: flag(e, "opaque"),
+      climb: flag(e, "climb"), slope: flag(e, "slope"), over: e.field("over").as_long() ?? 0, glyph: e.field("glyph").as_text() ?? "|"
     }];
   }
   en = v.field("enemies");
   for name in en.keys() {
     e = en.field(name);
-    sight = num(e, "sight", 5);
+    sight = e.field("sight").as_long() ?? 5;
     k.enemies += [EnemyProps {
-      name: name, hp: num(e, "hp", 3), bite: num(e, "bite", 1), move_ms: num(e, "move_ms", 600),
-      chase_ms: num(e, "chase_ms", 350), bite_ms: num(e, "bite_ms", 900), sight: sight,
-      roam: num(e, "roam", 3), heal_ms: num(e, "heal_ms", 4000), flies: flag(e, "flies"),
+      name: name, hp: e.field("hp").as_long() ?? 3, bite: e.field("bite").as_long() ?? 1, move_ms: e.field("move_ms").as_long() ?? 600,
+      chase_ms: e.field("chase_ms").as_long() ?? 350, bite_ms: e.field("bite_ms").as_long() ?? 900, sight: sight,
+      roam: e.field("roam").as_long() ?? 3, heal_ms: e.field("heal_ms").as_long() ?? 4000, flies: flag(e, "flies"),
       climbs: flag(e, "climbs"), shuns_light: flag(e, "shuns_light"), likes_light: flag(e, "likes_light"),
-      guard: flag(e, "guard"), dark_sight: num(e, "dark_sight", sight), searches: flag(e, "searches"),
-      calls: num(e, "calls", 0), brave: flag(e, "brave"), holds: word(e, "holds", ""),
-      bombs: num(e, "bombs", 3), pulls: flag(e, "pulls"), shoots: flag(e, "shoots"), talks: flag(e, "talks"),
-      windup_ms: num(e, "windup_ms", 300), sweep: flag(e, "sweep"), poise: flag(e, "poise"),
-      out_by: word(e, "out_by", ""), thief: flag(e, "thief"), near_water: num(e, "near_water", 0),
+      guard: flag(e, "guard"), dark_sight: e.field("dark_sight").as_long() ?? sight, searches: flag(e, "searches"),
+      calls: e.field("calls").as_long() ?? 0, brave: flag(e, "brave"), holds: e.field("holds").as_text() ?? "",
+      bombs: e.field("bombs").as_long() ?? 3, pulls: flag(e, "pulls"), shoots: flag(e, "shoots"), talks: flag(e, "talks"),
+      windup_ms: e.field("windup_ms").as_long() ?? 300, sweep: flag(e, "sweep"), poise: flag(e, "poise"),
+      out_by: e.field("out_by").as_text() ?? "", thief: flag(e, "thief"), near_water: e.field("near_water").as_long() ?? 0,
       sideways: flag(e, "sideways"), swallows: flag(e, "swallows"), passes_walls: flag(e, "passes_walls"), haunts: flag(e, "haunts"),
-      meat: word(e, "meat", ""), templates: word(e, "templates", ""), fences: flag(e, "fences"),
-      gives_up: num(e, "gives_up", 0)
+      meat: e.field("meat").as_text() ?? "", templates: e.field("templates").as_text() ?? "", fences: flag(e, "fences"),
+      gives_up: e.field("gives_up").as_long() ?? 0
     }];
   }
   tp = v.field("templates");
@@ -549,41 +539,41 @@ pub fn kinds_from_json(raw: text) -> Kinds? {
       st = e.field("steps");
       for si in 0..st.len() {
         s = st.item(si);
-        steps += [TStep { act: word(s, "do", ""), ms: num(s, "ms", 0), n: num(s, "n", 0), to: num(s, "to", 1) }];
+        steps += [TStep { act: s.field("do").as_text() ?? "", ms: s.field("ms").as_long() ?? 0, n: s.field("n").as_long() ?? 0, to: s.field("to").as_long() ?? 1 }];
       }
-      k.templates += [Template { name: name, aggressive: word(e, "type", "aggressive") == "aggressive",
-                                 apart_min: num(e, "apart_min", 1), apart_max: num(e, "apart_max", 1),
-                                 rest_ms: num(e, "rest_ms", 3000), steps: steps, when: word(e, "when", "") }];
+      k.templates += [Template { name: name, aggressive: (e.field("type").as_text() ?? "aggressive") == "aggressive",
+                                 apart_min: e.field("apart_min").as_long() ?? 1, apart_max: e.field("apart_max").as_long() ?? 1,
+                                 rest_ms: e.field("rest_ms").as_long() ?? 3000, steps: steps, when: e.field("when").as_text() ?? "" }];
     }
   }
   th = v.field("things");
   for name in th.keys() {
     e = th.field(name);
     k.things += [ThingProps {
-      id: num(e, "id", 0), name: name, height: num(e, "height", 1), stand: flag(e, "stand"),
-      surface: flag(e, "surface"), move: word(e, "move", "none"), rails: flag(e, "rails"),
-      train: flag(e, "train"), lift: flag(e, "lift"), walk_on: word(e, "walk_on", ""),
+      id: e.field("id").as_long() ?? 0, name: name, height: e.field("height").as_long() ?? 1, stand: flag(e, "stand"),
+      surface: flag(e, "surface"), move: e.field("move").as_text() ?? "none", rails: flag(e, "rails"),
+      train: flag(e, "train"), lift: flag(e, "lift"), walk_on: e.field("walk_on").as_text() ?? "",
       mount: flag(e, "mount"), light: flag(e, "light"), chops: flag(e, "chops"),
-      swings: flag(e, "swings"), opens_to: word(e, "opens_to", ""), points: num(e, "points", 0), tells: word(e, "tells", ""),
-      rest: flag(e, "rest"), holds: flag(e, "holds"), dips: flag(e, "dips"), dipped_to: word(e, "dipped_to", ""),
-      lit_to: word(e, "lit_to", ""), flame: flag(e, "flame"), burns_to: word(e, "burns_to", ""),
-      derails_to: word(e, "derails_to", ""), switches_to: word(e, "switches_to", ""),
-      bomb: flag(e, "bomb"), fragile: flag(e, "fragile"), doused_to: word(e, "doused_to", ""),
-      rerails_to: word(e, "rerails_to", ""), damage: num(e, "damage", 0), flier_damage: num(e, "flier_damage", 0),
-      recover_ms: num(e, "recover_ms", 0), shoots: flag(e, "shoots"),
-      picks: flag(e, "picks"), rubble: flag(e, "rubble"), loads_to: word(e, "loads_to", ""),
-      unloads_to: word(e, "unloads_to", ""), weight: num(e, "weight", 1), apart_to: word(e, "apart_to", ""),
-      burns_away: flag(e, "burns_away"), forage: flag(e, "forage"), carries: num(e, "carries", 0),
-      holder: word(e, "holder", ""), crystal: word(e, "crystal", ""), charge: num(e, "charge", 0),
-      charged_to: word(e, "charged_to", ""), spent_to: word(e, "spent_to", ""), drains: flag(e, "drains"),
+      swings: flag(e, "swings"), opens_to: e.field("opens_to").as_text() ?? "", points: e.field("points").as_long() ?? 0, tells: e.field("tells").as_text() ?? "",
+      rest: flag(e, "rest"), holds: flag(e, "holds"), dips: flag(e, "dips"), dipped_to: e.field("dipped_to").as_text() ?? "",
+      lit_to: e.field("lit_to").as_text() ?? "", flame: flag(e, "flame"), burns_to: e.field("burns_to").as_text() ?? "",
+      derails_to: e.field("derails_to").as_text() ?? "", switches_to: e.field("switches_to").as_text() ?? "",
+      bomb: flag(e, "bomb"), fragile: flag(e, "fragile"), doused_to: e.field("doused_to").as_text() ?? "",
+      rerails_to: e.field("rerails_to").as_text() ?? "", damage: e.field("damage").as_long() ?? 0, flier_damage: e.field("flier_damage").as_long() ?? 0,
+      recover_ms: e.field("recover_ms").as_long() ?? 0, shoots: flag(e, "shoots"),
+      picks: flag(e, "picks"), rubble: flag(e, "rubble"), loads_to: e.field("loads_to").as_text() ?? "",
+      unloads_to: e.field("unloads_to").as_text() ?? "", weight: e.field("weight").as_long() ?? 1, apart_to: e.field("apart_to").as_text() ?? "",
+      burns_away: flag(e, "burns_away"), forage: flag(e, "forage"), carries: e.field("carries").as_long() ?? 0,
+      holder: e.field("holder").as_text() ?? "", crystal: e.field("crystal").as_text() ?? "", charge: e.field("charge").as_long() ?? 0,
+      charged_to: e.field("charged_to").as_text() ?? "", spent_to: e.field("spent_to").as_text() ?? "", drains: flag(e, "drains"),
       well: flag(e, "well"), calls_lift: flag(e, "calls_lift"),
-      floats_to: word(e, "floats_to", ""), afloat: flag(e, "afloat"), lands_to: word(e, "lands_to", ""),
-      raft_to: word(e, "raft_to", ""),
+      floats_to: e.field("floats_to").as_text() ?? "", afloat: flag(e, "afloat"), lands_to: e.field("lands_to").as_text() ?? "",
+      raft_to: e.field("raft_to").as_text() ?? "",
       raft: flag(e, "raft"), fastens: flag(e, "fastens"), sleeps: flag(e, "sleeps"),
-      workbench: flag(e, "workbench"), heats: flag(e, "heats"), forged_to: word(e, "forged_to", ""),
-      essence: flag(e, "essence"), pieces: num(e, "pieces", 0),
-      heals: num(e, "heals", 0), money: num(e, "money", 0),
-      glyph: word(e, "glyph", "?")
+      workbench: flag(e, "workbench"), heats: flag(e, "heats"), forged_to: e.field("forged_to").as_text() ?? "",
+      essence: flag(e, "essence"), pieces: e.field("pieces").as_long() ?? 0,
+      heals: e.field("heals").as_long() ?? 0, money: e.field("money").as_long() ?? 0,
+      glyph: e.field("glyph").as_text() ?? "?"
     }];
   }
   k

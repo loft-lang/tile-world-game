@@ -105,11 +105,6 @@ pub fn none() -> Materials {
   Materials { list: [], owners: [], categories: [], track: [] }
 }
 
-fn word(v: const JsonValue, name: text) -> text {
-  f = v.field(name);
-  if f.kind() == "JString" { f.as_text() } else { "" }
-}
-
 /// The tile number of "sheet:tile" among `sheets` (theme.json's sheet names, in order); 0 when
 /// the sheet is unknown or the text is not one.
 pub fn number(sheets: const vector<text>, s: text) -> integer {
@@ -143,29 +138,29 @@ pub fn load(raw: text, k: const rules::Kinds) -> Materials {
   ms = v.field("materials");
   for name in ms.keys() {
     e = ms.field(name);
-    kind = rules::terrain_id(k, word(e, "kind"));
+    kind = rules::terrain_id(k, e.field("kind").as_text() ?? "");
     if kind == 0 { continue; }
     vs: vector<integer> = [];
     vars = e.field("variants");
     for i in 0..vars.len() { vs += [number(sheets, vars.item(i).as_text())]; }
     pieces: vector<integer> = [];
-    set = word(e, "autotile");
+    set = e.field("autotile").as_text() ?? "";
     if set != "" {
       s = sets.field(set);
-      for p in PIECES.split(' ') { pieces += [number(sheets, word(s, p))]; }
+      for p in PIECES.split(' ') { pieces += [number(sheets, s.field(p).as_text() ?? "")]; }
     }
-    tile = number(sheets, word(e, "tile"));
+    tile = number(sheets, e.field("tile").as_text() ?? "");
     if tile == 0 && len(pieces) > 4 { tile = pieces[4] ?? 0; }
     index = len(m.list);
     owned: vector<integer> = [tile];
     owned += vs;
     owned += pieces;
-    m.list += [Material { name: name, kind: kind, tile: tile, variants: vs, pieces: pieces, glyph: word(e, "glyph"),
-                          under: word(e, "under"), group: word(e, "group"),
+    m.list += [Material { name: name, kind: kind, tile: tile, variants: vs, pieces: pieces, glyph: e.field("glyph").as_text() ?? "",
+                          under: e.field("under").as_text() ?? "", group: e.field("group").as_text() ?? "",
                           pitched: e.field("pitched").as_bool() ?? false,
-                          top: number(sheets, word(e, "top")), foot: number(sheets, word(e, "foot")),
-                          window: number(sheets, word(e, "window")), leaf: number(sheets, word(e, "leaf")), chimney: number(sheets, word(e, "chimney")),
-                          gable: number(sheets, word(e, "gable")) }];
+                          top: number(sheets, e.field("top").as_text() ?? ""), foot: number(sheets, e.field("foot").as_text() ?? ""),
+                          window: number(sheets, e.field("window").as_text() ?? ""), leaf: number(sheets, e.field("leaf").as_text() ?? ""), chimney: number(sheets, e.field("chimney").as_text() ?? ""),
+                          gable: number(sheets, e.field("gable").as_text() ?? "") }];
     for t in owned {
       if t != 0 && !m.owners[t] { m.owners += [Owner { tile: t, material: index }]; }
     }
@@ -194,11 +189,11 @@ fn load_track(m: Materials, v: const JsonValue, sheets: const vector<text>) {
   js = v.field("junctions");
   for i in 0..js.len() {
     e = js.item(i);
-    st = sides(word(e, "straight"));
-    bd = sides(word(e, "turn"));
+    st = sides(e.field("straight").as_text() ?? "");
+    bd = sides(e.field("turn").as_text() ?? "");
     toe = st & bd;
-    a = number(sheets, word(e, "set_straight"));
-    b = number(sheets, word(e, "set_turn"));
+    a = number(sheets, e.field("set_straight").as_text() ?? "");
+    b = number(sheets, e.field("set_turn").as_text() ?? "");
     m.track += [TrackDef { tile: a, joins: st | bd, toe: toe, straight: st - toe, turn: bd - toe,
                            set_turn: false, twin: b }];
     m.track += [TrackDef { tile: b, joins: st | bd, toe: toe, straight: st - toe, turn: bd - toe,

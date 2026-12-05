@@ -107,10 +107,6 @@ const WELL_CLEAR = 0.02;
 /// How thick a turret's wall is, a fraction of its radius.
 const TURRET_WALL = 0.3;
 
-fn num(v: const JsonValue, default: float) -> float {
-  if v.kind() == "JInteger" || v.kind() == "JNumber" { v.as_number() } else { default }
-}
-
 fn level(z: float) -> hex_roof::RoofFit {
   hex_roof::RoofFit { rf_kind: hex_roof::ROOF_PLANE, rf_x: 0.0, rf_y: 0.0, rf_z: z, rf_slope: 0.0, rf_res: 0.0 }
 }
@@ -381,17 +377,17 @@ pub fn castle_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, mats: 
   mc = ms.field("curtain");
   mt = ms.field("tower");
   mb = ms.field("battlements");
-  thick = num(mc.field("thick"), 2.4);
-  walk = num(mc.field("walk"), 9.0);
-  wall = num(mt.field("wall"), 1.8);
-  storey = num(mt.field("storey"), 4.5);
-  top = storey * num(mt.field("storeys"), 3.0);
-  over = num(mt.field("turret_over"), 4.0);
-  bt = Battle { bt_thick: num(mb.field("thick"), 0.6), bt_high: num(mb.field("high"), 1.8), bt_merlon: num(mb.field("merlon"), 1.4),
-                bt_crenel: num(mb.field("crenel"), 0.8), bt_sill: num(mb.field("sill"), 0.9) };
+  thick = mc.field("thick").as_number() ?? 2.4;
+  walk = mc.field("walk").as_number() ?? 9.0;
+  wall = mt.field("wall").as_number() ?? 1.8;
+  storey = mt.field("storey").as_number() ?? 4.5;
+  top = storey * (mt.field("storeys").as_number() ?? 3.0);
+  over = mt.field("turret_over").as_number() ?? 4.0;
+  bt = Battle { bt_thick: mb.field("thick").as_number() ?? 0.6, bt_high: mb.field("high").as_number() ?? 1.8, bt_merlon: mb.field("merlon").as_number() ?? 1.4,
+                bt_crenel: mb.field("crenel").as_number() ?? 0.8, bt_sill: mb.field("sill").as_number() ?? 0.9 };
   ms2 = ms.field("stair");
-  st = Stair { st_reach: num(ms2.field("reach"), 1.15), st_newel: num(ms2.field("newel"), 0.18), st_wall: num(ms2.field("wall"), 0.3),
-               st_wide: num(ms2.field("door").item(0), 0.8), st_high: num(ms2.field("door").item(1), 2.2) };
+  st = Stair { st_reach: ms2.field("reach").as_number() ?? 1.15, st_newel: ms2.field("newel").as_number() ?? 0.18, st_wall: ms2.field("wall").as_number() ?? 0.3,
+               st_wide: (ms2.field("door").item(0).as_number() ?? 0.8), st_high: (ms2.field("door").item(1).as_number() ?? 2.2) };
   // the wall-walk enters a tower where one of its floors is
   floors_up = walk / storey ?? 0.0;
   if floors_up - round(floors_up) > 0.001 || round(floors_up) - floors_up > 0.001 {
@@ -402,11 +398,11 @@ pub fn castle_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, mats: 
   tv = v.field("towers");
   for i in 0..tv.len() {
     t = tv.item(i);
-    (cq, cr) = hex_field::hex_at(num(t.field("at").item(0), 0.0) / unit ?? 0.0, num(t.field("at").item(1), 0.0) / unit ?? 0.0);
+    (cq, cr) = hex_field::hex_at((t.field("at").item(0).as_number() ?? 0.0) / unit ?? 0.0, (t.field("at").item(1).as_number() ?? 0.0) / unit ?? 0.0);
     ts += [Tower { tw_name: t.field("name").as_text(), tw_q: cq, tw_rr: cr,
                    tw_x: (hex_field::lattice_k(cq, cr) as float) * 0.5 * step,
                    tw_y: (hex_field::lattice_m(cq, cr) as float) * (step * 0.5 / sqrt(3.0) ?? 0.0),
-                   tw_r: num(t.field("radius"), 5.0), tw_door: num(t.field("door"), -10000.0), tw_turret: num(t.field("turret"), 0.0) }];
+                   tw_r: t.field("radius").as_number() ?? 5.0, tw_door: t.field("door").as_number() ?? -10000.0, tw_turret: t.field("turret").as_number() ?? 0.0 }];
   }
   if len(ts) == 0 { none.cb_why = "the castle has no towers"; return none; }
   // its middle: the castle's inside is the side of a curtain wall it lies on
@@ -433,8 +429,8 @@ pub fn castle_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, mats: 
     a = tower_at(ts, x.field("run").item(0).as_text());
     b = tower_at(ts, x.field("run").item(1).as_text());
     if a < 0 || b < 0 { none.cb_why = "cross wall {i} names a tower there is not"; return none; }
-    fd = num(x.field("faces"), 0.0) * PI / 180.0;
-    runs += [(a, b, (cos(fd), sin(fd)), (num(x.field("gate").item(0), 0.0), num(x.field("gate").item(1), 0.0)))];
+    fd = (x.field("faces").as_number() ?? 0.0) * PI / 180.0;
+    runs += [(a, b, (cos(fd), sin(fd)), (x.field("gate").item(0).as_number() ?? 0.0, x.field("gate").item(1).as_number() ?? 0.0))];
   }
   for r in runs {
     ta = ts[r.0]!;
@@ -505,20 +501,20 @@ pub fn castle_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, mats: 
   gh = v.field("gatehouse");
   start = (cx, cy, 0.0);
   if gh.kind() == "JObject" {
-    gx = num(gh.field("at").item(0), 0.0);
-    gy = num(gh.field("at").item(1), 0.0);
-    fd = num(gh.field("facing"), 180.0) * PI / 180.0;
+    gx = gh.field("at").item(0).as_number() ?? 0.0;
+    gy = gh.field("at").item(1).as_number() ?? 0.0;
+    fd = (gh.field("facing").as_number() ?? 180.0) * PI / 180.0;
     d = (cos(fd), sin(fd));
     sd = (0.0 - d.1, d.0);
-    hw = num(gh.field("width"), 6.0) * 0.5;
-    hd = num(gh.field("depth"), 8.0) * 0.5;
-    gate = (num(gh.field("gate").item(0), 3.0), num(gh.field("gate").item(1), 4.5));
-    gst = num(gh.field("storey"), 5.5);
-    gtop = gst * num(gh.field("storeys"), 2.0);
+    hw = (gh.field("width").as_number() ?? 6.0) * 0.5;
+    hd = (gh.field("depth").as_number() ?? 8.0) * 0.5;
+    gate = (gh.field("gate").item(0).as_number() ?? 3.0, gh.field("gate").item(1).as_number() ?? 4.5);
+    gst = gh.field("storey").as_number() ?? 5.5;
+    gtop = gst * (gh.field("storeys").as_number() ?? 2.0);
     xs = [gx + d.0 * hd - sd.0 * hw, gx + d.0 * hd + sd.0 * hw, gx - d.0 * hd + sd.0 * hw, gx - d.0 * hd - sd.0 * hw];
     ys = [gy + d.1 * hd - sd.1 * hw, gy + d.1 * hd + sd.1 * hw, gy - d.1 * hd + sd.1 * hw, gy - d.1 * hd - sd.1 * hw];
     gwall = hw - gate.0 * 0.5;
-    block_add(q, sf, f, xs, ys, if gwall > 0.3 { gwall } else { 0.3 }, gtop, gst, [num(gh.field("facing"), 180.0), num(gh.field("facing"), 180.0) + 180.0], gate, bt, m, plan);
+    block_add(q, sf, f, xs, ys, if gwall > 0.3 { gwall } else { 0.3 }, gtop, gst, [gh.field("facing").as_number() ?? 180.0, (gh.field("facing").as_number() ?? 180.0) + 180.0], gate, bt, m, plan);
     // stand out in front of the gate, looking at it
     sx = gx + d.0 * (hd + 14.0);
     sy = gy + d.1 * (hd + 14.0);
@@ -528,16 +524,16 @@ pub fn castle_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, mats: 
   // storey over its battlements
   kp = v.field("keep");
   if kp.kind() == "JObject" {
-    kx = num(kp.field("at").item(0), 0.0);
-    ky = num(kp.field("at").item(1), 0.0);
-    hx = num(kp.field("size").item(0), 14.0) * 0.5;
-    hy = num(kp.field("size").item(1), 14.0) * 0.5;
-    kst = num(kp.field("storey"), 4.5);
-    ktop = kst * num(kp.field("storeys"), 4.0);
+    kx = kp.field("at").item(0).as_number() ?? 0.0;
+    ky = kp.field("at").item(1).as_number() ?? 0.0;
+    hx = (kp.field("size").item(0).as_number() ?? 14.0) * 0.5;
+    hy = (kp.field("size").item(1).as_number() ?? 14.0) * 0.5;
+    kst = kp.field("storey").as_number() ?? 4.5;
+    ktop = kst * (kp.field("storeys").as_number() ?? 4.0);
     xs = [kx - hx, kx + hx, kx + hx, kx - hx];
     ys = [ky - hy, ky - hy, ky + hy, ky + hy];
-    block_add(q, sf, f, xs, ys, num(kp.field("wall"), 3.0), ktop, kst, [num(kp.field("door"), 180.0)], (1.6, 3.0), bt, m, plan);
-    tr = num(kp.field("turret"), 0.0);
+    block_add(q, sf, f, xs, ys, kp.field("wall").as_number() ?? 3.0, ktop, kst, [kp.field("door").as_number() ?? 180.0], (1.6, 3.0), bt, m, plan);
+    tr = kp.field("turret").as_number() ?? 0.0;
     if tr > 0.0 {
       for k in 0..4 {
         tower_ring(q, sf, f, xs[k] ?? 0.0, ys[k] ?? 0.0, tr, tr * TURRET_WALL, (0.0, ktop + kst), kst, [], no_holes(), bt, m, plan);

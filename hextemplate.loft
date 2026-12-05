@@ -49,12 +49,6 @@ fn mark_of(name: text) -> integer {
   if name == "wall" { hexwalls::WALL } else if name == "door" { hexwalls::DOOR } else if name == "window" { hexwalls::WINDOW } else { 0 }
 }
 
-/// The legend the game writes a template back with.
-pub fn legend() -> hex_place::StencilLegend {
-  hex_place::StencilLegend { sl_cells: ".,~", sl_labels: [hexterrain::FLOOR, hexterrain::GRASS, hexterrain::WATER],
-                             sl_edges: "#DW", sl_mats: [hexwalls::WALL, hexwalls::DOOR, hexwalls::WINDOW] }
-}
-
 // @FR-HP-Text: a template's rows are the stencil's text
 /// The template in `raw` (a file's text).
 pub fn from_text(raw: text) -> HexTemplate {

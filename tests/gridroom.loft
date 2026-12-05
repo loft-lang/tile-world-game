@@ -150,7 +150,7 @@ fn test_a_rock_goes_out_through_the_door_and_comes_back() {
     assert(at.0 == o.q && at.1 == o.r, "at {30 * turn}: back on the hex outside the door");
     // not into the wall from outside; in through the door
     for h in 0..12 {
-      (tq, tr) = gridroom::hex_step(o.q, o.r, h);
+      (tq, tr) = hexterrain::hex_step(o.q, o.r, h);
       if h == hex_form::head_norm(o.heading + 6) || hex_field::label_get(g.under, tq, tr) < 0 { continue; }
       if (h & 1) == 1 { continue; }
       w = gridroom::push_on_ground(g, rm, o.q, o.r, h);
@@ -172,9 +172,9 @@ fn test_a_push_that_is_not_full_goes_aside() {
   rm = room(0);
   gridroom::place_room(g, rm, 0, 40.0, 40.0);
   for h in [1, 3, 5, 7, 9, 11] {
-    (aq, ar) = gridroom::hex_step(0, 0, h);
-    (lq, lr) = gridroom::hex_step(0, 0, h + 1);
-    (rq, rr) = gridroom::hex_step(0, 0, h - 1);
+    (aq, ar) = hexterrain::hex_step(0, 0, h);
+    (lq, lr) = hexterrain::hex_step(0, 0, h + 1);
+    (rq, rr) = hexterrain::hex_step(0, 0, h - 1);
     first = if rules::prefers_right(0, 0, 0) { (rq, rr) } else { (lq, lr) };
     second = if rules::prefers_right(0, 0, 0) { (lq, lr) } else { (rq, rr) };
     // the two it passes between both touch where it starts and where it would land

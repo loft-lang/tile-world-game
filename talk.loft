@@ -139,15 +139,6 @@ pub struct Talk {
 }
 
 
-fn word(v: const JsonValue, name: text) -> text {
-  f = v.field(name);
-  if f.kind() == "JString" { f.as_text() } else { "" }
-}
-
-fn num(v: const JsonValue, default: integer) -> integer {
-  if v.kind() == "JInteger" || v.kind() == "JNumber" { (v.as_number() as integer) ?? default } else { default }
-}
-
 fn flag(v: const JsonValue, name: text) -> boolean {
   v.field(name).as_bool() ?? false
 }
@@ -170,7 +161,7 @@ fn said(e: const JsonValue, own: text) -> (text, text) {
   for k in e.keys() {
     if reserved.contains(k) { continue; }
     who = if k == own || k == "them" { "" } else { k };
-    return (who, word(e, k));
+    return (who, e.field(k).as_text() ?? "");
   }
   ("", "")
 }
@@ -181,7 +172,7 @@ fn bumps_of(bv: const JsonValue, own: text) -> vector<Bump> {
   if bv.kind() == "JString" {
     bumps += [Bump { who: "*", go_id: bv.as_text(), go: -1 }];
   } else {
-    for who in bv.keys() { bumps += [Bump { who: if who == own { "" } else { who }, go_id: word(bv, who), go: -1 }]; }
+    for who in bv.keys() { bumps += [Bump { who: if who == own { "" } else { who }, go_id: (bv.field(who).as_text() ?? ""), go: -1 }]; }
   }
   bumps
 }
@@ -190,12 +181,12 @@ fn bumps_of(bv: const JsonValue, own: text) -> vector<Bump> {
 fn line_from(e: const JsonValue, own: text) -> Line {
   w = said(e, own);
   Line {
-    id: word(e, "id"), by: w.0, says: w.1, ms: num(e.field("ms"), 0),
-    next_id: word(e, "next"), away_id: word(e, "away"), then_id: word(e, "then"),
-    next: -1, away: -1, then: -1, end: flag(e, "end"), take: flag(e, "take"), give: word(e, "give"), sets: word(e, "sets"), when: word(e, "when"), clear: word(e, "clear"),
-    follows: flag(e, "follows"), stays: flag(e, "stays"), keeps: word(e, "keeps"),
-    guides: e.field("guides").len() == 3, guide_x: num(e.field("guides").item(0), 0),
-    guide_y: num(e.field("guides").item(1), 0), guide_z: num(e.field("guides").item(2), 0),
+    id: e.field("id").as_text() ?? "", by: w.0, says: w.1, ms: e.field("ms").as_long() ?? 0,
+    next_id: e.field("next").as_text() ?? "", away_id: e.field("away").as_text() ?? "", then_id: e.field("then").as_text() ?? "",
+    next: -1, away: -1, then: -1, end: flag(e, "end"), take: flag(e, "take"), give: e.field("give").as_text() ?? "", sets: e.field("sets").as_text() ?? "", when: e.field("when").as_text() ?? "", clear: e.field("clear").as_text() ?? "",
+    follows: flag(e, "follows"), stays: flag(e, "stays"), keeps: e.field("keeps").as_text() ?? "",
+    guides: e.field("guides").len() == 3, guide_x: (e.field("guides").item(0).as_long() ?? 0),
+    guide_y: (e.field("guides").item(1).as_long() ?? 0), guide_z: (e.field("guides").item(2).as_long() ?? 0),
     bumps: bumps_of(e.field("bump"), own)
   }
 }
@@ -206,7 +197,7 @@ pub fn from_json(v: const JsonValue) -> vector<Talk> {
   for i in 0..v.len() {
     t = v.item(i);
     at = t.field("at");
-    own = word(t, "name");
+    own = t.field("name").as_text() ?? "";
     lines: vector<Line> = [];
     lv = t.field("lines");
     for j in 0..lv.len() {
@@ -222,18 +213,18 @@ pub fn from_json(v: const JsonValue) -> vector<Talk> {
     wv = t.field("with");
     for name in wv.keys() {
       ma = wv.field(name);
-      with += [Member { name: name, x: num(ma.item(0), 0), y: num(ma.item(1), 0), z: num(ma.item(2), 0) }];
+      with += [Member { name: name, x: (ma.item(0).as_long() ?? 0), y: (ma.item(1).as_long() ?? 0), z: (ma.item(2).as_long() ?? 0) }];
     }
     gifts: vector<Gift> = [];
     gv = t.field("gifts");
     for item in gv.keys() {
-      go = word(gv, item);
+      go = gv.field(item).as_text() ?? "";
       gifts += [Gift { item: item, go_id: go, go: line_named(lines, go) }];
     }
     facts: vector<Gift> = [];
     fv = t.field("facts");
     for f in fv.keys() {
-      go = word(fv, f);
+      go = fv.field(f).as_text() ?? "";
       facts += [Gift { item: f, go_id: go, go: line_named(lines, go) }];
     }
     recipes: vector<Recipe> = [];
@@ -242,8 +233,8 @@ pub fn from_json(v: const JsonValue) -> vector<Talk> {
       r = rv.item(k);
       nv = r.field("needs");
       needs: vector<(text, integer)> = [];
-      for name in nv.keys() { needs += [(name, num(nv.field(name), 1))]; }
-      go = word(r, "go");
+      for name in nv.keys() { needs += [(name, nv.field(name).as_long() ?? 1)]; }
+      go = r.field("go").as_text() ?? "";
       recipes += [Recipe { needs: needs, go_id: go, go: line_named(lines, go) }];
     }
     idle = bumps_of(t.field("bump"), own);
@@ -251,7 +242,7 @@ pub fn from_json(v: const JsonValue) -> vector<Talk> {
     bk = t.field("barks");
     for j in 0..bk.len() { barks += [line_from(bk.item(j), own)]; }
     for q in 0..len(idle) { idle[q].go = line_named(lines, idle[q].go_id); }
-    out += [Talk { x: num(at.item(0), 0), y: num(at.item(1), 0), z: num(at.item(2), 0), name: own,
+    out += [Talk { x: (at.item(0).as_long() ?? 0), y: (at.item(1).as_long() ?? 0), z: (at.item(2).as_long() ?? 0), name: own,
                    with: with, bumps: idle, barks: barks, lines: lines, gifts: gifts, facts: facts,
                    recipes: recipes }];
   }

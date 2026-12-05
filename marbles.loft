@@ -127,10 +127,10 @@ pub fn free(hl: Hill, q: integer, r: integer) -> boolean {
 /// between.  Between two hexes: a fence on the edge the way runs along, or the corner it leaves by
 /// or comes in by shut on both sides.
 pub fn fenced(hl: Hill, q: integer, r: integer, h: integer) -> boolean {
-  (tq, tr) = gridroom::hex_step(q, r, h);
+  (tq, tr) = hexterrain::hex_step(q, r, h);
   if (hex_form::head_norm(h) & 1) == 0 { return hex_field::edge_mat(hl.fences, q, r, tq, tr) != 0; }
-  (lq, lr) = gridroom::hex_step(q, r, h + 1);
-  (rq, rr) = gridroom::hex_step(q, r, h - 1);
+  (lq, lr) = hexterrain::hex_step(q, r, h + 1);
+  (rq, rr) = hexterrain::hex_step(q, r, h - 1);
   hex_field::edge_mat(hl.fences, lq, lr, rq, rr) != 0
     || (hex_field::edge_mat(hl.fences, q, r, lq, lr) != 0 && hex_field::edge_mat(hl.fences, q, r, rq, rr) != 0)
     || (hex_field::edge_mat(hl.fences, lq, lr, tq, tr) != 0 && hex_field::edge_mat(hl.fences, rq, rr, tq, tr) != 0)
@@ -152,7 +152,7 @@ pub fn fence(hl: Hill, ax: float, ay: float, bx: float, by: float) -> integer {
       side = (c.0 - ax) * uy - (c.1 - ay) * ux;
       if side < 0.0 || side > 1.6 { continue; }
       for h in [0, 2, 4, 6, 8, 10] {
-        (tq, tr) = gridroom::hex_step(q, r, h);
+        (tq, tr) = hexterrain::hex_step(q, r, h);
         if !inside(hl, tq, tr) { continue; }
         t = hexterrain::centre(tq, tr);
         if (t.0 - ax) * uy - (t.1 - ay) * ux >= 0.0 { continue; }
@@ -170,14 +170,14 @@ pub fn height(hl: Hill, q: integer, r: integer) -> float { hex_field::height_get
 
 /// The drop from (q, r) to the hex a step of heading `h` comes to, in units (down positive).
 pub fn drop(hl: Hill, q: integer, r: integer, h: integer) -> integer {
-  (tq, tr) = gridroom::hex_step(q, r, h);
+  (tq, tr) = hexterrain::hex_step(q, r, h);
   if !inside(hl, tq, tr) { return 0; }
   round((height(hl, q, r) - height(hl, tq, tr)) / UNIT ?? 0.0) as integer
 }
 
 // How steeply the way of heading `h` goes down from (q, r): the drop a metre of the way.
 fn steep(hl: Hill, q: integer, r: integer, h: integer) -> float {
-  (tq, tr) = gridroom::hex_step(q, r, h);
+  (tq, tr) = hexterrain::hex_step(q, r, h);
   if !inside(hl, tq, tr) { return 0.0; }
   (height(hl, q, r) - height(hl, tq, tr)) / (if (h & 1) == 0 { 1.5 } else { 2.598076211353316 }) ?? 0.0
 }
@@ -191,7 +191,7 @@ fn lowest(hl: Hill, q: integer, r: integer, least: integer) -> integer {
   right = rules::prefers_right(q, r, 0);
   for i in 0..6 {
     h = if right { hex_form::head_norm(12 - 2 * i) } else { 2 * i };
-    (tq, tr) = gridroom::hex_step(q, r, h);
+    (tq, tr) = hexterrain::hex_step(q, r, h);
     if !free(hl, tq, tr) || fenced(hl, q, r, h) { continue; }
     d = drop(hl, q, r, h);
     if d > most {
@@ -252,7 +252,7 @@ pub fn let_fall(hl: Hill, q: integer, r: integer, from: float = 2.0) -> boolean 
   // onto a marble: off it to the lowest free neighbour, whatever the drop, and on that way
   h = lowest(hl, q, r, -1000);
   if h < 0 { return false; }
-  (tq, tr) = gridroom::hex_step(q, r, h);
+  (tq, tr) = hexterrain::hex_step(q, r, h);
   hl.log += [Stop { marble: len(hl.marbles), at: hl.now, q: q, r: r, air: true }, Stop { marble: len(hl.marbles), at: lands, q: q, r: r, air: true },
              Stop { marble: len(hl.marbles), at: lands + step_ms(1.5, kick), q: tq, r: tr }];
   hl.marbles += [Marble { q: tq, r: tr, heading: h, speed: kick, from_q: q, from_r: r, went: 1, struck: 1, at: lands + step_ms(1.5, kick), rest_at: lands }];
@@ -265,7 +265,7 @@ pub fn let_fall(hl: Hill, q: integer, r: integer, from: float = 2.0) -> boolean 
 // what the ground takes, leaves it any; else it stays and is at rest.
 fn go(hl: Hill, i: integer, h: integer) {
   m = hl.marbles[i]!;
-  (tq, tr) = gridroom::hex_step(m.q, m.r, h);
+  (tq, tr) = hexterrain::hex_step(m.q, m.r, h);
   left = m.speed + drop(hl, m.q, m.r, h) - (if (h & 1) == 0 { GROUND } else { GROUND_LONG });
   m.heading = h;
   was_q = m.q;
@@ -320,13 +320,13 @@ pub fn next(hl: Hill) -> boolean {
     // only towards a way that is open: a marble does not turn itself into a fence or a wall it
     // was not heading for (set off from rest towards an open way, it would turn back into what
     // stopped it, for ever)
-    (sq, sr) = gridroom::hex_step(m.q, m.r, m.heading + turn);
+    (sq, sr) = hexterrain::hex_step(m.q, m.r, m.heading + turn);
     if !free(hl, sq, sr) || fenced(hl, m.q, m.r, m.heading + turn) { continue; }
     if steep(hl, m.q, m.r, m.heading + turn) > ahead + 0.02 && steep(hl, m.q, m.r, m.heading + turn) > steep(hl, m.q, m.r, h) {
       h = hex_form::head_norm(m.heading + turn);
     }
   }
-  (tq, tr) = gridroom::hex_step(m.q, m.r, h);
+  (tq, tr) = hexterrain::hex_step(m.q, m.r, h);
   shut = fenced(hl, m.q, m.r, h);
   other = if shut { -1 } else { marble_at(hl, tq, tr) };
   if !shut && free(hl, tq, tr) {
@@ -359,7 +359,7 @@ pub fn next(hl: Hill) -> boolean {
   side = if (h & 1) == 0 { 2 } else { 1 };
   first = if rules::prefers_right(m.q, m.r, 0) { -side } else { side };
   for way in [first, -first] {
-    (sq, sr) = gridroom::hex_step(m.q, m.r, h + way);
+    (sq, sr) = hexterrain::hex_step(m.q, m.r, h + way);
     if free(hl, sq, sr) && !fenced(hl, m.q, m.r, h + way) {
       go(hl, i, hex_form::head_norm(h + way));
       return true;
@@ -403,7 +403,7 @@ pub fn caught(hl: Hill, i: integer) -> boolean {
   m = hl.marbles[i]!;
   if !settled(hl, i) || height(hl, m.q, m.r) < 0.05 { return false; }
   for h in [0, 2, 4, 6, 8, 10] {
-    (tq, tr) = gridroom::hex_step(m.q, m.r, h);
+    (tq, tr) = hexterrain::hex_step(m.q, m.r, h);
     if inside(hl, tq, tr) && hex_field::hexset_get(hl.houses, tq, tr) { return true; }
   }
   false
@@ -415,29 +415,6 @@ pub fn fenced_in(hl: Hill, i: integer) -> boolean {
   if !settled(hl, i) || height(hl, m.q, m.r) < 0.05 { return false; }
   for h in [0, 2, 4, 6, 8, 10] { if fenced(hl, m.q, m.r, h) { return true; } }
   false
-}
-
-/// Scatter what does not move over the hill — rocks and trees by a pattern, the same for the same
-/// `seed`: about `percent` of the hexes whose centres lie between `inner` and `outer` metres from
-/// (0, 0).  Answers how many were set.
-pub fn scatter(hl: Hill, percent: integer, inner: float, outer: float, seed: integer) -> integer {
-  g = hl.ground;
-  n = 0;
-  for r in g.gr_r0..g.gr_r0 + g.gr_h {
-    for q in g.gr_q0..g.gr_q0 + g.gr_w {
-      c = hexterrain::centre(q, r);
-      far = sqrt(c.0 * c.0 + c.1 * c.1) ?? 0.0;
-      if far < inner || far > outer { continue; }
-      v = ((q + 1000) * 7919 + (r + 1000) * 104729 + seed * 31) & 0x7FFFFFFF;
-      v = (((v >> 13) ^ v) * 0x45d9f3b) & 0x7FFFFFFF;
-      v = (((v >> 11) ^ v) * 0x45d9f3b) & 0x7FFFFFFF;
-      if ((v >> 9) % 100 ?? 0) < percent {
-        hex_field::hexset_set(hl.fixed, q, r, true);
-        n += 1;
-      }
-    }
-  }
-  n
 }
 
 /// The hill as text, north up, `reach` hexes round (0, 0): open ground by its height (`.` low to
