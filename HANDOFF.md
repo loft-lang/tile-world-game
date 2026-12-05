@@ -41,7 +41,8 @@ looks much more like a vehicle that can go fast".
   `vehicle.json`'s `driver`; `vehicle.loft` `driver_add` sits it on the seat against its back, at
   any scale.
 - **glb 0.1.10** carries `load_rig_glb`, `pose_glb` and `joint_glb` (loft-libs-assets PR #26,
-  auto-merge armed).  Until it is published and the game's `loft.lock` moves to it, the game's
+  merged as 2446d20; the four targets agree).  It is NOT published: the registry signing is the
+  owner's (`scripts/registry_maintain.sh --only glb` in loft).  Until it is published and the game's `loft.lock` moves to it, the game's
   `libs/` holds copies of `glb` and `mesh3d`, which the installed loft does NOT see: the pinned glb
   0.1.9 hides them (loft#2755, fixed on loft's `firewall02-work`, not on main yet).  So run
   the review with that loft, e.g. `LOFT=~/workspace/loft/target/release/loft ./house.sh vehicle`.
