@@ -684,7 +684,13 @@ with parts that move (later, and not waited for); the ground itself (Move 6).
   houses and a walk-in house in the review: `faces3d.loft`'s pitched roof, the village's block
   houses and the fence panels write the same descriptions from their cells; their geometry goes.
   Done of it: `TW_HOUSES=hand` is gone, and the walk-in roof and the block houses' roof are one
-  routine over a `hex_roof` ridge (`ridge_fit`, `ridge_cell`).  Goes red when: a capture of the demo village, the garden or the
+  routine over a `hex_roof` ridge (`ridge_fit`, `ridge_cell`); a block house's chimney is
+  `hex_edge::prism_add`'s prism on that roof (the faces, round every house of the demo, the garden
+  and the night street, byte for byte).  Left, and the owner's to call: the thin walls, the fence
+  panels and the door's gable are the tile set's pictures on flat faces — the window and the door
+  painted in, the gable over a roof drawn cell by cell — where the libraries' walls are thick with
+  their openings cut and their gable cuts its gap in a `hex_roof` roof; moving them changes the
+  village's look and what the Tanmatsu's view draws.  Goes red when: a capture of the demo village, the garden or the
   night street differs; the CPU's picture of a spot (the Tanmatsu's) no longer shows what the
   GPU's does.
 - **Done when:** the three roofs and the two fences of § In the game are one of each, in

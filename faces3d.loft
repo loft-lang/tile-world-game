@@ -1082,22 +1082,61 @@ const CHIMNEY_HALF = 0.2;
 const CHIMNEY_DOWN = 0.35;
 const CHIMNEY_OVER = 0.3;
 
-// Something square that stands on a roof — a chimney — fitted to it: its four sides go down to
-// the roof under each of its corners (`roof_eval`), so its foot follows the slope with no gap
-// and nothing of it under the roof, and up to the level `top`.  Its picture is the tile's own
-// chimney (the part of the tile that is the chimney, not the roof round it), its top the
-// chimney's dark mouth.
+// Something square that stands on a roof — a chimney — fitted to it: `hex_edge::prism_add`'s prism,
+// its plan the square, its foot on the roof under each of its corners (`roof_eval`) so it follows
+// the slope with no gap and nothing of it under the roof, its top the level `top`.  Its picture is
+// the tile's own chimney (the part of the tile that is the chimney, not the roof round it) on each
+// side — from a side's first corner to its next, from the top down to the roof — its top the
+// chimney's dark mouth; the south side lit, the others in shade.
 fn roof_box(out: vector<Face>, fit: hex_roof::RoofFit, s: integer, cx: single, cy: single, half: single, top: single, light: Lit) {
   // corners round it: north-west, north-east, south-east, south-west
-  cs = [(cx - half, cy - half), (cx + half, cy - half), (cx + half, cy + half), (cx - half, cy + half)];
-  for i in 0..4 {
-    p = cs[i]!;
-    q = cs[(i + 1) % 4 ?? 0]!;
-    face_at(out, s, [(p.0, top, p.1, 0.19, 0.06), (q.0, top, q.1, 0.81, 0.06), (q.0, roof_at(fit, q.0, q.1), q.1, 0.81, 0.69),
-                     (p.0, roof_at(fit, p.0, p.1), p.1, 0.19, 0.69)], if i == 2 { light } else { dim(light, 0.8) });
+  cs: vector<(f64, f64)> = [((cx - half) as f64, (cy - half) as f64), ((cx + half) as f64, (cy - half) as f64),
+                            ((cx + half) as f64, (cy + half) as f64), ((cx - half) as f64, (cy + half) as f64)];
+  q = hex_edge::quads_new();
+  hex_edge::prism_add(q, hex_edge::frame_new(0.0, 0.0, 0.0, 1.0, 0.0), cs, [for c in cs { roof_at(fit, c.0 as single, c.1 as single) as f64 }],
+                      [top as f64], 0, CHIMNEY_SIDE, CHIMNEY_TOP, 0);
+  for i in 0..q.qd_n {
+    // a side's corners run the other way round from the library's (a face is laid out (x, height,
+    // y)), from its top; the top's as the library has them, from the north-west
+    top_face = (q.qd_part[i] ?? 0) == CHIMNEY_TOP;
+    pts: vector<(f64, f64, f64)> = [for m in 0..4 { corner_of(q, i, if top_face { m } else { 3 - m }) }];
+    if top_face {
+      face_at(out, s, [for p in pts { (p.0 as single, p.2 as single, p.1 as single, if (p.0 as single) == cx - half { 0.38 } else { 0.62 },
+                                       if (p.1 as single) == cy - half { 0.19 } else { 0.31 }) }], light);
+      continue;
+    }
+    // the side: from corner k of the square to the next
+    k = side_of_box(cs, pts);
+    first = cs[k] ?? (0.0d, 0.0d);
+    face_at(out, s, [for p in pts { (p.0 as single, p.2 as single, p.1 as single, if p.0 == first.0 && p.1 == first.1 { 0.19 } else { 0.81 },
+                                     if p.2 == (top as f64) { 0.06 } else { 0.69 }) }],
+            if k == 2 { light } else { dim(light, 0.8) });
   }
-  face_at(out, s, [(cs[0]!.0, top, cs[0]!.1, 0.38, 0.19), (cs[1]!.0, top, cs[1]!.1, 0.62, 0.19), (cs[2]!.0, top, cs[2]!.1, 0.62, 0.31),
-                   (cs[3]!.0, top, cs[3]!.1, 0.38, 0.31)], light);
+}
+
+// Corner m of quad i of `q`.
+fn corner_of(q: const hex_edge::Quads, i: integer, m: integer) -> (f64, f64, f64) {
+  (q.qd_xyz[i * 12 + m * 3] ?? 0.0d, q.qd_xyz[i * 12 + m * 3 + 1] ?? 0.0d, q.qd_xyz[i * 12 + m * 3 + 2] ?? 0.0d)
+}
+
+/// A chimney's sides and its top, as `roof_box` asks `hex_edge::prism_add` for them.
+const CHIMNEY_SIDE = 1;
+const CHIMNEY_TOP = 2;
+
+// Which side of the square `cs` the side face with corners `pts` stands on: k, from corner k to the next.
+fn side_of_box(cs: const vector<(f64, f64)>, pts: const vector<(f64, f64, f64)>) -> integer {
+  for k in 0..4 {
+    a = cs[k] ?? (0.0d, 0.0d);
+    b = cs[(k + 1) % 4 ?? 0] ?? (0.0d, 0.0d);
+    on_a = false;
+    on_b = false;
+    for p in pts {
+      if p.0 == a.0 && p.1 == a.1 { on_a = true; }
+      if p.0 == b.0 && p.1 == b.1 { on_b = true; }
+    }
+    if on_a && on_b { return k; }
+  }
+  0
 }
 
 // Where (s, t) of cell (x, y) lies for stairs rising (dx, dy): s across them, t along them from the
