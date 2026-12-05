@@ -3,8 +3,8 @@
 ## State on 2026-12-05 (the hoverbike, with its driver)
 
 **Start here:** `./house.sh vehicle` shows house 8 of Orbury with dryopea's hoverbike parked in
-front.  The owner alternates the GPU per start; the next owner start is **Metal** (OpenGL is
-`TW_GPU=gl`).  VEHICLE.md describes the vehicle: its parts, the 30° system, its scale, the
+front.  The owner alternates the GPU per start; the next owner start is **OpenGL** (`TW_GPU=gl`; the
+driver's start was Metal).  VEHICLE.md describes the vehicle: its parts, the 30° system, its scale, the
 walk round and onto it, and what is still owed.
 
 **Where the work is:**
