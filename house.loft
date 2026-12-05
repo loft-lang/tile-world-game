@@ -348,23 +348,6 @@ struct Built {
 
 // --- Laying the house out from its record ---
 
-// Whether (x, y) lies inside the outline.
-fn inside(xs: const vector<float>, ys: const vector<float>, x: float, y: float) -> boolean {
-  n = len(xs);
-  hit = false;
-  for i in 0..n {
-    j = (i + n - 1) % n ?? 0;
-    yi = ys[i] ?? 0.0;
-    yj = ys[j] ?? 0.0;
-    if (yi > y) != (yj > y) {
-      xi = xs[i] ?? 0.0;
-      xj = xs[j] ?? 0.0;
-      if x < ((xj - xi) * (y - yi) / (yj - yi) + xi ?? x) { hit = !hit; }
-    }
-  }
-  hit
-}
-
 // The house's cells: those whose middles lie inside its outline (levels/<place>.hex.json's).
 fn cells_of(h: const hexscene::House) -> hex_field::HexSet {
   lo_x = 1000000.0; hi_x = -1000000.0; lo_y = 1000000.0; hi_y = -1000000.0;
@@ -381,10 +364,11 @@ fn cells_of(h: const hexscene::House) -> hex_field::HexSet {
   q0 = c0.0 - 2;
   r0 = c0.1 - 2;
   cells = hex_field::hexset_chunk(q0, r0, c1.0 - q0 + 3, c1.1 - r0 + 3);
+  sides = hex_ground::outline_sides(h.xs, h.ys);
   for r in r0..c1.1 + 1 {
     for q in q0..c1.0 + 1 {
       c = hex_ground::ground_centre(STEP_M, q, r);
-      if inside(h.xs, h.ys, c.0, c.1) { hex_field::hexset_set(cells, q, r, true); }
+      if hex_ground::sides_inside(sides, c.0, c.1) { hex_field::hexset_set(cells, q, r, true); }
     }
   }
   cells
@@ -977,7 +961,7 @@ fn lines_meet(p: (float, float), d: (float, float), o: (float, float), e: (float
 // its outline; its height `roof_ridge`'s), else the ground, hex_ground's.
 fn surface_under(gr: const hex_ground::Ground, roof_xs: const vector<float>, roof_ys: const vector<float>,
                  t: const hex_way::Track, peak: float, slope: float, x: float, y: float) -> hex_draw::Surface {
-  if len(roof_xs) > 2 && inside(roof_xs, roof_ys, x, y) {
+  if len(roof_xs) > 2 && hex_ground::sides_inside(hex_ground::outline_sides(roof_xs, roof_ys), x, y) {
     return hex_draw::Surface { su_z: peak - slope * hex_way::track_distance(t, x, y), su_nx: 0.0, su_ny: 0.0, su_nz: 1.0, su_host: hex_draw::HOST_ROOF };
   }
   n = hex_ground::ground_normal_at(gr, x, y);
@@ -2069,7 +2053,7 @@ fn feet_at(b: const Built, x: float, y: float, from: float) -> float {
     }
     return hex_walk::walk_floor(walker(), b.floors, x, y, from, more);
   }
-  if !inside(b.inner_xs, b.inner_ys, x, y) {
+  if !hex_ground::sides_inside(hex_ground::outline_sides(b.inner_xs, b.inner_ys), x, y) {
     g = hex_ground::ground_height_at(b.gr, x, y);
     // a vehicle parked outside: what it draws facing up, as well as the ground
     if len(b.vehicle) > 0 { return hex_walk::walk_floor(walker(), b.floors, x, y, from, [g]); }
