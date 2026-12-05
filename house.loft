@@ -73,6 +73,7 @@ use faces3d;
 use castle;
 use vehicle;
 use frames;
+use replay;
 
 /// A picture spans this much of a face each way, in metres (as the game's 3D view lays them).
 const TILE = 1.5;
@@ -2234,6 +2235,20 @@ fn save_frame(dev: const gpu::Device, path: text) -> boolean {
   frames::save_capture(dev.capture(), dev.width(), dev.height(), path)
 }
 
+// TW_HOLD's tape: key `key` (w, s, a, d, q or e) held for `ms` milliseconds at 60 frames a second,
+// the frames' times in whole microseconds that add up to the 60ths exactly.
+fn held(key: text, ms: integer) -> replay::Player {
+  code = if key == "w" { 119 } else if key == "s" { 115 } else if key == "a" { 97 } else if key == "d" { 100 }
+         else if key == "q" { 113 } else if key == "e" { 101 } else { -1 };
+  rec = replay::recorder_new();
+  for k in 0..ms * 60 / 1000 {
+    f = replay::frame_new((k + 1) * 1000000 / 60 - k * 1000000 / 60);
+    if code >= 0 { f.fr_keys[code] = true; }
+    rec.record(f);
+  }
+  replay::player_of(rec.tape())
+}
+
 fn main(args: vector<text>) {
   // `vehicle [house] [place] [ground]`: that house (8 of Orbury unset) with dryopea's hoverbike
   // (VEHICLE.md, levels/houses/vehicle.json) parked on the ground in front of it; the rest as unset
@@ -2362,8 +2377,27 @@ fn main(args: vector<text>) {
   // TW_MARKAT="px py": F4 at that window pixel once the hold below is over (a mark checked with no hand)
   mark_at = (env_variable("TW_MARKAT") ?? "").split(' ');
   // TW_HOLD="w 3000": that key held for that many milliseconds of the game's time, at 60 frames a
-  // second, then where the body stands said and the review left — a walk checked with no hand
+  // second, then where the body stands said and the review left — a walk checked with no hand.  It
+  // is a tape (`held`), played as TW_REPLAY plays one.
   hold = (env_variable("TW_HOLD") ?? "").split(' ');
+  // TW_REPLAY=<tape>: the keys, the pointer and every frame's time from that tape (the replay
+  // library), then the hand again — or with TW_REPLAY_END=quit, where the body stands said and the
+  // review left.  TW_RECORD=<tape>: every frame's input and time written there as it goes.
+  tape = if len(hold) == 2 { held(hold[0] ?? "", hold[1] as integer ?? 0) } else { replay::player_load(env_variable("TW_REPLAY") ?? "") };
+  playing = len(hold) == 2 || (env_variable("TW_REPLAY") ?? "") != "";
+  if playing && tape.pl_why != "" {
+    println("the tape does not play: {tape.pl_why}");
+    return;
+  }
+  if playing && tape.note_of("house", title) != title { println("the tape was recorded in {tape.note_of("house")}, this is {title}"); }
+  end_quit = len(hold) == 2 || (env_variable("TW_REPLAY_END") ?? "") == "quit";
+  rec = replay::recorder_new();
+  recording = (env_variable("TW_RECORD") ?? "") != "";
+  if recording {
+    rec = replay::recorder_to(env_variable("TW_RECORD") ?? "");
+    rec.note("house", title);
+    rec.note("window", "{dev!.width()} {dev!.height()}");
+  }
   // TW_PATH="x,y x,y …": those points walked to in turn, the body turned to face each, its feet said
   // at each one reached, and where it stuck (no nearer for three seconds) — a climb checked with no hand
   path: vector<(float, float)> = [];
@@ -2375,8 +2409,10 @@ fn main(args: vector<text>) {
   nearest = 1000000.0;
   since = 0;
   path_done = false;
-  hold_key = if len(path) > 0 { "w" } else if len(hold) == 2 { hold[0] } else { "" };
-  hold_frames = if len(path) > 0 { 1000000000 } else if len(hold) == 2 { (hold[1] as integer ?? 0) * 60 / 1000 } else { 0 };
+  path_walk = len(path) > 0;
+  // no hand while a script walks (TW_PATH) or a tape that ends the review plays: a key typed
+  // elsewhere would change its end
+  scripted_run = path_walk || (playing && end_quit);
   frames = 0;
   trees_yaw = -1000.0;
   // where the pointer was a frame ago (-1: not in the window)
@@ -2390,30 +2426,38 @@ fn main(args: vector<text>) {
   last = ticks();
   while dev!.poll() {
     now = ticks();
-    dt = ((now - last) as float) / 1000000.0 ?? 0.0;
-    if dt > 0.1 { dt = 0.1; }
-    if hold_key != "" { dt = 1.0 / 60.0; }
-    last = now;
     d = dev!;
+    // this frame's input and time: the hand's, or the tape's while one plays (then the hand's again)
+    fr = replay::frame_new(now - last);
+    if playing && !tape.next() { playing = false; }
+    if playing { fr = tape.pl_frame; }
+    else if !path_walk {
+      fr.fr_keys = d.keys();
+      fr.fr_px = d.pointer_x();
+      fr.fr_py = d.pointer_y();
+    }
+    if recording { rec.record(fr); }
+    last = now;
+    dt = (fr.fr_dt as float) / 1000000.0 ?? 0.0;
+    if dt > 0.1 { dt = 0.1; }
+    if path_walk { dt = 1.0 / 60.0; }
     clock = ticks() / 1000 - started;
-    if playlog::keys(plog, clock, d.keys(), K_LOG) {
+    if playlog::keys(plog, clock, fr.fr_keys, K_LOG) {
       plog.console = !plog.console;
       playlog::write(plog, "clock {clock}  console log {if plog.console { "on" } else { "off" }}");
     }
     playlog::send(plog);
-    if d.key_down(27) {
+    if d.key_down(27) || fr.key_down(27) {
       playlog::write(plog, "clock {clock}  quit");
       playlog::send(plog);
       ended = true;
       break;
     }
     // the game's first-person keys: forward and back walk the way the eye looks, left and right turn it
-    // a scripted walk (TW_HOLD) hears no keyboard but Esc: a key typed elsewhere would change its end
-    hand = hold_key == "";
-    fwd = (hand && (d.key_down(119) || d.key_down(128))) || hold_key == "w";
-    back = (hand && (d.key_down(115) || d.key_down(129))) || hold_key == "s";
-    left = (hand && (d.key_down(97) || d.key_down(130))) || hold_key == "a";
-    right = (hand && (d.key_down(100) || d.key_down(131))) || hold_key == "d";
+    fwd = fr.key_down(119) || fr.key_down(128) || path_walk;
+    back = fr.key_down(115) || fr.key_down(129);
+    left = fr.key_down(97) || fr.key_down(130);
+    right = fr.key_down(100) || fr.key_down(131);
     if left { me.bd_yaw -= TURN * dt; }
     if right { me.bd_yaw += TURN * dt; }
     if next < len(path) {
@@ -2425,22 +2469,20 @@ fn main(args: vector<text>) {
     // with it (`walk_look`); a move into or out of the window is no move
     mdx = 0.0;
     mdy = 0.0;
-    if hand {
-      mx = d.pointer_x();
-      my = d.pointer_y();
-      inside = mx >= 0 && my >= 0 && mx < d.width() && my < d.height();
-      if inside && was_px >= 0 {
-        mdx = (mx - was_px) as float;
-        mdy = (my - was_py) as float;
-      }
-      was_px = if inside { mx } else { -1 };
-      was_py = if inside { my } else { -1 };
+    mx = fr.fr_px;
+    my = fr.fr_py;
+    inside = mx >= 0 && my >= 0 && mx < d.width() && my < d.height();
+    if inside && was_px >= 0 {
+      mdx = (mx - was_px) as float;
+      mdy = (my - was_py) as float;
     }
+    was_px = if inside { mx } else { -1 };
+    was_py = if inside { my } else { -1 };
     hex_walk::walk_look(w, me, mdx, mdy);
     // walking or turning, the head settles straight ahead again (owner, 2026-12-04): after a little
     // of moving it looks the way the body goes without the mouse; standing, it stays where it looks
     if fwd || back || left || right { hex_walk::walk_settle(w, me, dt); }
-    space = hand && d.key_down(32);
+    space = fr.key_down(32);
     if space && !was_space { flying = !flying; }
     was_space = space;
     // the body walks its own way; the head looks along `view`
@@ -2451,8 +2493,8 @@ fn main(args: vector<text>) {
       (fx, fy) = hex_walk::body_way(me);
       me.bd_x += fx * go * WALK * dt;
       me.bd_y += fy * go * WALK * dt;
-      if hand && d.key_down(113) { ez += WALK * 0.3 * dt; }
-      if hand && d.key_down(101) { ez -= WALK * 0.3 * dt; }
+      if fr.key_down(113) { ez += WALK * 0.3 * dt; }
+      if fr.key_down(101) { ez -= WALK * 0.3 * dt; }
       me.bd_feet = ez - EYE;
     } else if go != 0.0 {
       // hex_walk's walk: up and down a ladder walked into, eased into a free way it is a little off,
@@ -2462,7 +2504,7 @@ fn main(args: vector<text>) {
     }
     // Q tapped with the hand on a leaf pulls it: it swings towards the body, open from behind a shut
     // door, shut from in front of an open one; the nearest leaf in hand.  Flying, Q lifts instead.
-    pull = (hand && d.key_down(113)) || hold_key == "q";
+    pull = fr.key_down(113);
     if pull && !was_pull && !flying {
       _held = hex_walk::walk_pull(w, pl, me);
       // the canopy in hand: under the cross, no further than a hand reaches past the eye's own reach
@@ -2493,8 +2535,9 @@ fn main(args: vector<text>) {
       for i in 0..lq.qd_n { faces_of(lf, lq, i, b, pic_for(p, M_LEAF)); }
       gs.set_tile(d, 4, lf);
     }
-    scripted = hold_key != "" && frames + 1 >= hold_frames && len(mark_at) == 2;
-    mark = (hand && d.key_down(K_MARK)) || scripted;
+    // TW_MARKAT: on a tape's last frame
+    scripted = playing && !tape.more() && len(mark_at) == 2;
+    mark = fr.key_down(K_MARK) || scripted;
     if mark && !was_mark {
       marks += 1;
       // where it points: the cross in the middle, which the mouse steers — the pointer itself wanders
@@ -2588,19 +2631,19 @@ fn main(args: vector<text>) {
         }
       }
     }
-    if hold_key != "" && (frames >= hold_frames || path_done) {
+    if (playing && end_quit && !tape.more()) || path_done {
       println("@walk {me.bd_x:.2} {me.bd_y:.2} feet {me.bd_feet:.2} yaw {me.bd_yaw:.0} doors {[for l in pl.pl_leaves { "{l.lf_value:.3}" }]}");
       if shot != "" { println("@houseshot {shot}: written {save_frame(d, shot)}"); }
       break;
     }
-    if shot != "" && hold_key == "" && frames == 20 {
+    if shot != "" && !scripted_run && frames == 20 {
       println("@houseshot {shot}: written {save_frame(d, shot)}");
       break;
     }
     d.present();
   }
   // the window closed by its own button (no Esc): said too, so a short log says how it ended
-  if !ended && hold_key == "" && shot == "" {
+  if !ended && !scripted_run && shot == "" {
     playlog::write(plog, "clock {ticks() / 1000 - started}  window closed");
     playlog::send(plog);
   }

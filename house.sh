@@ -16,6 +16,9 @@
 #                                       # at each, or where it stuck (a climb checked)
 #   TW_HOLD="w 1500" ./house.sh   # hold ONE key that many ms, say where the body ended, and close;
 #                                 # any other form is no hold: the window stays until closed
+#   TW_RECORD=walk.tape ./house.sh   # every frame's keys, pointer and time written to walk.tape (libs/replay)
+#   TW_REPLAY=walk.tape ./house.sh   # played back exactly, frame times and all, then the hand again;
+#                                    # TW_REPLAY_END=quit says where the body ended and closes, as TW_HOLD does
 #
 # The game's first-person keys: W/up walk forward, S/down back, A/left and D/right turn; the mouse
 # looks round, turning the body too once the head is turned as far as a neck goes.  Walking into
@@ -24,7 +27,7 @@
 # middle: a red pin there, and a MARK line saying what it is, in the play log
 # (logs/house-<date>.log) and house-marks.txt; F9 echoes the log on the terminal.
 # libs/ (not committed) holds the libraries newer than the registry's: hex_draw, hex_edge, hex_roof,
-# hex_ground, hex_way, hex_body and tile_world from loft-libs-world's main, e.g.
+# hex_ground, hex_way, hex_body and tile_world from loft-libs-world's main (replay from loft-libs-game's), e.g.
 #   git -C ../loft-libs-world archive origin/main hex_draw hex_edge hex_roof hex_ground hex_way hex_body tile_world | tar -x -C libs
 set -eu
 cd "$(dirname "$0")"
