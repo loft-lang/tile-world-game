@@ -15,6 +15,8 @@ use gpu_gl;
 use gpu_metal;
 use playlog;
 use frames;
+use fieldplay;
+use gridroom;
 
 // Moves by letter (`w` `a` `s` `d`, `p` before one to pull), as TW_MOVES lists them; `~N` lets
 // N ms of the game pass (a step's glide ends, the world runs on), as a play script's `~N` does.
@@ -286,6 +288,8 @@ fn main() {
     game.world.hero_x = hero_at[0] as integer ?? game.world.hero_x;
     game.world.hero_y = hero_at[1] as integer ?? game.world.hero_y;
     game.world.hero_z = hero_at[2] as integer ?? game.world.hero_z;
+    // out on a field the body is where the hero is (`field_to_world` reads the town's hero off it)
+    if game.on_field { fieldplay::put_hero(game.fplay, (game.world.hero_x as float) * gridroom::TILE, 0.0 - (game.world.hero_y as float) * gridroom::TILE); }
   }
   view = View { zoom: 1.0, target: 1.0, fit: fit_of(size) };
   plog = playlog::open(env_variable("TW_LOG") ?? "", playlog::LOG_URL);

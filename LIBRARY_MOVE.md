@@ -665,7 +665,11 @@ with parts that move (later, and not waited for); the ground itself (Move 6).
 - **1d — the hex town calls them (S, stage 3).**  Only once the owner has committed review houses
   with every kind of roof and wall the town has (Orbury's houses by reference, § The definitions):
   `house_faces`, `part_faces`, `fence_faces` and `canopy_faces` in `render3d.loft` become
-  descriptions handed to 1b and 1c; their geometry goes.  Goes red when: a capture of Orbury, or a
+  descriptions handed to 1b and 1c; their geometry goes.  Done of it: the hipped roofs, a part's
+  roofs and the canopies are `hex_roof::roof_hip_faces` (`hip_patches`); a house's outer walls are
+  `hex_draw`'s shell on its outline, which Orbury draws down the walls' middle (`shell_of_middle`),
+  its doors and windows `hex_edge` features cut from them (`quads_patches` lays the pictures).
+  Left: the inner walls, the bay windows' boxes, the fences.  Goes red when: a capture of Orbury, or a
   house's face list, differs.
 - **1e — the square places call them (S, stage 3).**  Only once the owner has committed the block
   houses and a walk-in house in the review: `faces3d.loft`'s pitched roof, the village's block
