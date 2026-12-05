@@ -327,6 +327,8 @@ fn test_floor_text_is_walked_over() {
   g = m;
   walk(g, 0, -1, 13);
   assert(at(g) == "demo 14,6,0", "on THE CELLAR's text: {at(g)}");
+  // The thirteen steps were taken at one instant: the body is still drawn back where it set out.
+  g.motion = motion::still();
   with = frame(g);
   labels = g.file.labels;
   g.file.labels = [];
