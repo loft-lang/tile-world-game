@@ -451,13 +451,9 @@ fn bay_cells(h: const intent::House) -> vector<(integer, integer)> {
 /// The angle facing down the hill at (x, y) metres: the ground's fall there to the nearest 30°,
 /// 0 where it is near flat (the square house's own angle, its front south).
 fn facing(g: hex_ground::Ground, x: float, y: float) -> integer {
-  (q, r) = hexterrain::cell_near(x, y);
-  (qe, re) = hexterrain::cell_near(x + 3.0, y);
-  (qw, rw) = hexterrain::cell_near(x - 3.0, y);
-  (qn, rn) = hexterrain::cell_near(x, y + 3.0);
-  (qs, rs) = hexterrain::cell_near(x, y - 3.0);
-  gx = (hex_field::height_get(g.gr_heights, qe, re) - hex_field::height_get(g.gr_heights, qw, rw)) / 6.0;
-  gy = (hex_field::height_get(g.gr_heights, qn, rn) - hex_field::height_get(g.gr_heights, qs, rs)) / 6.0;
+  // the ground's surface 3 m either way: a house's size, so a hill and not a terrace's step
+  gx = (hex_ground::ground_height_at(g, x + 3.0, y) - hex_ground::ground_height_at(g, x - 3.0, y)) / 6.0;
+  gy = (hex_ground::ground_height_at(g, x, y + 3.0) - hex_ground::ground_height_at(g, x, y - 3.0)) / 6.0;
   if sqrt(gx * gx + gy * gy) < 0.05 { return 0; }
   // the front faces south (270°) at turn 0, and 30° further each turn
   down = atan2(-gy, -gx) * 180.0 / PI;
@@ -569,40 +565,14 @@ fn with_house(h: const intent::House, p: const Placed, drawn: const hex_place::T
   (wx * hexterrain::METRE, wy * hexterrain::METRE)
 }
 
-fn inside(poly: const vector<(float, float)>, x: float, y: float) -> boolean {
-  n = len(poly);
-  hit = false;
-  for j in 0..n {
-    a = poly[(j + n - 1) % n ?? 0] ?? (0.0, 0.0);
-    b = poly[j] ?? (0.0, 0.0);
-    if (a.1 > y) != (b.1 > y) {
-      cx = a.0 + (y - a.1) * (b.0 - a.0) / (b.1 - a.1) ?? a.0;
-      if x < cx { hit = !hit; }
-    }
-  }
-  hit
+/// The sides of the outline `poly` (metres), for `hex_ground::sides_inside`.
+fn sides_of(poly: const vector<(float, float)>) -> vector<(float, float, float, float)> {
+  hex_ground::outline_sides([for c in poly { c.0 }], [for c in poly { c.1 }])
 }
 
 /// The cells with their centre in `poly` (metres) get surface `kind`.
 fn pave(g: hex_ground::Ground, poly: const vector<(float, float)>, kind: integer) {
-  lo_x = 1000000.0;
-  hi_x = -1000000.0;
-  lo_y = 1000000.0;
-  hi_y = -1000000.0;
-  for c in poly {
-    if c.0 < lo_x { lo_x = c.0; }
-    if c.0 > hi_x { hi_x = c.0; }
-    if c.1 < lo_y { lo_y = c.1; }
-    if c.1 > hi_y { hi_y = c.1; }
-  }
-  (qa, ra) = hexterrain::cell_near(lo_x, lo_y);
-  (qb, rb) = hexterrain::cell_near(hi_x, hi_y);
-  for r in ra - 1..rb + 2 {
-    for q in qa - 1..qb + 2 {
-      (x, y) = hexterrain::centre(q, r);
-      if inside(poly, x, y) { hex_field::label_set(g.gr_kinds, q, r, kind); }
-    }
-  }
+  hex_ground::ground_lay(g, [for c in poly { c.0 }], [for c in poly { c.1 }], kind);
 }
 
 /// The house yard `yd` belongs to: the one whose roof it lies on (`roof`), or the one it stands
@@ -843,8 +813,7 @@ fn dress(it: const intent::Intent, g: hex_ground::Ground, houses: vector<Placed>
       // a wing before the house: where both hold the point, the wall is the wing's
       for bi in 0..len(p.parts) {
         b = p.parts[len(p.parts) - 1 - bi]!;
-        poly: vector<(float, float)> = [for j in 0..4 { (b.xs[j] ?? 0.0, b.ys[j] ?? 0.0) }];
-        if !inside(poly, mx, my) { continue; }
+        if !hex_ground::sides_inside(hex_ground::outline_sides(b.xs, b.ys), mx, my) { continue; }
         top = b.top;
         rim = if b.roof == ROOF_GARDEN || b.roof == ROOF_TERRACE { 1.3 } else if b.roof == ROOF_FLAT { 0.4 } else { 0.0 };
         break;
@@ -1173,10 +1142,11 @@ fn gated(yd: const intent::Yard, side: text, x: integer, y: integer) -> boolean 
 /// The stretch from a to b with what lies inside `hull` (a house's outline) taken off its ends.
 fn outside(hull: const vector<(float, float)>, a: (float, float), b: (float, float)) -> ((float, float), (float, float)) {
   if len(hull) < 3 { return (a, b); }
+  sides = sides_of(hull);
   lo = 0;
   hi = 40;
-  while lo < hi && inside(hull, a.0 + (b.0 - a.0) * (lo as float) / 40.0, a.1 + (b.1 - a.1) * (lo as float) / 40.0) { lo += 1; }
-  while hi > lo && inside(hull, a.0 + (b.0 - a.0) * (hi as float) / 40.0, a.1 + (b.1 - a.1) * (hi as float) / 40.0) { hi -= 1; }
+  while lo < hi && hex_ground::sides_inside(sides, a.0 + (b.0 - a.0) * (lo as float) / 40.0, a.1 + (b.1 - a.1) * (lo as float) / 40.0) { lo += 1; }
+  while hi > lo && hex_ground::sides_inside(sides, a.0 + (b.0 - a.0) * (hi as float) / 40.0, a.1 + (b.1 - a.1) * (hi as float) / 40.0) { hi -= 1; }
   ((a.0 + (b.0 - a.0) * (lo as float) / 40.0, a.1 + (b.1 - a.1) * (lo as float) / 40.0),
    (a.0 + (b.0 - a.0) * (hi as float) / 40.0, a.1 + (b.1 - a.1) * (hi as float) / 40.0))
 }

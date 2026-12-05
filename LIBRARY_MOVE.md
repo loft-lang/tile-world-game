@@ -1018,6 +1018,13 @@ widgets and cut-out movement.  Each to the library whose subject it is (`tiles` 
 three, a small one for motion), unchanged, the game importing it once the owner has seen its
 pictures.  Goes red when: a 2D picture (`TW_SHOT`) differs.
 
+And a routine of the game's that a library already has goes the same way, its callers kept: a
+heading's direction (`gridroom::way`) is `hex_shape`'s exact table (`box_cos`, `box_sin`); a quoted
+JSON string (`levels::quoted`, `talk`'s) is the standard library's `json_string`; the hex town's
+point in an outline, its paving and the hill a house faces are `hex_ground`'s `sides_inside`,
+`ground_lay` and `ground_height_at`.  Goes red when: `tools/hextown.loft level` no longer writes
+`levels/orbury.hex.json` byte for byte, or the town's face list differs.
+
 ### Move 3 — the square world as faces, beside `tile_world` (M)
 
 `faces3d.loft`'s cells: floors, walls, slants, stairs, banks, ceilings, light.  It asks the
