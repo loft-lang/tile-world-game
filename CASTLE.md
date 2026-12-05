@@ -70,15 +70,15 @@ Operators only (COMPOSITION.md § operators); no castle shape is a constant in c
 
 | Part | Drawn by |
 |---|---|
-| a curtain wall | `hex_edge::wall_quads` on a straight surface between its two towers' centres, each side running into the tower's wall to where it meets the tower's middle circle |
+| a curtain wall | `hex_draw::ring_run` + `hex_edge::wall_quads`: a straight wall on the lattice heading between its two towers' centres, each face running on along it into the tower's wall to where it meets the tower's middle circle; its parapet the same, thinner |
 | battlements | a parapet: `wall_quads` again, thinner, on the outer edge of the wall-walk or a tower's top, its crenels openings that reach its top (the top is left open over them) |
 | a round tower | `wall_quads` on `hex_edge::surf_arc` (@FR-HE-Wall-Arc): a ring, its door an arched opening, each face knowing its circle (@FR-HE-Bend) |
-| a tower's floors and roof | `hex_draw::slab_quads` over the ring's middle circle (48 corners) |
+| a tower's floors and roof | `hex_draw::slab_quads` over the ring's middle circle (48 corners, `ring_corners`) |
 | the gatehouse | a block (`hex_draw::shell_of`) between two drum towers, its passage arched through the front and back walls (`feature_set_arch`), a chamber over it |
 | the keep | a block of `storeys`, its floors slabs, battlements on top, a round turret at every corner |
 | a tower's stair | `hex_draw::spiral_add` in a well (`wall_quads` on an arc) against the tower's wall opposite its door, from the ground to the roof at half a storey a turn, so every landing faces the tower's middle; a doorway at each floor and the roof; every floor opened over the well (`spiral_well`); the well rising over the roof under a cap, or as the watch turret with battlements where the tower has one |
 | a doorway onto the walk | an arched opening in the tower's ring where the middle of each wall-walk reaching it meets the ring |
-| a ring's seam | where its measure along the arc starts and ends: in the middle of the widest gap between its doorways, so none crosses it |
+| a ring's seam | where its measure along the arc starts and ends: in the middle of the widest gap between its doorways, so none crosses it (`hex_draw::ring_seam`) |
 
 **The walk stands on what is drawn** (`hex_walk::walk_floors`): every face facing up is a floor —
 the ground, a tower's floor less its well, a sill, a tread, the wall-walk — and the stairs' slopes

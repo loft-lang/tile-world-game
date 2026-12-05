@@ -4,13 +4,13 @@
 // The vehicle of the house review (VEHICLE.md): dryopea's hoverbike — about 3 m long, ridden like a
 // motorcycle, four rotors in round ducts in a body of light plastic, the back two bigger, the driver
 // sunk into a cockpit between them under a cap that swings open on its hinge — read from its file
-// (levels/houses/vehicle.json) and laid out with the libraries' routines alone: the body's rim the
-// rotors' circles (`hex_edge::surf_arc` + `wall_quads`) joined by straight lines, touching both or set in, its deck
+// (levels/houses/vehicle.json) and laid out with the libraries' routines alone: the body's rim a shell
+// round the rotors (`hex_draw::shell_of_rings`) — an arc on each rotor's circle and straight walls on
+// the headings between, drawn as any shell's walls are (`shell_wall_quads`) — its deck
 // and underside `hex_draw::slab_quads` less a hole round each duct, each duct a `wall_quads` ring, its
 // rotor's hub, struts and blades `hex_edge::prism_add` and `run_add`, the cap's glass `face_add`
 // bands posed by a `hex_body` hinge.  Every heading in the file is a multiple of 30° (each outline's
-// sides, the struts); the rim's lines between the rotors run as the rotors give them, as a wall between
-// two towers does (VEHICLE.md § The 30° system).  No length is a constant here: each is
+// sides, the rim's walls between the rotors, the struts; VEHICLE.md § The 30° system).  No length is a constant here: each is
 // the file's, times the scale it is drawn at, so the vehicle drawn at any scale is the full-size one
 // scaled (VEHICLE.md § Drawn at any scale).
 use hex_edge;
@@ -102,15 +102,13 @@ fn chain(v: const JsonValue, s: float) -> (vector<float>, vector<float>, text) {
 }
 
 // The corners of a circle of radius r round (x, y), at the angles an arc's wall breaks at
-// (`hex_edge::ARC_PIECES` a turn, the first at angle 0): a hub round a rotor's middle.
+// (`hex_draw::ring_corners`): a hub round a rotor's middle.
 fn circle(x: float, y: float, r: float) -> vector<(float, float)> {
-  [for k in 0..hex_edge::ARC_PIECES {
-    a = 2.0 * PI * (k as float) / (hex_edge::ARC_PIECES as float);
-    (x + r * cos(a), y + r * sin(a))
-  }]
+  (xs, ys) = hex_draw::ring_corners(hex_draw::Ring { rg_x: x, rg_y: y, rg_r: r });
+  [for k in 0..len(xs) { (xs[k] ?? 0.0, ys[k] ?? 0.0) }]
 }
 
-// An outline `d` inside (xs, ys): a shell's inner corners on surfaces of its own, which nothing draws.
+// The outline (xs, ys), moved `d` in along each side's normal (`hex_draw::shell_of`'s inner face).
 fn inset(xs: const vector<float>, ys: const vector<float>, d: float) -> vector<(float, float)> {
   if d <= 0.0 { return [for k in 0..len(xs) { (xs[k] ?? 0.0, ys[k] ?? 0.0) }]; }
   scratch = hex_edge::surfaces_new();
@@ -180,168 +178,14 @@ fn profile_at(py: const vector<float>, pz: const vector<float>, y: float) -> flo
 
 fn at_z(ps: const vector<(float, float)>, z: float) -> vector<(float, float, float)> { [for p in ps { (p.0, p.1, z) }] }
 
-// A rotor's circle on the body's rim: its middle and its rim's radius.
-struct Rim {
-  rm_x: float,
-  rm_y: float,
-  rm_r: float
-}
-
-// The outward normal of the line touching rims a and b on their outside, the body on its left going
-// from a to b (anticlockwise round the body): n with n·a + a.r = n·b + b.r.
-fn touching(a: const Rim, b: const Rim) -> (float, float) {
-  dx = b.rm_x - a.rm_x;
-  dy = b.rm_y - a.rm_y;
-  l = sqrt(dx * dx + dy * dy) ?? 1.0;
-  ux = dx / l ?? 1.0;
-  uy = dy / l ?? 0.0;
-  k = (a.rm_r - b.rm_r) / l ?? 0.0;
-  c = k;
-  sn = sqrt(1.0 - k * k) ?? 0.0;
-  // the way from a to b turned clockwise by the angle whose cosine is k
-  (ux * c + uy * sn, uy * c - ux * sn)
-}
-
-// A side of the rim from rim a to rim b, as straight lines: each line's outward normal and offset
-// (n·p = k on the rim's outside), where it leaves a and where it meets b — on the rim's outside and,
-// `skin` in, on its inside — and, when it is bent, the corner between its two lines.
-struct Side {
-  sd_ax: float,
-  sd_ay: float,
-  sd_ak: float,
-  sd_bx: float,
-  sd_by: float,
-  sd_bk: float,
-  sd_from: vector<(float, float)>,
-  sd_to: vector<(float, float)>,
-  sd_bent: boolean,
-  sd_corner: vector<(float, float)>
-}
-
-// A side that is none, answered with what is wrong.
-fn no_side() -> Side {
-  Side { sd_ax: 0.0, sd_ay: 0.0, sd_ak: 0.0, sd_bx: 0.0, sd_by: 0.0, sd_bk: 0.0, sd_from: [], sd_to: [], sd_bent: false, sd_corner: [] }
-}
-
-// The rim's wall: from the body's foot to its top, `skin` thick, of material `mat`.
-struct RimWall {
-  rw_foot: float,
-  rw_top: float,
-  rw_skin: float,
-  rw_mat: integer,
-  rw_skirt: float,
-  rw_skirt_mat: integer
-}
-
-// The rim's wall on surface `id` between the sides' ends (wall_quads' out0, out1, in0, in1): its
-// skirt from the foot up to `rw_skirt`, the rest above it.
-fn rim_wall(q: hex_edge::Quads, sf: const hex_edge::Surfaces, f: const hex_edge::Features, id: integer, t: (float, float, float, float), w: const RimWall) {
-  lo = w.rw_foot;
-  if w.rw_skirt > w.rw_foot {
-    _ = hex_edge::wall_quads(q, sf, f, id, t.0, t.1, t.2, t.3, w.rw_foot, w.rw_skirt, w.rw_skin, w.rw_skirt_mat);
-    lo = w.rw_skirt;
-  }
-  _ = hex_edge::wall_quads(q, sf, f, id, t.0, t.1, t.2, t.3, lo, w.rw_top, w.rw_skin, w.rw_mat);
-}
-
-// The outward normal of a side running at heading `deg` with the body on its left.
-fn normal_of(deg: float) -> (float, float) {
-  h = deg * PI / 180.0;
-  (sin(h), 0.0 - cos(h))
-}
-
-// Where the line n1·p = k1 crosses n2·p = k2.
-fn crossing(n1: (float, float), k1: float, n2: (float, float), k2: float) -> (float, float) {
-  det = n1.0 * n2.1 - n1.1 * n2.0;
-  ((k1 * n2.1 - k2 * n1.1) / det ?? 0.0, (n1.0 * k2 - n2.0 * k1) / det ?? 0.0)
-}
-
-// Where the line n·p = k, set `inset` in from touching the circle of radius r round (x, y) and run
-// along with the body on its left, crosses it: `leaving` the later crossing, else the earlier; the
-// touching point at no inset.  The half chord comes from the inset, inset·(2r - inset), not from
-// r² less the line's distance squared, which near a touch is float noise and its root far more.
-fn on_circle(n: (float, float), k: float, x: float, y: float, r: float, inset: float, leaving: boolean) -> (float, float) {
-  sd = k - n.0 * x - n.1 * y;
-  h = sqrt(inset * (2.0 * r - inset)) ?? 0.0;
-  if !leaving { h = 0.0 - h; }
-  (x + n.0 * sd - n.1 * h, y + n.1 * sd + n.0 * h)
-}
-
-// How far along the way (the line with outward normal n, the body on its left) q lies past p.
-fn along(n: (float, float), p: (float, float), q: (float, float)) -> float {
-  (q.0 - p.0) * (0.0 - n.1) + (q.1 - p.1) * n.0
-}
-
-// The side from rim a to rim b: the line touching both, or, given two headings of the 30° system
-// (`hs`), the line at the first touching a and the line at the second touching b, meeting where they
-// cross; each line set `inset` in from touching, so it meets the rim's circle at a corner and the rotor
-// stands out past it.  Names what is wrong instead: a heading off the system, two that are parallel,
-// an inset past the rotor, or lines that do not meet between the rotors.
-fn side_of(a: const Rim, b: const Rim, hs: const vector<float>, inset: float, skin: float) -> (Side, text) {
-  t = touching(a, b);
-  na = t;
-  nb = t;
-  bent = false;
-  if len(hs) != 0 && len(hs) != 2 { return (no_side(), "a side wants two headings, and gives {len(hs)}"); }
-  if len(hs) == 2 {
-    h1 = hs[0] ?? 0.0;
-    h2 = hs[1] ?? 0.0;
-    if !on_30(h1) || !on_30(h2) { return (no_side(), "a side's heading {h1} or {h2} is not a multiple of 30°"); }
-    half = round((h2 - h1) / 180.0);
-    if h2 - h1 - half * 180.0 < 0.000001 && half * 180.0 - (h2 - h1) < 0.000001 { return (no_side(), "a side's headings {h1} and {h2} are parallel"); }
-    na = normal_of(h1);
-    nb = normal_of(h2);
-    bent = true;
-  }
-  if inset < 0.0 || inset >= a.rm_r || inset >= b.rm_r { return (no_side(), "a side set in {inset} is not set in from 0 to less than its rotors' rims"); }
-  ka = na.0 * a.rm_x + na.1 * a.rm_y + a.rm_r - inset;
-  kb = nb.0 * b.rm_x + nb.1 * b.rm_y + b.rm_r - inset;
-  sd = Side { sd_ax: na.0, sd_ay: na.1, sd_ak: ka, sd_bx: nb.0, sd_by: nb.1, sd_bk: kb, sd_bent: bent,
-              sd_from: [on_circle(na, ka, a.rm_x, a.rm_y, a.rm_r, inset, true), on_circle(na, ka - skin, a.rm_x, a.rm_y, a.rm_r - skin, inset, true)],
-              sd_to: [on_circle(nb, kb, b.rm_x, b.rm_y, b.rm_r, inset, false), on_circle(nb, kb - skin, b.rm_x, b.rm_y, b.rm_r - skin, inset, false)] };
-  pa = sd.sd_from[0] ?? (0.0, 0.0);
-  pb = sd.sd_to[0] ?? (0.0, 0.0);
-  if bent {
-    o = crossing(na, ka, nb, kb);
-    sd.sd_corner = [o, crossing(na, ka - skin, nb, kb - skin)];
-    if along(na, pa, o) <= 0.0 || along(nb, o, pb) <= 0.0 { return (sd, "a side's lines at {hs[0] ?? 0.0}° and {hs[1] ?? 0.0}° do not meet between the rotors"); }
-  } else if along(na, pa, pb) < 0.0 - skin * 0.001 {
-    return (sd, "a side set in {inset} leaves the next rotor's rim before it leaves this one's");
-  }
-  (sd, "")
-}
-
-// The rim's straight wall on the line n·p = k (its outside, `ln` (n.0, n.1, k)), between its ends
-// (`ends`: from and to on its outside, from and to on its inside) — square where it meets a circle at
-// a tangent, one mitre where it meets a circle or another wall at a corner.
-fn line_wall(q: hex_edge::Quads, sf: hex_edge::Surfaces, f: const hex_edge::Features, ln: (float, float, float),
-             ends: const vector<(float, float)>, w: const RimWall) {
-  skin = w.rw_skin;
-  o0 = ends[0] ?? (0.0, 0.0);
-  o1 = ends[1] ?? (0.0, 0.0);
-  i0 = ends[2] ?? (0.0, 0.0);
-  i1 = ends[3] ?? (0.0, 0.0);
-  id = hex_edge::surf_straight(sf, ln.0, ln.1, ln.2 - skin * 0.5);
-  ta = hex_edge::surf_param(sf, id, o0.0, o0.1);
-  tb = hex_edge::surf_param(sf, id, o1.0, o1.1);
-  ua = hex_edge::surf_param(sf, id, i0.0, i0.1);
-  ub = hex_edge::surf_param(sf, id, i1.0, i1.1);
-  if max(ta, tb) - min(ta, tb) <= skin * 0.001 && max(ua, ub) - min(ua, ub) <= skin * 0.001 { return; }
-  rim_wall(q, sf, f, id, (min(ta, tb), max(ta, tb), min(ua, ub), max(ua, ub)), w);
-}
-
-// The corners of the arc of radius r round (x, y) from angle a0 anticlockwise to a1: its ends, and
-// between them every angle an arc's wall breaks at (`hex_edge::ARC_PIECES` a turn, the first at 0).
-fn arc_corners(x: float, y: float, r: float, a0: float, a1: float) -> vector<(float, float)> {
-  [for a in arc_turns(a0, a1) { (x + r * cos(a), y + r * sin(a)) }]
-}
-
-// The angles of `arc_corners`: a0, every whole ARC_PIECES of a turn between, a1.
+// The angles an arc from a0 anticlockwise to a1 has corners at: its ends, and between them every
+// angle an arc's wall breaks at (`hex_edge::ARC_PIECES` a turn, the first at 0), as
+// `hex_draw::shell_outline` gives its corners — the bevel's edge has a corner beside each of them.
 fn arc_turns(a0: float, a1: float) -> vector<float> {
   out: vector<float> = [a0];
   step = 2.0 * PI / (hex_edge::ARC_PIECES as float);
-  k = floor(a0 / step ?? 0.0) + 1.0;
-  while k * step < a1 - 0.0000001 {
+  k = floor((a0 + hex_draw::RING_NEAR) / step ?? 0.0) + 1.0;
+  while k * step < a1 - hex_draw::RING_NEAR {
     out += [k * step];
     k += 1.0;
   }
@@ -373,10 +217,10 @@ fn outset(xs: const vector<float>, ys: const vector<float>, d: float) -> vector<
 }
 
 // Holes in a slab at height z: a circle round each rotor, as `hex_roof` takes them.
-fn holes_at(rs: const vector<Rim>, r_of: const vector<float>, z: float) -> hex_roof::RoofFaces {
+fn holes_at(rs: const vector<hex_draw::Ring>, r_of: const vector<float>, z: float) -> hex_roof::RoofFaces {
   h = no_holes();
   for i in 0..len(rs) {
-    c = circle(rs[i]!.rm_x, rs[i]!.rm_y, r_of[i] ?? 0.0);
+    c = circle(rs[i]!.rg_x, rs[i]!.rg_y, r_of[i] ?? 0.0);
     h.rfc_n += [len(c)];
     for p in c { h.rfc_xyz += [p.0, p.1, z]; }
     h.rfc_seg += [0];
@@ -524,7 +368,7 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
   rv = v.field("rotors");
   n = rv.len();
   if n < 3 { none.vb_why = "the body goes round fewer than three rotors"; return none; }
-  rims: vector<Rim> = [];
+  rims: vector<hex_draw::Ring> = [];
   radii: vector<float> = [];
   bends: vector<vector<float>> = [];
   insets: vector<float> = [];
@@ -537,110 +381,57 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
     for k in 0..sv.len() { hs += [num(sv.item(k), -1.0)]; }
     bends += [hs];
     insets += [num(r.field("in"), 0.0) * s];
-    rims += [Rim { rm_x: num(r.field("at").item(0), 0.0) * s, rm_y: num(r.field("at").item(1), 0.0) * s, rm_r: rad + rim }];
+    rims += [hex_draw::Ring { rg_x: num(r.field("at").item(0), 0.0) * s, rg_y: num(r.field("at").item(1), 0.0) * s, rg_r: rad + rim }];
   }
-  // the body's rim, light plastic (a real quadcopter's is foam, holding the rotors' air down): from each
-  // rotor's circle to the next's along the line touching both, at whatever angle the two give — a wall
-  // between two towers — or, where the rotor gives its `side` two headings, along the line at the
-  // first touching it and the line at the second touching the next, to where they cross; a side's
-  // lines set its `in` in from touching, so the rotors stand out past it.  On each rotor's circle
-  // the arc from where the side in meets it to where the side out leaves it
-  sides: vector<Side> = [];
-  for i in 0..n {
-    (sd, why) = side_of(rims[i]!, rims[(i + 1) % n ?? 0]!, bends[i] ?? [], insets[i] ?? 0.0, skin);
-    if why != "" { none.vb_why = "the rim: {why}"; return none; }
-    sides += [sd];
+  // the body's rim, light plastic (a real quadcopter's is foam, holding the rotors' air down): a shell
+  // round the rotors' circles (`hex_draw::shell_of_rings`), `skin` thick — on each circle an arc, and
+  // from each rotor to the next the walls of its `side`: one heading, the line touching the nearer
+  // circle, or two, the line at the first touching this circle and the line at the second touching
+  // the next, to where they cross; a side's lines set its `in` in from touching, so the rotors stand
+  // out past it.  Each wall drawn as a shell's: its skirt from the foot, the rest up to the bevel
+  rs = hex_draw::shell_of_rings(sf, rims, bends, insets, skin);
+  if rs.rs_why != "" { none.vb_why = "the rim: {rs.rs_why}"; return none; }
+  sh = rs.rs_shell;
+  for w in 0..len(sh.sh_surf) {
+    if skirt > 0.0 { _ = hex_draw::shell_wall_quads(q, sf, f, sh, w, (foot, foot + skirt), (mats.vm_trim, mats.vm_trim)); }
+    _ = hex_draw::shell_wall_quads(q, sf, f, sh, w, (foot + skirt, top - bev_down), (mats.vm_body, mats.vm_body));
   }
-  outline: vector<(float, float)> = [];
-  inner: vector<(float, float)> = [];
-  // the bevel's top edge, `bev_in` in from the outline: on each arc its corners at the outline's,
-  // shared out between where the sides meet it there, so the bevel is a band from corner to corner
+  (oxs, oys) = hex_draw::shell_outline(sf, sh, 1.0);
+  outline = [for k in 0..len(oxs) { (oxs[k] ?? 0.0, oys[k] ?? 0.0) }];
+  (ixs, iys) = hex_draw::shell_outline(sf, sh, -1.0);
+  // the bevel's top edge, `bev_in` in from the outline: the edge of the same shell round circles
+  // `bev_in` smaller; on each arc a corner beside each of the outline's, shared out between where its
+  // sides meet it there, so the bevel is a band from corner to corner
   bevel: vector<(float, float)> = [];
-  arc_from: vector<float> = [];
-  arc_to: vector<float> = [];
-  rw = RimWall { rw_foot: foot, rw_top: top - bev_down, rw_skin: skin, rw_mat: mats.vm_body, rw_skirt: foot + skirt, rw_skirt_mat: mats.vm_trim };
-  for i in 0..n {
-    c = rims[i]!;
-    sin_ = sides[(i + n - 1) % n ?? 0]!;
-    sout = sides[i]!;
-    po0 = sin_.sd_to[0] ?? (0.0, 0.0);
-    pi0 = sin_.sd_to[1] ?? (0.0, 0.0);
-    po1 = sout.sd_from[0] ?? (0.0, 0.0);
-    pi1 = sout.sd_from[1] ?? (0.0, 0.0);
-    a0 = atan2(po0.1 - c.rm_y, po0.0 - c.rm_x);
-    a1 = atan2(po1.1 - c.rm_y, po1.0 - c.rm_x);
-    while a1 < a0 { a1 += 2.0 * PI; }
-    // the inside's ends, each the turn of its outside's nearest
-    b0 = atan2(pi0.1 - c.rm_y, pi0.0 - c.rm_x);
-    while b0 < a0 - PI { b0 += 2.0 * PI; }
-    while b0 > a0 + PI { b0 -= 2.0 * PI; }
-    b1 = atan2(pi1.1 - c.rm_y, pi1.0 - c.rm_x);
-    while b1 < a1 - PI { b1 += 2.0 * PI; }
-    while b1 > a1 + PI { b1 -= 2.0 * PI; }
-    // the rim's wall on its circle, `skin` thick inside it, from the body's foot to its top
-    mid = c.rm_r - skin * 0.5;
-    id = hex_edge::surf_arc(sf, c.rm_x, c.rm_y, mid);
-    rim_wall(q, sf, f, id, (a0 * mid, a1 * mid, b0 * mid, b1 * mid), rw);
-    outline += arc_corners(c.rm_x, c.rm_y, c.rm_r, a0, a1);
-    arc_from += [a0];
-    arc_to += [a1];
-    e0p = on_circle((sin_.sd_bx, sin_.sd_by), sin_.sd_bk - bev_in, c.rm_x, c.rm_y, c.rm_r - bev_in, insets[(i + n - 1) % n ?? 0] ?? 0.0, false);
-    e1p = on_circle((sout.sd_ax, sout.sd_ay), sout.sd_ak - bev_in, c.rm_x, c.rm_y, c.rm_r - bev_in, insets[i] ?? 0.0, true);
-    e0 = atan2(e0p.1 - c.rm_y, e0p.0 - c.rm_x);
-    while e0 < a0 - PI { e0 += 2.0 * PI; }
-    while e0 > a0 + PI { e0 -= 2.0 * PI; }
-    e1 = atan2(e1p.1 - c.rm_y, e1p.0 - c.rm_x);
-    while e1 < a1 - PI { e1 += 2.0 * PI; }
-    while e1 > a1 + PI { e1 -= 2.0 * PI; }
-    for a in arc_turns(a0, a1) {
-      e = if a1 - a0 > 0.0000001 { e0 + (a - a0) * (e1 - e0) / (a1 - a0) ?? e0 } else { e0 };
-      bevel += [(c.rm_x + (c.rm_r - bev_in) * cos(e), c.rm_y + (c.rm_r - bev_in) * sin(e))];
-    }
-    inner += arc_corners(c.rm_x, c.rm_y, c.rm_r - skin, b0, b1);
-    // the side on to the next circle: one straight wall, or two meeting at the corner
-    na = (sout.sd_ax, sout.sd_ay);
-    nb = (sout.sd_bx, sout.sd_by);
-    qo = sout.sd_to[0] ?? (0.0, 0.0);
-    qi = sout.sd_to[1] ?? (0.0, 0.0);
-    if sout.sd_bent {
-      co = sout.sd_corner[0] ?? (0.0, 0.0);
-      ci = sout.sd_corner[1] ?? (0.0, 0.0);
-      line_wall(q, sf, f, (na.0, na.1, sout.sd_ak), [po1, co, pi1, ci], rw);
-      line_wall(q, sf, f, (nb.0, nb.1, sout.sd_bk), [co, qo, ci, qi], rw);
-      outline += [co];
-      inner += [ci];
-      bevel += [crossing(na, sout.sd_ak - bev_in, nb, sout.sd_bk - bev_in)];
-    } else {
-      line_wall(q, sf, f, (na.0, na.1, sout.sd_ak), [po1, qo, pi1, qi], rw);
+  if bev_in > 0.0 {
+    br = hex_draw::shell_of_rings(hex_edge::surfaces_new(), [for c in rims { hex_draw::Ring { rg_x: c.rg_x, rg_y: c.rg_y, rg_r: c.rg_r - bev_in } }],
+                                  bends, insets, skin);
+    if br.rs_why != "" { none.vb_why = "the rim's bevel: {br.rs_why}"; return none; }
+    for i in 0..n {
+      c = rims[i]!;
+      a0 = rs.rs_from[i] ?? 0.0;
+      a1 = rs.rs_to[i] ?? 0.0;
+      e0 = br.rs_from[i] ?? 0.0;
+      while e0 < a0 - PI { e0 += 2.0 * PI; }
+      while e0 > a0 + PI { e0 -= 2.0 * PI; }
+      e1 = br.rs_to[i] ?? 0.0;
+      while e1 < a1 - PI { e1 += 2.0 * PI; }
+      while e1 > a1 + PI { e1 -= 2.0 * PI; }
+      for a in arc_turns(a0, a1) {
+        e = if a1 - a0 > 0.0000001 { e0 + (a - a0) * (e1 - e0) / (a1 - a0) ?? e0 } else { e0 };
+        bevel += [(c.rg_x + (c.rg_r - bev_in) * cos(e), c.rg_y + (c.rg_r - bev_in) * sin(e))];
+      }
+      // a bent side's corner
+      w = rs.rs_arc[i] ?? 0;
+      if (rs.rs_arc[(i + 1) % n ?? 0] ?? 0) - w == 3 || (i == n - 1 && len(sh.sh_surf) - w == 3) {
+        bevel += [br.rs_shell.sh_outer[w + 1] ?? (0.0, 0.0)];
+      }
     }
   }
-  // the rim turns once round, and never back on itself: its corners' turns add up to one turn
-  per = 0.0;
-  for k in 0..len(outline) {
-    p = outline[k] ?? (0.0, 0.0);
-    r = outline[(k + 1) % len(outline) ?? 0] ?? (0.0, 0.0);
-    per += sqrt((r.0 - p.0) * (r.0 - p.0) + (r.1 - p.1) * (r.1 - p.1)) ?? 0.0;
-  }
-  turned = 0.0;
-  last = (0.0, 0.0);
-  have = false;
-  for k in 0..len(outline) + 1 {
-    p = outline[k % len(outline) ?? 0] ?? (0.0, 0.0);
-    r = outline[(k + 1) % len(outline) ?? 0] ?? (0.0, 0.0);
-    e = (r.0 - p.0, r.1 - p.1);
-    if (sqrt(e.0 * e.0 + e.1 * e.1) ?? 0.0) <= per * 0.000000001 { continue; }
-    if !have { have = true; last = e; continue; }
-    g = atan2(last.0 * e.1 - last.1 * e.0, last.0 * e.0 + last.1 * e.1);
-    turned += g;
-    last = e;
-  }
-  if turned > 2.0 * PI + 0.000001 || turned < 2.0 * PI - 0.000001 { none.vb_why = "the rim does not go once round the body: it turns {turned * 180.0 / PI:.1}°"; return none; }
   // the bevel: from the outline at the wall's top up to its edge on the deck, a triangle pair a side
   if bev_in > 0.0 || bev_down > 0.0 { band_add(q, at_z(outline, top - bev_down), at_z(bevel, top), mats.vm_body, hex_edge::PART_FACE, 1.0, true); }
   // the deck, inside the bevel, and the underside, inside the rim's wall: slabs less a hole round each
   // rotor's duct
-  ixs: vector<float> = [for p in inner { p.0 }];
-  iys: vector<float> = [for p in inner { p.1 }];
   bxs: vector<float> = if bev_in > 0.0 { [for p in bevel { p.0 }] } else { ixs };
   bys: vector<float> = if bev_in > 0.0 { [for p in bevel { p.1 }] } else { iys };
   douter: vector<float> = [for r in radii { r + duct }];
@@ -685,27 +476,27 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
     c = rims[i]!;
     rad = radii[i] ?? 0.0;
     dm = rad + duct * 0.5;
-    did = hex_edge::surf_arc(sf, c.rm_x, c.rm_y, dm);
+    did = hex_edge::surf_arc(sf, c.rg_x, c.rg_y, dm);
     _ = hex_edge::wall_quads(q, sf, f, did, 0.0 - PI * dm, PI * dm, 0.0 - PI * dm, PI * dm, foot, top, duct, mats.vm_duct);
     // its lip, standing `lip` over the deck, `wide` out from where the rotor turns
     if lip_hi > 0.0 && lip_wide > 0.0 {
       lm = rad + lip_wide * 0.5;
-      lid = hex_edge::surf_arc(sf, c.rm_x, c.rm_y, lm);
+      lid = hex_edge::surf_arc(sf, c.rg_x, c.rg_y, lm);
       _ = hex_edge::wall_quads(q, sf, f, lid, 0.0 - PI * lm, PI * lm, 0.0 - PI * lm, PI * lm, top, top + lip_hi, lip_wide, mats.vm_duct);
     }
-    hex_edge::prism_add(q, world, circle(c.rm_x, c.rm_y, hub_r), [hub_lo], [hub_hi], mats.vm_metal, hex_edge::PART_FACE);
+    hex_edge::prism_add(q, world, circle(c.rg_x, c.rg_y, hub_r), [hub_lo], [hub_hi], mats.vm_metal, hex_edge::PART_FACE);
     sa = st_from;
     while sa < st_from + 360.0 - 0.001 {
       ux = cos(sa * PI / 180.0);
       uy = sin(sa * PI / 180.0);
-      hex_edge::run_add(q, world, [(c.rm_x + ux * hub_r * 0.5, c.rm_y + uy * hub_r * 0.5, st_at), (c.rm_x + ux * dm, c.rm_y + uy * dm, st_at)],
+      hex_edge::run_add(q, world, [(c.rg_x + ux * hub_r * 0.5, c.rg_y + uy * hub_r * 0.5, st_at), (c.rg_x + ux * dm, c.rg_y + uy * dm, st_at)],
                         st_sec, mats.vm_metal, hex_edge::PART_FACE);
       sa += st_every;
     }
     nb = num(rv.item(i).field("blades"), 3.0) as integer;
     for k in 0..nb {
       ba = st_from * PI / 180.0 + 2.0 * PI * (k as float) / (nb as float) ?? 0.0;
-      fr = hex_edge::frame_new(c.rm_x, c.rm_y, 0.0, cos(ba), sin(ba));
+      fr = hex_edge::frame_new(c.rg_x, c.rg_y, 0.0, cos(ba), sin(ba));
       plan = [(hub_r * 0.5, 0.0 - bwide * 0.5), (rad - bclear, 0.0 - bwide * 0.5), (rad - bclear, bwide * 0.5), (hub_r * 0.5, bwide * 0.5)];
       under = [bat - bpitch, bat - bpitch, bat + bpitch, bat + bpitch];
       hex_edge::prism_add(q, fr, plan, under, [for z in under { z + bthick }], mats.vm_rotor, hex_edge::PART_FACE);
@@ -759,19 +550,19 @@ pub fn vehicle_add(into: hex_edge::Quads, sf: hex_edge::Surfaces, text: text, ma
     lw = num(lt.field("wide"), 0.1) * s;
     lo_ = num(lt.field("out"), 0.01) * s;
     th = la * PI / 180.0;
-    half = lw * 0.5 / c.rm_r ?? 0.0;
-    a0 = arc_from[ri] ?? 0.0;
-    a1 = arc_to[ri] ?? 0.0;
+    half = lw * 0.5 / c.rg_r ?? 0.0;
+    a0 = rs.rs_from[ri] ?? 0.0;
+    a1 = rs.rs_to[ri] ?? 0.0;
     while th - half < a0 { th += 2.0 * PI; }
     while th - half >= a0 + 2.0 * PI { th -= 2.0 * PI; }
     if th + half > a1 { none.vb_why = "light {i}: at {la}° round rotor {ri} it is not on the rim's arc"; return none; }
     ux = cos(th); uy = sin(th);
-    rin = c.rm_r - skin * 0.5;
-    rout = c.rm_r + lo_;
+    rin = c.rg_r - skin * 0.5;
+    rout = c.rg_r + lo_;
     hw = lw * 0.5;
     lmat = if lt.field("mat").as_text() == "tail" { mats.vm_tail } else { mats.vm_light };
-    hex_edge::prism_add(q, world, [(c.rm_x + ux * rin + uy * hw, c.rm_y + uy * rin - ux * hw), (c.rm_x + ux * rout + uy * hw, c.rm_y + uy * rout - ux * hw),
-                                   (c.rm_x + ux * rout - uy * hw, c.rm_y + uy * rout + ux * hw), (c.rm_x + ux * rin - uy * hw, c.rm_y + uy * rin + ux * hw)],
+    hex_edge::prism_add(q, world, [(c.rg_x + ux * rin + uy * hw, c.rg_y + uy * rin - ux * hw), (c.rg_x + ux * rout + uy * hw, c.rg_y + uy * rout - ux * hw),
+                                   (c.rg_x + ux * rout - uy * hw, c.rg_y + uy * rout + ux * hw), (c.rg_x + ux * rin - uy * hw, c.rg_y + uy * rin + ux * hw)],
                         [num(lt.field("from"), 0.3) * s], [num(lt.field("to"), 0.36) * s], lmat, hex_edge::PART_FACE);
   }
   // the cap, shut: on the deck round the cockpit, its tail over the deck behind the seat; glass from its

@@ -17,7 +17,12 @@ walk round and onto it, and what is still owed.
   - hex_edge 0.2.13: `quads_compose` free of float noise; `quads_place` (tests/12-place.loft is
     new).
   - hex_walk 0.1.3: `floor_heights` seams.
-  - a test change in hex_draw.
+  - hex_draw 0.1.13: round walls (`src/rings.loft`, tests/11-rings.loft is new; @FR-HD-Rings):
+    `Ring`, `ring_corners`, `ring_seam`, `ring_run` — a straight wall on a lattice heading (30°, or
+    15° asked for) run on along it into a ring — and `shell_of_rings`, a `Shell` with arc walls, so
+    walls between rings take openings and materials as any shell wall; `shell_outline`.  The castle
+    and the hoverbike draw through them (faces identical to before, all 33,121 compared).  Owed:
+    the hex library's other walls (cells, outlines) run on into a round structure the same way.
 
   All six libraries pass the four modes.  The game's `libs/` is git-ignored and holds copies
   identical to that worktree.  **A fresh clone of the game does not build the hoverbike** until

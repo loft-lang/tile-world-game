@@ -143,17 +143,8 @@ fn tower_at(ts: const vector<Tower>, name: text) -> integer {
 }
 
 // The corners of a circle of radius r round (x, y), at the angles an arc's wall breaks at
-// (`hex_edge::ARC_PIECES` a turn, the first at angle 0): a floor in a ring meets its inner face exactly.
-fn circle(x: float, y: float, r: float) -> (vector<float>, vector<float>) {
-  xs: vector<float> = [];
-  ys: vector<float> = [];
-  for k in 0..hex_edge::ARC_PIECES {
-    a = 2.0 * PI * (k as float) / (hex_edge::ARC_PIECES as float);
-    xs += [x + r * cos(a)];
-    ys += [y + r * sin(a)];
-  }
-  (xs, ys)
-}
+// (`hex_draw::ring_corners`): a floor in a ring meets its inner face exactly.
+fn circle(x: float, y: float, r: float) -> (vector<float>, vector<float>) { hex_draw::ring_corners(hex_draw::Ring { rg_x: x, rg_y: y, rg_r: r }) }
 
 // Crenels along a parapet on surface `id` from t0 to t1, from z (its foot) up: a merlon at each end,
 // as many crenels between as fit at a merlon and a crenel apiece, the spare shared at the two ends.
@@ -169,39 +160,15 @@ fn crenels(f: hex_edge::Features, id: integer, t0: float, t1: float, z: float, b
 }
 
 // A round wall round (x, y), its outer radius r, `wall` thick, from `z.0` (its foot) up to `z.1`, its
-// doorways arched: the ring's seam, where its measure along the arc starts and ends, set in the middle
-// of the widest gap between its doorways, as no doorway may cross it (`hex_edge::wall_quads`).
+// doorways arched: the ring's seam, where its measure along the arc starts and ends, away from its
+// doorways (`hex_draw::ring_seam`), as no doorway may cross it (`hex_edge::wall_quads`).
 fn ring_wall(q: hex_edge::Quads, sf: hex_edge::Surfaces, f: hex_edge::Features, x: float, y: float, r: float, wall: float,
              z: (float, float), doors: const vector<Doorway>, m: const CastleMats, plan: vector<PlanWall>) {
   (foot, top) = z;
   mid = r - wall * 0.5;
   id = hex_edge::surf_arc(sf, x, y, mid);
   // the seam: opposite the one doorway, or in the middle of the widest gap between two in turn
-  seam = 180.0;
-  if len(doors) == 1 { seam = (doors[0]!).dw_at + 180.0; }
-  if len(doors) > 1 {
-    hs: vector<float> = [];
-    for d in doors {
-      h = half_turn(d.dw_at);
-      i = len(hs);
-      hs += [h];
-      while i > 0 && (hs[i - 1] ?? 0.0) > h {
-        hs[i] = hs[i - 1] ?? 0.0;
-        i -= 1;
-      }
-      hs[i] = h;
-    }
-    widest = -1.0;
-    for i in 0..len(hs) {
-      a = hs[i] ?? 0.0;
-      b = if i + 1 < len(hs) { hs[i + 1] ?? 0.0 } else { (hs[0] ?? 0.0) + 360.0 };
-      if b - a > widest {
-        widest = b - a;
-        seam = (a + b) * 0.5;
-      }
-    }
-  }
-  s0 = half_turn(seam) * PI / 180.0;
+  s0 = hex_draw::ring_seam([for d in doors { d.dw_at }]) * PI / 180.0;
   for d in doors {
     rel = half_turn(d.dw_at) * PI / 180.0 - s0;
     for _ in 0..3 { if rel < 0.0 { rel += 2.0 * PI; } }
@@ -307,40 +274,42 @@ fn stair_holes(holes: hex_roof::RoofFaces, sp: const hex_draw::Spiral, storey: f
 
 // A straight wall from tower a to tower b (their centres; their walls' middle circles of radius ra and
 // rb), `thick` thick, from the ground to `walk`; its + side the way `out` points (on the plan), its
-// battlements on that edge of the walk; a gate (width, height; 0 none) arched through its middle.
+// battlements on that edge of the walk; a gate (width, height; 0 none) arched through its middle.  The
+// wall runs on the line between the towers' centres — a heading of the lattice, every 30°
+// (`heading_ok`) — and each face runs on along it into each tower's wall to where it meets the
+// circle down that wall's middle (`hex_draw::ring_run`), the parapet's as well.
 fn run_add(q: hex_edge::Quads, sf: hex_edge::Surfaces, f: hex_edge::Features, a: const Tower, ra: float, b: const Tower, rb: float,
            thick: float, walk: float, out: (float, float), gate: (float, float), bt: const Battle, m: const CastleMats,
            plan: vector<PlanWall>) {
-  dx = b.tw_x - a.tw_x;
-  dy = b.tw_y - a.tw_y;
-  l = sqrt(dx * dx + dy * dy) ?? 1.0;
-  nx = dy / l ?? 0.0;
-  ny = 0.0 - dx / l ?? 0.0;
-  if nx * out.0 + ny * out.1 < 0.0 { nx = 0.0 - nx; ny = 0.0 - ny; }
-  c = nx * a.tw_x + ny * a.tw_y;
-  id = hex_edge::surf_straight(sf, nx, ny, c);
-  ta = hex_edge::surf_param(sf, id, a.tw_x, a.tw_y);
-  tb = hex_edge::surf_param(sf, id, b.tw_x, b.tw_y);
-  (lo, lr, hi, hr) = if ta < tb { (ta, ra, tb, rb) } else { (tb, rb, ta, ra) };
-  // a side `off` from the line runs into each tower's wall to where it meets the wall's middle circle
-  into = fn(r: float, off: float) -> float { sqrt(r * r - off * off) ?? 0.0 };
+  // run from a to b with the outside on the right, or from b to a where `out` is on a-to-b's left
+  deg = atan2(b.tw_y - a.tw_y, b.tw_x - a.tw_x) * 180.0 / PI;
+  n = hex_draw::ring_heading_normal(deg);
+  (p, pr, r, rr) = (a, ra, b, rb);
+  if n.0 * out.0 + n.1 * out.1 < 0.0 {
+    deg += 180.0;
+    (p, pr, r, rr) = (b, rb, a, ra);
+  }
+  deg = round(deg / 30.0) * 30.0;
+  n = hex_draw::ring_heading_normal(deg);
+  rp = hex_draw::Ring { rg_x: p.tw_x, rg_y: p.tw_y, rg_r: pr };
+  rq = hex_draw::Ring { rg_x: r.tw_x, rg_y: r.tw_y, rg_r: rr };
+  c = n.0 * p.tw_x + n.1 * p.tw_y;
   h = thick * 0.5;
+  w = hex_draw::ring_run(sf, rp, rq, deg, c + h, thick);
+  if w.rr_why != "" { return; }
+  id = w.rr_surf;
   if gate.0 > 0.0 {
-    mt = (lo + hi) * 0.5;
+    mt = (hex_edge::surf_param(sf, id, a.tw_x, a.tw_y) + hex_edge::surf_param(sf, id, b.tw_x, b.tw_y)) * 0.5;
     i = hex_edge::feature_add(f, id, mt - gate.0 * 0.5, mt + gate.0 * 0.5, 0.0, gate.1, hex_edge::FEAT_DOOR, m.cm_open);
     hex_edge::feature_set_arch(f, i, gate.0 * 0.5);
   }
-  _ = hex_edge::wall_quads(q, sf, f, id, lo + into(lr, h), hi - into(hr, h), lo + into(lr, h), hi - into(hr, h), 0.0, walk, thick, m.cm_stone);
-  plan += [PlanWall { pw_surf: id, pw_s0: lo + into(lr, h), pw_s1: hi - into(hr, h) }];
+  _ = hex_edge::wall_quads(q, sf, f, id, w.rr_out0, w.rr_out1, w.rr_in0, w.rr_in1, 0.0, walk, thick, m.cm_stone);
+  plan += [PlanWall { pw_surf: id, pw_s0: w.rr_out0, pw_s1: w.rr_out1 }];
   // the parapet: on the walk's + edge, its + side the wall's
-  pid = hex_edge::surf_straight(sf, nx, ny, c + h - bt.bt_thick * 0.5);
-  pin = h - bt.bt_thick;
-  o0 = lo + into(lr, h);
-  o1 = hi - into(hr, h);
-  i0 = lo + into(lr, pin);
-  i1 = hi - into(hr, pin);
-  crenels(f, pid, if o0 > i0 { o0 } else { i0 }, if o1 < i1 { o1 } else { i1 }, walk, bt, m.cm_open);
-  _ = hex_edge::wall_quads(q, sf, f, pid, o0, o1, i0, i1, walk, walk + bt.bt_high, bt.bt_thick, m.cm_stone);
+  pw = hex_draw::ring_run(sf, rp, rq, deg, c + h, bt.bt_thick);
+  if pw.rr_why != "" { return; }
+  crenels(f, pw.rr_surf, if pw.rr_out0 > pw.rr_in0 { pw.rr_out0 } else { pw.rr_in0 }, if pw.rr_out1 < pw.rr_in1 { pw.rr_out1 } else { pw.rr_in1 }, walk, bt, m.cm_open);
+  _ = hex_edge::wall_quads(q, sf, f, pw.rr_surf, pw.rr_out0, pw.rr_out1, pw.rr_in0, pw.rr_in1, walk, walk + bt.bt_high, bt.bt_thick, m.cm_stone);
 }
 
 // A block on the outline (xs, ys) — walls `wall` thick from the ground to `top`, floors every `storey`,

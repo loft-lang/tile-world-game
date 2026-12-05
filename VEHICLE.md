@@ -39,13 +39,15 @@ Every heading in the file is a multiple of 30°, degrees anticlockwise from +x (
   close (to a millionth of its length).  An inset outline (the cap's rings) keeps every side parallel,
   so the system holds inside it too;
 - the **rotors** go round anticlockwise, each a centre and a radius.  The body's rim is each rotor's
-  circle, `rim` wider, and between two of them the line touching both from outside, at whatever angle
-  the two give — as a wall between two towers, it adds no limit of its own.  So the body narrows round
-  the smaller front rotors.  A rotor's `side`, two headings, runs its side to the next rotor along the
-  line at the first touching its rim and the line at the second touching the next's, to where they
-  cross (`[270, 240]`: back along the cap, then out along its front corners' line); its `in` sets
-  those lines that far in from touching, so they meet each rim at a corner and the rotor stands out
-  past them — a length of the file, scaled with it;
+  circle, `rim` wider, and between two of them the walls of the rotor's `side`, on headings too — a
+  wall between two rings never runs at the angle the circles alone give, so a door, a window or a
+  material can be placed on it as on any wall of the lattice (owner, 2026-12-05).  One heading
+  (`[180]`, across the front) is the line touching the nearer rim, the other standing out past it;
+  two (`[270, 240]`: back along the cap, then out along its front corners' line) are the line at the
+  first touching this rim and the line at the second touching the next's, to where they cross.  Its
+  `in` sets those lines that far in from touching, so they meet each rim at a corner and the rotor
+  stands out past them — a length of the file, scaled with it.  The whole rim is a shell round the
+  rotors' circles (`hex_draw::shell_of_rings`);
 - the **struts** stand every `every` degrees from `from`, both multiples of 30°.
 
 A heading off the system, an outline that does not close, a rim that does not go once round the body,
@@ -58,7 +60,7 @@ length, and the vehicle must draw at any scale; headings and lengths do.
 
 | Part | Routine |
 |---|---|
-| body's rim | `hex_edge::surf_arc` + `wall_quads` on each rotor's circle, the arc between the sides touching it; `surf_straight` + `wall_quads` along each straight line of a side, mitred where two meet and where a set-in line meets its rim |
+| body's rim | `hex_draw::shell_of_rings`: an arc on each rotor's circle and straight walls on the headings between, mitred where two meet and where a set-in line meets its rim; each wall `shell_wall_quads` (skirt, then body), its openings and its inside's material as any shell wall's; its outline and inside from `shell_outline` |
 | deck, underside | `hex_draw::slab_quads` inside the rim's wall, less a circle round each duct and, the deck, the cockpit (`hex_roof::roof_plane_faces` cuts the outline, which turns in at each side's corner, into convex pieces, then takes each hole side by side) |
 | bevel | a band, a triangle pair a side, from the outline at the wall's top (`bevel` down) to the deck's edge (`bevel` in); on each arc the edge's corners share out the outline's, so the two have as many |
 | skirt, underside | the rim's wall from its foot to `skirt` up drawn apart in `trim`; the underside's bottom in `trim` |
@@ -148,9 +150,8 @@ onto the deck and down into the cockpit ahead of its feet is unchanged.
 - **Rotors that turn**: the blades stand still; a spin is a pose per frame, as the cap's.
 - **Helpers that belong in the libraries**, written in `vehicle.loft` for now:
   - an outline from a 30° chain (`chain`);
-  - a circle's corners at `ARC_PIECES` (`circle`, also in `castle.loft`), and an arc's (`arc_corners`);
-  - the line touching two circles (`touching`), a line at a heading touching one or set in from it
-    and where it crosses the circle (`side_of`, `on_circle`), two lines' crossing (`crossing`);
+  - the bevel's edge spread along each arc beside the outline's corners (`arc_turns`, from two
+    `shell_of_rings`, the rim's and one `bevel` smaller);
   - an outline bent along a profile (`with_knots`, `profile_at`);
   - an outline inset (`inset`, through a scratch `shell_of`);
   - a band between two outlines (`band_add`);
