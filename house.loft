@@ -52,6 +52,7 @@
 // (each part has its own hip); a stair between storeys (an upper floor is seen and not reached);
 // people and furniture (R3).
 use game;
+use input;
 use theme;
 use tiles;
 use materials;
@@ -213,6 +214,27 @@ const CHIMNEY_OVER = 0.45;
 /// The keys: F4 marks, F9 echoes the log on the terminal (as in the game).
 const K_MARK = 138;
 const K_LOG = 143;
+
+/// The review's keys as actions (the input library), named for what they do: W or up walks
+/// forward, S or down back, A or left and D or right turn, Space flies, Q pulls a door (and
+/// rises, flying), E sinks, F4 marks, F9 echoes the log, Esc ends.
+fn review_bindings() -> input::Bindings {
+  input::Bindings {
+    bnd_actions: [
+      input::ActionBinding { ab_name: "forward", ab_keys: [119, 128] },
+      input::ActionBinding { ab_name: "back", ab_keys: [115, 129] },
+      input::ActionBinding { ab_name: "turn_left", ab_keys: [97, 130] },
+      input::ActionBinding { ab_name: "turn_right", ab_keys: [100, 131] },
+      input::ActionBinding { ab_name: "fly", ab_keys: [32] },
+      input::ActionBinding { ab_name: "pull", ab_keys: [113] },
+      input::ActionBinding { ab_name: "sink", ab_keys: [101] },
+      input::ActionBinding { ab_name: "mark", ab_keys: [K_MARK] },
+      input::ActionBinding { ab_name: "log", ab_keys: [K_LOG] },
+      input::ActionBinding { ab_name: "quit", ab_keys: [27] }
+    ],
+    bnd_axes: []
+  }
+}
 /// How much smaller the overlay (the cross in the middle) is than the window, each way.
 const OVER = 4;
 
@@ -2420,8 +2442,7 @@ fn main(args: vector<text>) {
   was_py = -1;
   marks = 0;
   ended = false;
-  was_space = false;
-  was_pull = false;
+  keys = input::input_new(review_bindings());
   was_mark = false;
   last = ticks();
   while dev!.poll() {
@@ -2437,27 +2458,30 @@ fn main(args: vector<text>) {
       fr.fr_py = d.pointer_y();
     }
     if recording { rec.record(fr); }
+    keys.input_tick_from_state(fr.fr_keys, fr.fr_px as float, fr.fr_py as float, fr.fr_buttons, fr.fr_wheel);
     last = now;
     dt = (fr.fr_dt as float) / 1000000.0 ?? 0.0;
     if dt > 0.1 { dt = 0.1; }
     if path_walk { dt = 1.0 / 60.0; }
     clock = ticks() / 1000 - started;
-    if playlog::keys(plog, clock, fr.fr_keys, K_LOG) {
+    _ = playlog::keys(plog, clock, fr.fr_keys, K_LOG);
+    if keys.is_action_just_pressed("log") {
       plog.console = !plog.console;
       playlog::write(plog, "clock {clock}  console log {if plog.console { "on" } else { "off" }}");
     }
     playlog::send(plog);
-    if d.key_down(27) || fr.key_down(27) {
+    // Esc on the window's own keyboard ends a replay too
+    if d.key_down(27) || keys.is_action_pressed("quit") {
       playlog::write(plog, "clock {clock}  quit");
       playlog::send(plog);
       ended = true;
       break;
     }
     // the game's first-person keys: forward and back walk the way the eye looks, left and right turn it
-    fwd = fr.key_down(119) || fr.key_down(128) || path_walk;
-    back = fr.key_down(115) || fr.key_down(129);
-    left = fr.key_down(97) || fr.key_down(130);
-    right = fr.key_down(100) || fr.key_down(131);
+    fwd = keys.is_action_pressed("forward") || path_walk;
+    back = keys.is_action_pressed("back");
+    left = keys.is_action_pressed("turn_left");
+    right = keys.is_action_pressed("turn_right");
     if left { me.bd_yaw -= TURN * dt; }
     if right { me.bd_yaw += TURN * dt; }
     if next < len(path) {
@@ -2482,9 +2506,7 @@ fn main(args: vector<text>) {
     // walking or turning, the head settles straight ahead again (owner, 2026-12-04): after a little
     // of moving it looks the way the body goes without the mouse; standing, it stays where it looks
     if fwd || back || left || right { hex_walk::walk_settle(w, me, dt); }
-    space = fr.key_down(32);
-    if space && !was_space { flying = !flying; }
-    was_space = space;
+    if keys.is_action_just_pressed("fly") { flying = !flying; }
     // the body walks its own way; the head looks along `view`
     view = me.bd_yaw + me.bd_head;
     go = if fwd { 1.0 } else if back { -1.0 } else { 0.0 };
@@ -2493,8 +2515,8 @@ fn main(args: vector<text>) {
       (fx, fy) = hex_walk::body_way(me);
       me.bd_x += fx * go * WALK * dt;
       me.bd_y += fy * go * WALK * dt;
-      if fr.key_down(113) { ez += WALK * 0.3 * dt; }
-      if fr.key_down(101) { ez -= WALK * 0.3 * dt; }
+      if keys.is_action_pressed("pull") { ez += WALK * 0.3 * dt; }
+      if keys.is_action_pressed("sink") { ez -= WALK * 0.3 * dt; }
       me.bd_feet = ez - EYE;
     } else if go != 0.0 {
       // hex_walk's walk: up and down a ladder walked into, eased into a free way it is a little off,
@@ -2504,8 +2526,7 @@ fn main(args: vector<text>) {
     }
     // Q tapped with the hand on a leaf pulls it: it swings towards the body, open from behind a shut
     // door, shut from in front of an open one; the nearest leaf in hand.  Flying, Q lifts instead.
-    pull = fr.key_down(113);
-    if pull && !was_pull && !flying {
+    if keys.is_action_just_pressed("pull") && !flying {
       _held = hex_walk::walk_pull(w, pl, me);
       // the canopy in hand: under the cross, no further than a hand reaches past the eye's own reach
       for v in b.vehicle {
@@ -2513,7 +2534,6 @@ fn main(args: vector<text>) {
         if chit.0 >= 0 && chit.1 <= w.wk_hand + w.wk_radius { canopy_to = if canopy_to > 0.0 { 0.0 } else { v.vb_open }; }
       }
     }
-    was_pull = pull;
     // the canopy swings on its hinge towards where it was sent, as a leaf does
     if canopy_v != canopy_to {
       step = w.wk_swing * dt;
@@ -2537,7 +2557,7 @@ fn main(args: vector<text>) {
     }
     // TW_MARKAT: on a tape's last frame
     scripted = playing && !tape.more() && len(mark_at) == 2;
-    mark = fr.key_down(K_MARK) || scripted;
+    mark = keys.is_action_pressed("mark") || scripted;
     if mark && !was_mark {
       marks += 1;
       // where it points: the cross in the middle, which the mouse steers — the pointer itself wanders
