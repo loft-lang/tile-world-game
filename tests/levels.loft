@@ -40,7 +40,7 @@ fn test_a_file_saves_to_itself() {
 #test
 fn test_the_first_climb_plays_to_its_goal() {
   lf = level("first_climb");
-  l = lf.level;
+  l = &lf.level;
   assert(!levels::solved(lf, l), "not at the start");
   rules::play(l, "s s s d d d d pa pa pa s d d w d d d d a a a a s s s a a a w d d d s d w w a w d d d s d w w a w d d pd a w");
   assert(levels::solved(lf, l), "on the ledge\n{rules::view(l, 0, 0, 12, 8, 0)}");
@@ -49,7 +49,7 @@ fn test_the_first_climb_plays_to_its_goal() {
 #test
 fn test_the_cellar_plays_to_its_goal() {
   lf = level("the_cellar");
-  l = lf.level;
+  l = &lf.level;
   assert(rules::walk(l, -1, 0) == rules::Step.Took, "the torch");
   // With the torch in hand the rock at x 5 cannot be pushed: it is put down beside the rock,
   // the rock pushed twice, and the torch picked up again on the way back past it.
@@ -66,7 +66,7 @@ fn test_the_cellar_plays_to_its_goal() {
 #test
 fn test_the_torch_room_plays_to_its_goal() {
   lf = level("the_torch_room");
-  l = lf.level;
+  l = &lf.level;
   rules::tick(l, 0);
   rules::play(l, "s d d qd");
   assert(l.hero_item == rules::th(l, "stick"), "the stick");
@@ -189,7 +189,7 @@ fn test_enemies_load_and_save() {
 #test
 fn test_the_old_mine_plays_to_its_goal() {
   lf = level("the_old_mine");
-  l = lf.level;
+  l = &lf.level;
   rules::tick(l, 0);
   assert(!levels::solved(lf, l), "not at the start");
   rules::play(l, "w w");
@@ -210,7 +210,7 @@ fn test_what_a_cyclops_holds_loads_and_saves() {
     "  \"enemies\": [ [\"cyclops\", 3, 1, 0], [\"cyclops\", 4, 1, 0, \"bomb\"], [\"cyclops\", 5, 1, 0, \"none\"] ],\n  \"start\":");
   m = levels::load(with, rules::kinds());
   lf = m ?? level("first_climb");
-  l = lf.level;
+  l = &lf.level;
   a = l.enemies[0];
   b = l.enemies[1];
   c = l.enemies[2];
@@ -227,12 +227,12 @@ fn test_what_a_cyclops_holds_loads_and_saves() {
 #test
 fn test_the_cyclops_hall_plays_to_its_goal() {
   lf = level("the_cyclops_hall");
-  l = lf.level;
+  l = &lf.level;
   rules::tick(l, 0);
   rules::play(l, "~150 d ~150 d ~150 d ~150 d ~150 d ~150 d ~150 d ~150 w ~150 w ~150 w ~150 w ~150 w ~150 d ~150 d ~150 d ~150 d ~150 d ~150 d ~3000");
   assert(l.spotted > 0 && l.health < 6, "straight in: seen and struck ({l.spotted}, health {l.health})");
   lf = level("the_cyclops_hall");
-  l = lf.level;
+  l = &lf.level;
   rules::tick(l, 0);
   rules::play(l, "w w w qd s s s s d d d d");
   assert(l.hero_item == rules::th(l, "bow") && l.hero_x == 7 && l.hero_y == 7, "the bow, at the bottom row's door");

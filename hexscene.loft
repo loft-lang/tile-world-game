@@ -321,8 +321,7 @@ fn outline_areas(sc: Scene) {
         (cx, cy) = centre(q, r);
         if cx < lo_x || cx > hi_x || cy < lo_y || cy > hi_y { continue; }
         key = corner_key(q, r);
-        e = sc.near[key];
-        if e == null { sc.near += [Near { key: key, ids: [id] }]; } else { e.ids += [id]; }
+        if sc.near[key] == null { sc.near += [Near { key: key, ids: [id] }]; } else { e = &sc.near[key]!; e.ids += [id]; }
       }
     }
   }

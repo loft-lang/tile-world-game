@@ -60,7 +60,7 @@ pub fn drops() -> vector<(integer, integer)> {
 /// Trees stand round the foot.
 pub fn built(sz: hexwalls::Sizes, m: hexterrain::Measures) -> Shown {
   hl = marbles::hill(-52, -52, 105, 105);
-  g = hl.ground;
+  g = &hl.ground;
   hexterrain::hill(g, 0.0, 0.0, FOOT, HIGH);
   houses: vector<hextown::Placed> = [];
   fences: vector<hextown::Fence> = [];

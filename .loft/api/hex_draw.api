@@ -1,6 +1,50 @@
-# hex_draw 0.1.11 — public API surface
-# generated from /Users/Jurjen/.loft/registry/hex_draw-0.1.11
+# hex_draw 0.1.13 — public API surface
+# generated from /Users/Jurjen/.loft/registry/hex_draw-0.1.13
 # use it with: use hex_draw::*;
+
+## src/balustrade.loft
+
+// The part of a balustrade's faces: a walk passes them (`hex_walk::walk_stretches` is told to) and
+// meets the balustrade's line (`Guard`) instead.
+pub const PART_ITEM_GUARD = 25
+
+// A balustrade's line as a walk meets it: from (`gd_ax`, `gd_ay`) to (`gd_bx`, `gd_by`) on the plan,
+// from the lowest of its foot to the highest of its top.  A wall to a walk (`hex_walk::Stretch`).
+pub struct Guard {
+  gd_ax: float,
+  gd_ay: float,
+  gd_bx: float,
+  gd_by: float,
+  gd_z0: float,
+  gd_z1: float,
+}
+
+// A post's side, the handrail's width and height, the foot rail's width and height, a baluster's
+// side, and the most between two balusters' middles (they come evenly spaced, as near this as a
+// whole number of them does).
+pub const BAL_POST = 0.07
+
+pub const BAL_HAND = 0.06
+
+pub const BAL_HAND_HIGH = 0.05
+
+pub const BAL_BASE = 0.05
+
+pub const BAL_BASE_HIGH = 0.05
+
+pub const BAL_SIDE = 0.04
+
+pub const BAL_PITCH = 0.12
+
+// @FR-HD-Balustrade: a balustrade is seen through, and nothing of it stands over its top
+// A balustrade from `a` to `b` — each (x, y, foot, top): on the plan, and the height of its foot and
+// of its top there — of material `mat`, part `PART_ITEM_GUARD`: a post `BAL_POST` square at `a` (`posts` 1),
+// at `b` (2), both (3) or neither (0), from the foot to the top; a handrail `BAL_HAND` wide whose top
+// is the top; a rail `BAL_BASE` wide on the foot; between them upright balusters `BAL_SIDE` square,
+// evenly spaced at most `BAL_PITCH` apart between the posts, each from the foot rail's middle to the
+// handrail's.  Nothing stands over the top line, so a hand runs along it.  Answers its line, which a
+// walk meets in place of its faces.
+pub fn balustrade_quads(q: hex_edge::Quads, a: (float, float, float, float), b: (float, float, float, float), mat: integer, posts: integer = 3) -> Guard
 
 ## src/cellopen.loft
 
@@ -244,6 +288,271 @@ pub const CELLS_SLANT = 6
 // network with the blocks it goes round.
 pub fn cells_outlines(cells: HexSet, hint: integer = -1) -> vector<CellOutline>
 
+## src/details.loft
+
+// What a detail stands on.
+pub const ON_WALL = 1
+
+pub const ON_ROOF = 2
+
+pub const ON_GROUND = 3
+
+pub const ON_ITEM = 4
+
+// Which host a surface under a point is.
+pub const HOST_GROUND = 1
+
+pub const HOST_ROOF = 2
+
+pub const HOST_FLOOR = 3
+
+// The parts of a detail's faces past a wall's (`hex_edge::PART_*`): a gable's roof, an item's sides
+// and its top.
+pub const PART_DETAIL_ROOF = 20
+
+pub const PART_ITEM_SIDE = 21
+
+pub const PART_ITEM_TOP = 22
+
+// The surface under a point: its height, its normal (unit, up), which host it is.
+pub struct Surface {
+  su_z: float,
+  su_nx: float,
+  su_ny: float,
+  su_nz: float,
+  su_host: integer,
+}
+
+// A wall a detail may stand on: its straight surface (in the context's `Surfaces`, its middle line)
+// and its thickness.
+pub struct DetailWall {
+  dw_surf: integer,
+  dw_thick: float,
+}
+
+// A placed detail: its kind (an index into the kinds), what it stands on (`ON_*`), where — a point on
+// its wall's line, on the roof's wall line, or the item's foot — and the floor or ground height it
+// starts from, which way (a wall's outward side, an item's turn), its sizes (width, height, depth),
+// the wall it stands on (in the context's walls, -1 for none), its two materials (what is inside it —
+// a leaf, glass, the item's own — and its frame), the values of its kind's own parameters (`pd_v`, in
+// the order the kind names them, `DetailKind.dk_params`: set them by name with `detail_set`; one not
+// given is its default) and its materials past the second (`pd_m`, `detail_set_mat`).
+pub struct Placed {
+  pd_kind: integer,
+  pd_on: integer,
+  pd_x: float,
+  pd_y: float,
+  pd_z: float,
+  pd_nx: float,
+  pd_ny: float,
+  pd_w: float,
+  pd_h: float,
+  pd_d: float,
+  pd_wall: integer,
+  pd_mat: integer,
+  pd_mat2: integer,
+  pd_v: vector<float>,
+  pd_m: vector<integer>,
+}
+
+// A point a detail offers others, by name: a door's head, a beam's end, a stair's edge.
+pub struct Anchor {
+  an_detail: integer,
+  an_name: text,
+  an_x: float,
+  an_y: float,
+  an_z: float,
+}
+
+// What a detail may read beside the surface under a point: the walls it may stand on, the roof —
+// `hex_roof::roof_ridge`'s, a track of ridges, its peak and its slope — and, while its faces are
+// asked for, the anchors every detail offered.
+pub struct DetailCtx {
+  dc_surfaces: hex_edge::Surfaces,
+  dc_walls: vector<DetailWall>,
+  dc_track: hex_way::Track,
+  dc_peak: float,
+  dc_slope: float,
+  dc_anchors: vector<Anchor>,
+}
+
+// Where details write: the faces they add, the wall openings they cut (a host's `hex_edge` features),
+// the roof's gaps they cut (its `hex_roof` details), the floors' openings they cut (a stair's well, a
+// hatch: each a convex face at the height of the floor it opens, which the caller cuts from that floor
+// with `hex_roof::roof_plane_faces`), the anchors they offer, the lines a walk meets in place of the
+// balustrades they add (`balustrade_quads`: a caller stops a walk at each); and, a placed detail at a
+// time, its feature and its roof detail (-1 for none) and the first of its faces (they run to the next
+// detail's first, the last to `do_quads.qd_n`) — so a caller lays its pictures, or names what it points
+// at, a detail at a time.
+pub struct DetailOut {
+  do_quads: hex_edge::Quads,
+  do_features: hex_edge::Features,
+  do_roof: hex_roof::RoofDetails,
+  do_holes: hex_roof::RoofFaces,
+  do_anchors: vector<Anchor>,
+  do_feature: vector<integer>,
+  do_roof_detail: vector<integer>,
+  do_quad_from: vector<integer>,
+  do_guards: vector<Guard>,
+}
+
+// A parameter of a kind: its name, its value when a placed detail gives none, and the least and the
+// most it may be — a value past them is held to them, and `details_check` says so.
+pub struct Param {
+  pm_name: text,
+  pm_default: float,
+  pm_least: float,
+  pm_most: float,
+}
+
+// A parameter named `name`, `default` when not given, from `least` to `most`.
+pub fn param(name: text, default: float, least: float, most: float) -> Param
+
+// A kind of detail: its name, how far its routines read round it (so a change builds again only the
+// chunks within reach), the routine that cuts and the routine that adds; its own parameters, so an
+// editor can list them and a placed detail can give them by name; and what its materials are, by name
+// (the first `pd_mat`, the second `pd_mat2`, the rest `pd_m`).  Each routine is given the context, the
+// surface under a point (the caller's routine), the placed detail — every parameter of its kind in
+// `pd_v`, a default where none was given, each held to its range — its number and the buffers.
+pub struct DetailKind {
+  dk_name: text,
+  dk_reach: float,
+  dk_cut: fn(const DetailCtx, fn(float, float) -> Surface, const Placed, integer, DetailOut),
+  dk_add: fn(const DetailCtx, fn(float, float) -> Surface, const Placed, integer, DetailOut),
+  dk_params: vector<Param>,
+  dk_mats: vector<text>,
+}
+
+// Empty buffers.
+pub fn detail_out_new() -> DetailOut
+
+// A placed detail.
+pub fn placed(kind: integer, on: integer, x: float, y: float, z: float, nx: float, ny: float, w: float, h: float, d: float, wall: integer, mat: integer, mat2: integer) -> Placed
+
+// The detail's parameter `name` — its kind's — set to `v`: false, and nothing set, when its kind has
+// no parameter by that name.
+pub fn detail_set(kinds: const vector<DetailKind>, p: Placed, name: text, v: float) -> boolean
+
+// The detail's material `name` — its kind's — set to `m`: false, and nothing set, when its kind has
+// no material by that name.
+pub fn detail_set_mat(kinds: const vector<DetailKind>, p: Placed, name: text, m: integer) -> boolean
+
+// The detail's material `i` (its kind's `dk_mats` names them): 0 `pd_mat`, 1 `pd_mat2`, past them
+// `pd_m`; 0 for one not given.
+pub fn detail_mat(p: const Placed, i: integer) -> integer
+
+// A routine that cuts nothing (an item, a detail that only adds).
+pub fn cuts_nothing(_c: const DetailCtx, _under: fn(float, float) -> Surface, _p: const Placed, _i: integer, _out: DetailOut)
+
+// The first pass: every placed detail's cuts and anchors, in order; the anchors are then in the
+// context for the second.  The caller draws the hosts with `out.do_features`, `out.do_roof` and
+// `out.do_holes`.
+pub fn details_cut(kinds: const vector<DetailKind>, ctx: DetailCtx, under: fn(float, float) -> Surface, ds: const vector<Placed>, out: DetailOut)
+
+// The second pass: every placed detail's faces, in order, into `out.do_quads`.
+pub fn details_add(kinds: const vector<DetailKind>, ctx: const DetailCtx, under: fn(float, float) -> Surface, ds: const vector<Placed>, out: DetailOut)
+
+// @FR-HD-Check: a detail keeps within its reach, draws faces with area, and nothing twice in one place
+// What the placed details break, each kind checked as the composition would run it — every detail's
+// cuts, then every detail's faces — and each detail's faces then on their own: a line a fault, none
+// when every detail keeps the rules.  A face with a corner further on the plan from its detail's point
+// than its kind's reach (a change there would not build it again); a face of no area; two of its
+// faces in one place once its own faces are composed (a piece of it reaching into another, which
+// `hex_edge::quads_compose` cannot take away).  A game checks its own kinds with it, as the library
+// checks its.
+pub fn details_check(kinds: const vector<DetailKind>, ctx: DetailCtx, under: fn(float, float) -> Surface, ds: const vector<Placed>) -> vector<text>
+
+// --- the library's own kinds ---
+
+// A door on a wall (`ON_WALL`): its opening cut from the wall from `pd_z` up `pd_h`, `pd_w` wide about
+// its point; its frame (`pd_mat2`) and its leaf (`pd_mat`) standing open; its head offered as "head".
+pub fn door_kind() -> DetailKind
+
+// A window on a wall (`ON_WALL`): its opening from `pd_z` up `pd_h` (its sill to its head); its frame,
+// glazing bars and sills (`pd_mat2`), its glass (`pd_mat`); its head offered as "head".
+pub fn window_kind() -> DetailKind
+
+// A coped gable's stone top, as it comes when its parameters are not given: how high its coping stands
+// over the wall's top (`cope_high`), how far it stands out of either face of the wall (`cope_out`),
+// and how long the block at either foot of the gable is along the wall (`kneeler`).
+pub const COPE_HIGH = 0.2
+
+pub const COPE_OUT = 0.05
+
+pub const COPE_KNEEL = 0.4
+
+// A gable over a wall (`ON_ROOF`): `hex_roof`'s `DETAIL_GABLE` at its point on the wall's outer face,
+// outward (`pd_nx`, `pd_ny`), `pd_w` wide and `pd_h` high, its roof running `pd_d` past the wall; it
+// cuts its gap in the roof's eaves and adds its slopes and valleys (`pd_mat`).  With `pd_mat2` it is
+// coped: a stone top of that material over the wall (`pd_wall`) along its slopes — its parameters
+// `cope_high`, `cope_out` and `kneeler` (`COPE_*` when not given) — its roof then usually running no
+// way past the wall (`pd_d` 0), stopping under the coping.
+pub fn gable_kind() -> DetailKind
+
+// A chimney (`ON_ITEM`): an item standing on the surface under it — the roof, as the tile set has it —
+// square, `pd_w` a side, its sides square to (`pd_nx`, `pd_ny`), each side down to the surface under
+// its corners so its foot follows the slope, its top `pd_h` over the highest of them (`pd_mat`).
+pub fn chimney_kind() -> DetailKind
+
+// --- a stair ---
+
+// A stair's rise aimed at (its steps come as near it as whole steps do), the thickness of its slab
+// under its steps, the width of the band its guard stands in, and how high that guard stands over
+// the floor it goes down from and over its steps.
+pub const STAIR_RISE = 0.18
+
+pub const STAIR_WAIST = 0.15
+
+pub const STAIR_GUARD = 0.1
+
+pub const STAIR_RAIL = 0.9
+
+// The part of an item's underside: a stair's slab under its steps, and that slab's edges.
+pub const PART_ITEM_UNDER = 23
+
+// @FR-HD-Stair: whole steps add up to the drop and the run, every step's front edge on the walk's slope
+// A stair's steps for a drop `h` over a run `d`: how many — the drop in rises as near `STAIR_RISE` as
+// whole steps come, one at least — and each one's rise and going, so that together they make the drop
+// and the run exactly.
+pub fn stair_steps(h: float, d: float) -> (integer, float, float)
+
+// @FR-HD-Stair
+// Where a walk on stair p stands at (x, y): whether (x, y) is on it (between its top and its foot,
+// between its right side and its guard), and the height there — the slope through its steps' front
+// edges, from the floor at its top to the floor at its foot.  Never under a step's top and at most a
+// rise over it, so a walk glides down the steps a stair shows.
+pub fn stair_height_at(p: const Placed, x: float, y: float) -> (boolean, float)
+
+// A stair down through a floor (`ON_GROUND`): placed at the middle of its top end (`pd_x`, `pd_y`) in
+// the floor at `pd_z`, going down along (`pd_nx`, `pd_ny`) `pd_h` over `pd_d`, `pd_w` wide, its right
+// side against a wall.  It cuts its well from that floor (`do_holes`); it adds its steps (`stair_steps`,
+// `pd_mat`), the slab under them, and a balustrade (`balustrade_quads`, `pd_mat2`, its lines in
+// `do_guards`) along the well's left side and far end and raked down its steps.  A walk on it stands where `stair_height_at` says.
+pub fn stair_kind() -> DetailKind
+
+// --- a ladder ---
+
+// A ladder's rungs apart, how long its hatch runs along the wall, and how high its rails stand over
+// the hatch to hold on by (and the balustrade round the hatch).
+pub const LADDER_RUNG = 0.3
+
+pub const LADDER_HATCH = 1.0
+
+pub const LADDER_RAIL = 0.9
+
+// The part of what is climbed and not walked into: a ladder's rails and rungs.  A walk passes it
+// (`hex_walk::walk_stretches` is told to) and climbs it instead.
+pub const PART_ITEM_CLIMB = 24
+
+// @FR-HD-Ladder: a ladder climbs to the floor over it through the hatch it cuts
+// A ladder up through a floor (`ON_ITEM`): standing flat against a wall on the floor at `pd_z`, the
+// middle of its foot on the wall's face at (`pd_x`, `pd_y`), climbed from the side (`pd_nx`, `pd_ny`)
+// the wall faces, `pd_w` wide, up `pd_h` to the floor over it.  It cuts that floor's hatch, from the
+// wall `pd_d` out and `LADDER_HATCH` along it (`do_holes`); it adds its two rails, standing
+// `LADDER_RAIL` over the hatch to hold on by, its rungs (`pd_mat`, part `PART_ITEM_CLIMB`), and a
+// balustrade round the hatch's three open sides (`pd_mat2`, its lines in `do_guards`).
+pub fn ladder_kind() -> DetailKind
+
 ## src/hex_draw.loft
 
 // Copyright (c) 2026 Jurjen Stellingwerff
@@ -264,6 +573,14 @@ pub use cellwalls::*
 pub use cellopen::*
 
 pub use cellrooms::*
+
+pub use details::*
+
+pub use shell::*
+
+pub use balustrade::*
+
+pub use spiral::*
 
 ## src/hexsurf.loft
 
@@ -550,3 +867,113 @@ pub fn grow_ring(src: HexSet, dst: HexSet)
 // 
 // Example: @HXD-007
 pub fn draw_roof(p: Plan, cells: HexSet, hz: Heights, eave: float, pitch: float, hip_steps: integer)
+
+## src/shell.loft
+
+// A building's shell: per wall of its outline (wall i runs from corner i - 1 to corner i), its
+// surface — the line down the wall's middle — and its outward normal; per corner (where wall i
+// meets wall i + 1), the walls' outer, inner and middle sides meeting; its walls' thickness.
+pub struct Shell {
+  sh_surf: vector<integer>,
+  sh_normal: vector<(float, float)>,
+  sh_outer: vector<(float, float)>,
+  sh_inner: vector<(float, float)>,
+  sh_mid: vector<(float, float)>,
+  sh_thick: float,
+}
+
+// @FR-HD-Shell: a building's outline is its outer walls' outer face, their thickness inside it
+// The shell of a building whose outline is (xs, ys), either way round, its walls `thick` thick:
+// each wall a straight surface in `sf` half its thickness inside the outline, and its corners.
+pub fn shell_of(sf: hex_edge::Surfaces, xs: const vector<float>, ys: const vector<float>, thick: float) -> Shell
+
+// @FR-HD-Shell
+// The shell of the building standing on `cells`: its outline the cells' (`cells_outlines`, the
+// first loop — a building with a court has more, which this does not draw), `unit` the length of
+// a lattice world unit (a hex's corner from its centre; `hex_ground::ground_unit`).
+pub fn shell_of_cells(sf: hex_edge::Surfaces, cells: HexSet, unit: float, thick: float) -> Shell
+
+// The shell's walls as the details read them (`DetailCtx.dc_walls`): a detail on wall i of the
+// outline names i.
+pub fn shell_walls(sh: const Shell) -> vector<DetailWall>
+
+// Wall i's ends along its surface (`surf_param`'s measure): its outer side from `.0` to `.1`, its
+// inner side from `.2` to `.3`, the outer side running the surface's way — so each end is one mitre
+// with the next wall's.
+pub fn shell_wall_ends(sf: const hex_edge::Surfaces, sh: const Shell, i: integer) -> (float, float, float, float)
+
+// Wall i of the shell from `z.0` up to `z.1` — or, with `tops`, up to them (`shell_roof_tops`) — as
+// `hex_edge::wall_quads` draws a wall, the openings `f` holds on its surface left out: of material
+// `mats.0`, its face turned into the building of `mats.1`.  Answers how many quads were added.
+pub fn shell_wall_quads(q: hex_edge::Quads, sf: const hex_edge::Surfaces, f: const hex_edge::Features, sh: const Shell, i: integer, z: (float, float), mats: (integer, integer), tops: const vector<float> = []) -> integer
+
+// @FR-HD-Shell: a wall rises to the roof over it
+// Where wall i's top runs under the roof `roof_ridge` makes of track `t` (`peak`, `slope`) with its
+// `details`: the roof along the wall's outer face (`hex_roof::roof_ridge_profile`) as (t, z) pairs
+// along the wall's surface, in order — `shell_wall_quads`' `tops`.
+pub fn shell_roof_tops(sf: const hex_edge::Surfaces, sh: const Shell, i: integer, t: const hex_way::Track, peak: float, slope: float, details: const hex_roof::RoofDetails) -> vector<float>
+
+// --- floors ---
+
+// A face of any number of corners (xs, ys, zs) as quads of material `mat`, part `part`, facing the
+// side its corners turn counter-clockwise seen from (`hex_edge::face_add`): four corners of a convex
+// face one quad, so a picture is laid on it a tile at a time like a wall's.
+pub fn polygon_quads(q: hex_edge::Quads, xs: const vector<float>, ys: const vector<float>, zs: const vector<float>, mat: integer, part: integer)
+
+// `hex_roof`'s faces as quads (`polygon_quads`), part `part`: its own faces of `mat`, a
+// thickness's undersides (`ROOF_UNDER`) of `under` and its bands (`ROOF_EDGE`) of `edge`.
+pub fn roof_faces_quads(q: hex_edge::Quads, rf: const hex_roof::RoofFaces, mat: integer, under: integer, edge: integer, part: integer)
+
+// @FR-HD-Shell: a floor is a slab less what the details opened in it
+// A floor on the plane `fit` over the outline (xs, ys) — a shell's middle corners, so its edge runs
+// in the walls — less every hole lying on it (`DetailOut.do_holes`: a stair's well, a hatch), a slab
+// `thick` thick, of the materials `mats` — its top, its underside (a ceiling), its edges round the
+// outline and its holes — all tops (`hex_edge::PART_TOP`).
+pub fn slab_quads(q: hex_edge::Quads, fit: hex_roof::RoofFit, xs: const vector<float>, ys: const vector<float>, holes: const hex_roof::RoofFaces, thick: float, mats: (integer, integer, integer))
+
+## src/spiral.loft
+
+// A spiral stair: its newel's middle (`sp_x`, `sp_y`) and radius, how far its steps reach from that
+// middle, the floor it starts from (`sp_z0`) and the one its last step reaches (`sp_z1`), the heading of
+// its first step's front edge (radians, anticlockwise from east), and how far it rises in a whole turn
+// — climbing anticlockwise seen from above when `sp_pitch` > 0, clockwise when < 0.
+pub struct Spiral {
+  sp_x: float,
+  sp_y: float,
+  sp_newel: float,
+  sp_r: float,
+  sp_z0: float,
+  sp_z1: float,
+  sp_a0: float,
+  sp_pitch: float,
+}
+
+// @FR-HD-Spiral: whole steps add up to the rise, every step's top under the walk's helix by at most a rise
+// A spiral's steps: how many — the rise in rises as near `STAIR_RISE` as whole steps come, one at least
+// — each one's rise, and the angle each turns (radians), so that together they rise from `sp_z0` to
+// `sp_z1` while turning `sp_pitch` to a whole turn.
+pub fn spiral_steps(sp: const Spiral) -> (integer, float, float)
+
+// @FR-HD-Spiral
+// Where a walk on spiral sp stands at (x, y), its feet near height `from`: whether (x, y) lies on it —
+// between its newel and its reach, within the angle it turns at some turn — and the height there: on the
+// helix a rise over its steps' front edges (the top of the step under the feet, and at most a rise over
+// it), at the turn nearest `from`, never over `sp_z1`.  Off the stair before its first step and past its
+// last.
+pub fn spiral_height_at(sp: const Spiral, x: float, y: float, from: float) -> (boolean, float)
+
+// The heading (radians) of the landing at height z — the middle of the step whose top is z, or, at
+// `sp_z0`, of the floor just before the first step: a doorway to the floor at z is centred there.
+pub fn spiral_landing(sp: const Spiral, z: float) -> float
+
+// The well a floor is opened by where the stair passes it: the circle of the stair's reach and `margin`
+// round its middle, its corners at the angles a wall on an arc breaks at (`hex_edge::ARC_PIECES` a
+// turn, the first at angle 0), so a well's wall round it meets the floor's edge.
+pub fn spiral_well(sp: const Spiral, margin: float) -> (vector<float>, vector<float>)
+
+// @FR-HD-Spiral
+// Spiral sp's steps and its newel, of material `mat`: step i a wedge from the newel out to `sp_r`
+// between the headings `sp_a0` + i and i + 1 step angles (its outer end in pieces no wider than a wall
+// on an arc's), its top i + 1 rises over `sp_z0` (an item's top), its foot a rise and `STAIR_WAIST`
+// under that and never under `sp_z0` (an item's underside); the newel a post from `sp_z0` to `sp_z1`.
+pub fn spiral_add(q: hex_edge::Quads, sp: const Spiral, mat: integer)

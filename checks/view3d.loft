@@ -193,7 +193,7 @@ fn test_thin_walls_stand_on_their_edges() {
 #test
 fn test_stairs_rise_toward_their_wall() {
   g = place();
-  w = g.world;
+  w = &g.world;
   tile_world::set_terrain(w.w, 5, 4, 0, rules::tr(w, "wall"), 0);
   tile_world::set_terrain(w.w, 5, 5, 0, rules::tr(w, "stairs_up"), 0);
   tile_world::set_terrain(w.w, 5, 5, 1, rules::tr(w, "stairs_down"), 0);

@@ -443,7 +443,7 @@ fn give(v: FixedView, g: const game::Game) {
 // The layers shown: two below the hero's, and the one above under the open sky only.
 fn layers(g: const game::Game, frame: integer) -> (integer, integer) {
   if frame == GROUND { return (TOWN_Z0, TOWN_Z1); }
-  w = g.world;
+  w = &g.world;
   hz: integer = w.hero_z;
   (hz - 2, if tile_world::open_sky(w.w, w.hero_x, w.hero_y, w.hero_z) { hz + 1 } else { hz })
 }
@@ -613,7 +613,7 @@ fn frame_of(v: FixedView, g: const game::Game) -> integer {
 // The house the hero is in, on its ground floor or over it; -1 for none.
 fn house_in(v: const FixedView, g: const game::Game) -> integer {
   if g.on_field { return -1; }
-  w = g.world;
+  w = &g.world;
   hx: integer = w.hero_x;
   hy: integer = w.hero_y;
   hz: integer = w.hero_z;
@@ -857,8 +857,8 @@ fn put_tile(v: FixedView, g: const game::Game, tx: integer, ty: integer, faces: 
   key = key_of(tx, ty);
   e_tile(v, key, faces);
   flames = moving(v, g, tx, ty);
-  t = v.tiles[key];
-  if t {
+  if v.tiles[key] {
+    t = &v.tiles[key]!;
     t.faces = faces;
     t.flames = flames;
     return;
@@ -874,7 +874,7 @@ fn send_light(v: FixedView, lt: const faces3d::Light) {
 
 // The cells of tile (tx, ty) with a thing whose picture moves.
 fn moving(v: const FixedView, g: const game::Game, tx: integer, ty: integer) -> vector<(integer, integer, integer)> {
-  w = g.world;
+  w = &g.world;
   out: vector<(integer, integer, integer)> = [];
   for z in v.z0..=v.z1 {
     for y in ty * TILE..ty * TILE + TILE {
@@ -907,7 +907,7 @@ fn build_tile(v: FixedView, g: const game::Game, tx: integer, ty: integer) {
 // light for them all.
 fn fresh(v: FixedView, g: const game::Game) {
   at = ticks();
-  w = g.world;
+  w = &g.world;
   new_scene(v);
   v.given = 0;
   v.tiles = [];
@@ -954,7 +954,7 @@ fn fresh(v: FixedView, g: const game::Game) {
 // The tiles kept up as the hero walks: those coming into view built at once, the rest out to
 // REACH nearest first while the frame's budget lasts, those left far behind dropped.
 fn walk(v: FixedView, g: const game::Game, until: integer) {
-  w = g.world;
+  w = &g.world;
   hx = w.hero_x;
   hy = w.hero_y;
   // Left behind.
@@ -1054,7 +1054,7 @@ fn look(v: FixedView, g: const game::Game, key: integer) {
 
 // The lights on the layers a tile's faces read, as `lights` keeps them.
 fn lights_of(g: const game::Game, zs: (integer, integer)) -> vector<(integer, integer, integer, integer)> {
-  w = g.world;
+  w = &g.world;
   out: vector<(integer, integer, integer, integer)> = [];
   for z in zs.0 - 1..=zs.1 + 1 {
     starts = rules::light_starts(w, z);
@@ -1083,7 +1083,7 @@ fn shine(v: FixedView, g: const game::Game, x: integer, y: integer, z: integer) 
 // answered, to be looked at now; those within READS suspected), the lights that moved, dimmed or
 // went out (the light of the cells they reach given again).
 fn told(v: FixedView, g: const game::Game) -> vector<integer> {
-  w = g.world;
+  w = &g.world;
   now: vector<integer> = [];
   n = tile_world::changes(w.w);
   if n != v.seen {
@@ -1136,7 +1136,7 @@ fn retile(v: FixedView, g: const game::Game) {
 // and, while the game changes, one tile in turn every SWEEP frames; the depth's origin moved when
 // the hero went far from it.
 fn keep_up(v: FixedView, g: const game::Game, changed: boolean) {
-  w = g.world;
+  w = &g.world;
   fr = frame_of(v, g);
   (z0, z1) = layers(g, fr);
   hz: integer = if fr == GROUND { 0 } else { w.hero_z };
@@ -1206,7 +1206,7 @@ fn light_on(v: const FixedView, g: const game::Game, x: integer, y: integer, z: 
 // The figures on the layers shown, as actors: a body card each and what it holds beside it; and
 // the things whose picture moves, as the tiles that leave them out list them.
 fn actors(v: FixedView, g: const game::Game) -> vector<float> {
-  w = g.world;
+  w = &g.world;
   out: vector<float> = [];
   id = FLAME;
   for k in v.all {
@@ -1362,7 +1362,7 @@ pub fn draw(v: FixedView, g: const game::Game, changed: boolean, now: integer) {
 pub fn differs_from_fresh(v: const FixedView, g: const game::Game) -> integer {
   // Not `fresh`, which reads the cells and the light once for all its tiles: each tile from its
   // own reads, as `walk` and `look` build them, so the one read is checked too.
-  w = g.world;
+  w = &g.world;
   f = view();
   f.on = true;
   f.scene = raster3d::new_scene(SKY) ?? 0;

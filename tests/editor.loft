@@ -69,7 +69,7 @@ fn test_the_palette() {
 fn test_paint_stack_undo_redo() {
   lf = first_climb();
   ed = editor::new_editor(lf);
-  w = lf.level.w;
+  w = &lf.level.w;
   editor::choose(ed, 1);
   assert(editor::paint(ed, lf), "a wall painted");
   assert(!editor::paint(ed, lf), "the same wall again changes nothing");
@@ -114,7 +114,7 @@ fn test_a_new_edit_drops_the_undone() {
 fn test_erase_and_void() {
   lf = first_climb();
   ed = editor::new_editor(lf);
-  w = lf.level.w;
+  w = &lf.level.w;
   editor::move(ed, 1, 5);
   assert(editor::erase(ed, lf) && stack(lf, 2, 6, 0) == "", "the chair taken off");
   assert(tile_world::is_set(w, 2, 6, 0), "the floor stays");
@@ -214,7 +214,7 @@ fn test_materials_paint_retile_and_undo() {
   lf = first_climb();
   mats = materials::load(file("../theme.json").content() ?? "", lf.level.k);
   ed = editor::new_editor_with(lf, mats);
-  w = lf.level.w;
+  w = &lf.level.w;
   pick(ed, lf.level.k, "path");
   editor::move(ed, 1, 1);
   for _ in 0..3 {
@@ -285,7 +285,7 @@ fn test_rectangle() {
   editor::move(ed, 2, 1);
   assert(editor::paint_box(ed, lf) && !ed.marked, "painted, mark dropped");
   wall = rules::tr(lf.level, "wall");
-  w = lf.level.w;
+  w = &lf.level.w;
   assert(tile_world::terrain(w, 1, 1, 0) == wall && tile_world::terrain(w, 3, 2, 0) == wall, "the corners");
   assert(tile_world::terrain(w, 4, 1, 0) == FLOOR, "not past them");
 }
@@ -329,7 +329,7 @@ fn test_pick_under() {
 fn test_the_checks() {
   lf = first_climb();
   ed = editor::new_editor(lf);
-  w = lf.level.w;
+  w = &lf.level.w;
   editor::move(ed, 4, 6);
   _ = editor::set_goal(ed, lf);
   r = editor::check(lf);

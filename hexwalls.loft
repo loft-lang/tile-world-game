@@ -139,7 +139,7 @@ pub fn no_marks(cells: hex_field::HexSet) -> hex_field::EdgeSet { hex_draw::cell
 pub fn from_data(cells: hex_field::HexSet, marks: hex_field::EdgeSet, hint: integer = -1,
                  sz: Sizes = default_sizes()) -> Built {
   cw = hex_draw::cells_built(cells, WALL, hint);
-  edges = cw.cw_edges;
+  edges = &cw.cw_edges;
   // @FR-HO-Point: the walls are solved first, the openings are points on them
   ops: vector<Opening> = [];
   for o in hex_draw::cells_openings(cw.cw_boundary, cw.cw_runs, cw.cw_walls, marks, open_sizes(sz)) {

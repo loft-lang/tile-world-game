@@ -95,7 +95,7 @@ fn test_a_cave_is_cut_on_every_layer() {
 #test
 fn test_a_slant_is_saved_and_read_back() {
   lf = place(intent::no_intent());
-  w = lf.level.w;
+  w = &lf.level.w;
   tile_world::set_terrain(w, 2, 1, 0, rules::tr(lf.level, "wall"), 0);
   plain = levels::save(lf);
   assert(!plain.contains("slants"), "none: no `slants`");
@@ -112,7 +112,7 @@ fn test_a_slant_is_saved_and_read_back() {
 #test
 fn test_the_editor_turns_a_slant() {
   lf = place(intent::no_intent());
-  w = lf.level.w;
+  w = &lf.level.w;
   tile_world::set_terrain(w, 3, 3, 0, rules::tr(lf.level, "wall"), 0);
   ed = editor::new_editor(lf);
   ed.x = 3;
@@ -136,7 +136,7 @@ fn test_a_fill_keeps_a_hand_set_slant() {
   lf = place(tunnel());
   ed = editor::new_editor(lf);
   assert(editor::refill(ed, lf, []), "filled");
-  w = lf.level.w;
+  w = &lf.level.w;
   assert(tile_world::slant(w, 3, 1, 0) == tile_world::NORTH_EAST, "derived: NE at (3, 1)");
   ed.x = 5;
   ed.y = 0;

@@ -290,7 +290,7 @@ pub fn unadjust(ed: Editor, lf: levels::LevelFile, x: integer, y: integer, z: in
 /// edit, undone as one; false when nothing changed.
 pub fn refill(ed: Editor, lf: levels::LevelFile, words: const vector<intent::Word>) -> boolean {
   k = lf.level.k;
-  w = lf.level.w;
+  w = &lf.level.w;
   edges_changed = refill_edges(lf);
   hand = adjusted(ed, lf);
   // The hand-set cells as they are, for the scattering to work round.
@@ -375,7 +375,7 @@ pub fn refill(ed: Editor, lf: levels::LevelFile, words: const vector<intent::Wor
 // undo, as the edges a paste brings are not; true when an edge changed.
 fn refill_edges(lf: levels::LevelFile) -> boolean {
   k = lf.level.k;
-  w = lf.level.w;
+  w = &lf.level.w;
   want: vector<(integer, integer, integer, integer, integer)> = [];
   for e in intent::house_edges(lf.intent) {
     side = if e.side == "N" { tile_world::NORTH } else { tile_world::WEST };
@@ -424,7 +424,7 @@ fn refill_edges(lf: levels::LevelFile) -> boolean {
 fn refill_fronts(lf: levels::LevelFile) -> boolean {
   it = lf.intent;
   k = lf.level.k;
-  w = lf.level.w;
+  w = &lf.level.w;
   slope = rules::edge_id(k, "slope");
   if slope == 0 || len(it.grounds) == 0 { return false; }
   x0 = 1000000;
@@ -474,7 +474,7 @@ fn ground_up(l: const rules::Level, kind: integer) -> boolean {
 // Is there a sloping front between cells (x, y) and (x + dx, y + dy), its lower ground on layer z?
 fn front_at(lf: const levels::LevelFile, x: integer, y: integer, dx: integer, dy: integer, z: integer) -> boolean {
   it = lf.intent;
-  l = lf.level;
+  l = &lf.level;
   if intent::cliff_front(it, x, y, dx, dy) { return false; }
   for h in it.houses {
     for c in [(x, y), (x + dx, y + dy)] {
@@ -566,7 +566,7 @@ pub fn set_mark(ed: Editor) {
 pub fn paint_box(ed: Editor, lf: levels::LevelFile) -> boolean {
   b = marked_box(ed);
   ed.marked = false;
-  w = lf.level.w;
+  w = &lf.level.w;
   spots = box_spots(b.0, b.1, b.2, b.3);
   before = snapshot(w, ed.z, spots);
   e = picked(ed);
@@ -582,7 +582,7 @@ pub fn paint_box(ed: Editor, lf: levels::LevelFile) -> boolean {
 pub fn fill(ed: Editor, lf: levels::LevelFile) -> boolean {
   e = picked(ed);
   if e.thing { return false; }
-  w = lf.level.w;
+  w = &lf.level.w;
   cells = tile_world::region(w, ed.x, ed.y, ed.z, FILL_LIMIT);
   seen: hash<Spot[sx, sy]> = [];
   spots: vector<(integer, integer)> = [];
@@ -604,7 +604,7 @@ pub fn fill(ed: Editor, lf: levels::LevelFile) -> boolean {
 /// The entry for what is under the cursor (I): the top thing, else the cell's material, else
 /// its kind.  False when the palette has none for it.
 pub fn pick_under(ed: Editor, lf: const levels::LevelFile) -> boolean {
-  w = lf.level.w;
+  w = &lf.level.w;
   t = tile_world::top(w, ed.x, ed.y, ed.z);
   mi = materials::at(ed.mats, w, ed.x, ed.y, ed.z);
   kind = tile_world::terrain(w, ed.x, ed.y, ed.z);
@@ -635,7 +635,7 @@ pub fn copy_box(ed: Editor, lf: const levels::LevelFile) {
 /// copied or nothing changed.
 pub fn paste_box(ed: Editor, lf: levels::LevelFile) -> boolean {
   if !ed.has_clip { return false; }
-  w = lf.level.w;
+  w = &lf.level.w;
   spots = box_spots(ed.x, ed.y, ed.x + ed.clip_w - 1, ed.y + ed.clip_h - 1);
   before = snapshot(w, ed.z, spots);
   tile_world::paste(w, ed.clip, ed.x, ed.y, ed.z);
@@ -682,7 +682,7 @@ fn logged(ed: Editor, lf: const levels::LevelFile, before: const vector<Cell>) -
 pub fn paint(ed: Editor, lf: levels::LevelFile) -> boolean {
   e = picked(ed);
   if e.figure != "" { return figure_edit(ed, lf, e.figure); }
-  w = lf.level.w;
+  w = &lf.level.w;
   before = around(ed, w);
   if e.thing {
     tile_world::place(w, ed.x, ed.y, ed.z, e.id);
@@ -701,7 +701,7 @@ pub fn paint(ed: Editor, lf: levels::LevelFile) -> boolean {
 /// layer (0 .. layer_height - 1: a step higher is the layer above).  False when nothing changed —
 /// already at the top or the bottom, or the cell is not set.
 pub fn raise(ed: Editor, lf: levels::LevelFile, step: integer) -> boolean {
-  w = lf.level.w;
+  w = &lf.level.w;
   if !tile_world::is_set(w, ed.x, ed.y, ed.z) { return false; }
   r = tile_world::rise(w, ed.x, ed.y, ed.z) + step;
   if r < 0 || r >= lf.level.k.layer_height { return false; }
@@ -715,7 +715,7 @@ pub fn raise(ed: Editor, lf: levels::LevelFile, step: integer) -> boolean {
 /// draws no ceiling; the 3D renderer does.  An empty cell holds one too — on a dome's upper layers
 /// the topmost open cell of a column carries the ceiling over it.  False when nothing changed.
 pub fn lower_ceiling(ed: Editor, lf: levels::LevelFile, step: integer) -> boolean {
-  w = lf.level.w;
+  w = &lf.level.w;
   c = tile_world::ceiling(w, ed.x, ed.y, ed.z) + step;
   if c < 0 || c >= lf.level.k.layer_height { return false; }
   before = around(ed, w);
@@ -728,7 +728,7 @@ pub fn lower_ceiling(ed: Editor, lf: levels::LevelFile, step: integer) -> boolea
 /// looks into — a picture only, the cell stays its kind (DESIGN.md § Slanted rock).  False when
 /// the cell is not set.
 pub fn turn_slant(ed: Editor, lf: levels::LevelFile, step: integer) -> boolean {
-  w = lf.level.w;
+  w = &lf.level.w;
   if !tile_world::is_set(w, ed.x, ed.y, ed.z) { return false; }
   before = around(ed, w);
   tile_world::set_slant(w, ed.x, ed.y, ed.z, ((tile_world::slant(w, ed.x, ed.y, ed.z) + step) % 5 + 5) % 5 ?? 0);
@@ -741,7 +741,7 @@ pub fn turn_slant(ed: Editor, lf: levels::LevelFile, step: integer) -> boolean {
 pub fn erase(ed: Editor, lf: levels::LevelFile) -> boolean {
   // A figure on the cell goes first (A1).
   if figure_at(lf, ed.x, ed.y, ed.z) != "" { return figure_edit(ed, lf, ""); }
-  w = lf.level.w;
+  w = &lf.level.w;
   before = around(ed, w);
   if tile_world::top(w, ed.x, ed.y, ed.z) != 0 {
     _ = tile_world::take(w, ed.x, ed.y, ed.z);
@@ -944,7 +944,7 @@ fn seen(w: const tile_world::World, x: integer, y: integer, z: integer) -> boole
 /// The checks of level `lf` as it is now: the way from the start to a cell goal, and the
 /// chests cut off or hidden.
 pub fn check(lf: const levels::LevelFile) -> Report {
-  l = lf.level;
+  l = &lf.level;
   w = l.w;
   r = Report { searched: false, path: [], cut_off: [], hidden: [] };
   g = lf.goal;

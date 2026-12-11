@@ -31,7 +31,7 @@ fn main() {
   if !m { println("the game does not load"); exit(1); }
   g = m;
   game::start_level(g, 0);
-  w = g.world;
+  w = &g.world;
   for c in tile_world::stacks(w.w) {
     while tile_world::top(w.w, c.0, c.1, c.2) != 0 { _ = tile_world::take(w.w, c.0, c.1, c.2); }
   }
@@ -136,7 +136,7 @@ fn film_guard(g: game::Game, dir: text) {
   after_block = -1;
   parried = -1;
   for f in 0..90 {
-    w = g.world;
+    w = &g.world;
     if held { g.keys.input_tick_from_state(down, 0.0, 0.0, 0, 0); }
     else { g.keys.input_tick_from_state(up, 0.0, 0.0, 0, 0); }
     if w.blocks > 0 && after_block < 0 { after_block = f; }

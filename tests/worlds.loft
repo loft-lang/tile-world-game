@@ -53,7 +53,7 @@ fn test_orbury_is_as_its_intent_says() {
 #test
 fn test_the_main_road_climbs_from_the_dock_to_the_market() {
   lf = orbury();
-  w = lf.level;
+  w = &lf.level;
   rules::play(w, "w w w w w w w w w w w w w");
   assert(w.hero_x == 30 && w.hero_y == 47 && w.hero_z == 0, "at the foot of the road: ({w.hero_x}, {w.hero_y}, {w.hero_z})");
   rules::play(w, "w d d d");
@@ -68,7 +68,7 @@ fn test_the_main_road_climbs_from_the_dock_to_the_market() {
 #test
 fn test_a_stair_road_climbs_a_terrace() {
   lf = orbury();
-  w = lf.level;
+  w = &lf.level;
   rules::put_hero(w, 17, 46, 0);
   rules::play(w, "w");
   assert(w.hero_x == 17 && w.hero_y == 45 && w.hero_z == 1, "up the stairs: ({w.hero_x}, {w.hero_y}, {w.hero_z})");
@@ -79,7 +79,7 @@ fn test_a_stair_road_climbs_a_terrace() {
 #test
 fn test_the_bed_is_left_up_its_town_bank() {
   lf = orbury();
-  w = lf.level;
+  w = &lf.level;
   rules::put_hero(w, 21, 56, -1);
   hp = w.health;
   rules::play(w, "a a a");
@@ -93,7 +93,7 @@ fn test_the_bed_is_left_up_its_town_bank() {
 #test
 fn test_the_bed_is_left_up_its_far_bank() {
   lf = orbury();
-  w = lf.level;
+  w = &lf.level;
   rules::put_hero(w, 47, 61, -1);
   rules::play(w, "s");
   assert(w.hero_x == 47 && w.hero_y == 62 && w.hero_z == 0, "out by the dock: ({w.hero_x}, {w.hero_y}, {w.hero_z})");
@@ -103,7 +103,7 @@ fn test_the_bed_is_left_up_its_far_bank() {
 #test
 fn test_the_bed_runs_under_the_stone_bridge() {
   lf = orbury();
-  w = lf.level;
+  w = &lf.level;
   mats = materials::load(file("../theme.json").content() ?? "", w.k);
   for x in 29..32 {
     assert(materials::at(mats, w.w, x, 57, 0) == materials::named(mats, "bridge"), "the bridge at ({x}, 57)");
@@ -120,7 +120,7 @@ fn test_the_bed_runs_under_the_stone_bridge() {
 #test
 fn test_no_pocket_in_the_bed() {
   lf = orbury();
-  w = lf.level;
+  w = &lf.level;
   top = w.k.layer_height - 1;
   stuck = "";
   for y in 50..68 {
@@ -159,7 +159,7 @@ fn test_no_pocket_in_the_bed() {
 #test
 fn test_the_shallows_are_waded_and_deep_water_is_not() {
   lf = orbury();
-  w = lf.level;
+  w = &lf.level;
   rules::put_hero(w, 49, 59, -1);
   rules::play(w, "d d d d");
   assert(w.hero_x == 53 && w.hero_y == 59 && w.hero_z == -1, "through the pool: ({w.hero_x}, {w.hero_y}, {w.hero_z})");
@@ -174,7 +174,7 @@ fn test_the_shallows_are_waded_and_deep_water_is_not() {
 #test
 fn test_the_rails_follow_the_winding_bank() {
   lf = orbury();
-  w = lf.level;
+  w = &lf.level;
   x = 26;
   y = 61;
   from = (-1, 0);
@@ -209,7 +209,7 @@ fn cell_key(x: integer, y: integer, z: integer) -> integer { ((z + 2) * 80 + y) 
 #test
 fn test_every_front_door_is_reached_from_the_dock() {
   lf = orbury();
-  w = lf.level;
+  w = &lf.level;
   // Thornfield's barn is shut until the bargain (a gate of the map): the layout is walked as after it.
   rules::learn(w, "bargain");
   door = rules::terrain_id(w.k, "open_door");
@@ -251,7 +251,7 @@ fn test_every_front_door_is_reached_from_the_dock() {
 #test
 fn test_the_bed_is_a_trench_and_a_road_between_houses_is_not() {
   lf = orbury();
-  w = lf.level;
+  w = &lf.level;
   mats = materials::load(file("../theme.json").content() ?? "", w.k);
   rules::put_hero(w, 27, 57, -1);
   assert(game::in_trench(w, mats), "in the bed");
@@ -265,7 +265,7 @@ fn test_the_bed_is_a_trench_and_a_road_between_houses_is_not() {
 #test
 fn test_orburys_fronts_slope_but_the_big_house_stands_on_a_cliff() {
   lf = orbury();
-  w = lf.level;
+  w = &lf.level;
   rules::put_hero(w, 25, 34, 1);
   hp = w.health;
   rules::play(w, "w");
@@ -283,7 +283,7 @@ fn test_orburys_fronts_slope_but_the_big_house_stands_on_a_cliff() {
 #test
 fn test_every_front_outside_the_cliff_area_slopes() {
   lf = orbury();
-  w = lf.level;
+  w = &lf.level;
   wall = rules::terrain_id(w.k, "wall");
   missing = "";
   for z in -1..4 {
@@ -316,7 +316,7 @@ fn test_every_front_outside_the_cliff_area_slopes() {
 #test
 fn test_the_lords_garden_is_entered_over_its_hedge_at_a_fall() {
   lf = orbury();
-  l = lf.level;
+  l = &lf.level;
   hedge = rules::ed(l, "hedge");
   assert(tile_world::edge(l.w, 40, 9, 3, tile_world::NORTH) == hedge, "the hedge along its north side");
   assert(tile_world::edge(l.w, 46, 12, 3, tile_world::WEST) == hedge, "and along its east side");
@@ -336,7 +336,7 @@ fn test_the_lords_garden_is_entered_over_its_hedge_at_a_fall() {
 #test
 fn test_orburys_gardens_have_their_gates() {
   lf = orbury();
-  l = lf.level;
+  l = &lf.level;
   low = rules::ed(l, "low_hedge");
   assert(tile_world::edge(l.w, 20, 41, 1, tile_world::NORTH) == low, "a cottage's garden hedge");
   assert(tile_world::edge(l.w, 21, 41, 1, tile_world::NORTH) == 0, "and its gate");
@@ -352,7 +352,7 @@ fn test_orburys_gardens_have_their_gates() {
 #test
 fn test_orburys_houses_of_more_kinds() {
   lf = orbury();
-  l = lf.level;
+  l = &lf.level;
   rules::put_hero(l, 7, 38, 2);
   assert(rules::walk(l, -1, 0) == rules::Step.Walked && rules::walk(l, -1, 0) == rules::Step.Walked, "out by the terrace's door");
   assert(l.hero_x == 5 && l.hero_z == 2 && tile_world::open_sky(l.w, 5, 38, 2), "on the terrace, under the sky: {l.hero_x},{l.hero_y},{l.hero_z}");
@@ -376,7 +376,7 @@ fn test_orburys_houses_of_more_kinds() {
 #test
 fn test_every_room_is_reached_from_its_planned_corridor() {
   lf = orbury();
-  l = lf.level;
+  l = &lf.level;
   floors = 0;
   for h in lf.intent.houses {
     for z in h.z..h.z + h.floors {

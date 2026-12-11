@@ -7,6 +7,7 @@
 use playlog;
 use web;
 
+// @IGNORE: checks/playlog.sh runs it, beside the play server it writes to
 fn main() {
   port = (env_variable("TW_PORT") ?? "") as integer ?? 18780;
   lg = playlog::open("", "ws://127.0.0.1:{port}/ws");

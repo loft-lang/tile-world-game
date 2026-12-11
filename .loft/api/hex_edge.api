@@ -1,5 +1,5 @@
-# hex_edge 0.2.9 — public API surface
-# generated from /Users/Jurjen/.loft/registry/hex_edge-0.2.9
+# hex_edge 0.2.12 — public API surface
+# generated from /Users/Jurjen/.loft/registry/hex_edge-0.2.12
 # use it with: use hex_edge::*;
 
 ## src/hex_edge.loft
@@ -27,10 +27,10 @@ pub fn surf_straight(s: Surfaces, nx: float, ny: float, c: float) -> integer
 pub fn surf_arc(s: Surfaces, cx: float, cy: float, r: float) -> integer
 
 // Distance from a world point to surface `id` — the metric junction arbitration uses.
-pub fn surf_distance(s: Surfaces, id: integer, px: float, py: float) -> float
+pub fn surf_distance(s: const Surfaces, id: integer, px: float, py: float) -> float
 
 // The outward normal of surface `id` at world point (px,py).
-pub fn surf_normal(s: Surfaces, id: integer, px: float, py: float) -> (float, float)
+pub fn surf_normal(s: const Surfaces, id: integer, px: float, py: float) -> (float, float)
 
 // MATERIALS — the PHYSICS half of an edge.  Kept separate from Surfaces (the geometry
 // half) because they vary independently: a stone wall and a hedge on the SAME arc share a
@@ -121,8 +121,10 @@ pub fn edge_point(qa: integer, ra: integer, qb: integer, rb: integer) -> (float,
 // THE RULE: the surface whose geometry is NEAREST the edge's contact point wins; ties
 // break to the LOWER surface id. Both halves matter — nearest is what a ball should
 // actually bounce off, and the tie-break is what makes it deterministic.
+// Surfaces measured in another unit than the lattice's — a game's metres — say how long the
+// lattice's unit is in theirs (`unit`: tile-world's cells 1.5 m apart make it 0.866).
 // Example: @HXE-006
-pub fn edge_block_arb(e: EdgeSet, sf: Surfaces, qa: integer, ra: integer, qb: integer, rb: integer, surf: integer, mat: integer)
+pub fn edge_block_arb(e: EdgeSet, sf: const Surfaces, qa: integer, ra: integer, qb: integer, rb: integer, surf: integer, mat: integer, unit: float = 1.0)
 
 // A junction records WHICH surfaces meet and what continuity was INTENDED there, so a
 // deliberate corner is never mistaken for an accidental kink.
@@ -191,6 +193,7 @@ pub struct Features {
   fe_kind: vector<integer>,
   fe_mat: vector<integer>,  // the material INSIDE the feature
   fe_n: integer,
+  fe_arch: vector<float>,  // how far its head rises over its sides: 0 square (`feature_set_arch`)
 }
 
 // An empty set of features: doors, windows and openings placed ALONG a surface rather
@@ -201,15 +204,33 @@ pub fn features_new() -> Features
 // door or a window is a hole IN a wall rather than a break in it.
 pub fn feature_add(f: Features, surf: integer, s0: float, s1: float, z0: float, z1: float, kind: integer, mat: integer) -> integer
 
+// How many straight pieces an arched head is drawn in, between points of its circle.
+pub const ARCH_PIECES = 8
+
+// Feature `i`'s head made an arch: a segmental arch, the circle through its two sides at its
+// springing and its middle at its head (`z1`), which stands `rise` over the springing — at most half
+// its width (a half circle) and its height.  0 makes it square again, as `feature_add` makes it.
+// `wall_quads` cuts it so; what stands in it is its caller's to fit to `feature_head` (`arch_add`
+// draws a member along it) — `feature_quads` frames an opening square.
+pub fn feature_set_arch(f: Features, i: integer, rise: float)
+
+// Feature `i`'s head at `t` along its surface (within its span): its `z1` for a square head; under an
+// arch, the arch as `wall_quads` cuts it — straight between `ARCH_PIECES + 1` points of its circle —
+// which whatever stands in the opening is fitted to.
+pub fn feature_head(f: const Features, i: integer, t: float) -> float
+
 // Where along surface `id` does this point sit?  Straight: distance along its direction.
 // Arc: arc length from angle 0.  This is the parameter a feature interval is stated in.
-pub fn surf_param(s: Surfaces, id: integer, px: float, py: float) -> float
+pub fn surf_param(s: const Surfaces, id: integer, px: float, py: float) -> float
 
 // Apply every feature to the edge layer: an edge whose contact point falls inside a
 // feature's interval takes that feature's material.  The SURFACE is untouched — which is
-// why the body never fragments and the matcher still sees one wall.
+// why the body never fragments and the matcher still sees one wall.  With `unit` the
+// surfaces' measure is another than the lattice's (`edge_block_arb`); with `foot` only the
+// features whose sill stands no higher are applied — the edge layer is one level's plan, and
+// a doorway a storey up is no way through at the ground.
 // Example: @HXE-008
-pub fn apply_features(e: EdgeSet, sf: Surfaces, f: Features, q0: integer, r0: integer, w: integer, h: integer) -> integer
+pub fn apply_features(e: EdgeSet, sf: Surfaces, f: Features, q0: integer, r0: integer, w: integer, h: integer, unit: float = 1.0, foot: float = 1000000.0) -> integer
 
 // Record BOTH halves: which surface (geometry) and which material (physics).  The surface
 // keeps first-writer-wins; the material does NOT, because a feature (a door, a window)
@@ -330,6 +351,16 @@ pub fn edges_solid(s: HexSet, e: EdgeSet)
 // units, with n the unit normal.  A thin wall in ANY heading, one edge thick.
 pub fn edges_halfplane_surf(e: EdgeSet, q0: integer, r0: integer, w: integer, h: integer, nx: float, ny: float, c: float, surf: integer)
 
+// @FR-HE-Edges-Surface: a wall on the plan blocks every edge whose cells lie either side of it
+// Wall `surf` on the edge layer, from `s0` to `s1` along it (`surf_param`'s measure; on an arc a
+// range up to a turn long, which may start before -πr): every edge of e's window between two cells
+// whose centres lie either side of the surface — of its line, or in and out of its circle — where
+// the edge's middle lies within the range, claimed by `edge_block_arb` with material `mat`, the
+// nearest surface winning where walls meet.  `unit` is the lattice's unit in the surfaces' measure
+// (tile-world's cells 1.5 m apart: 0.866).  One edge thick, as `edges_halfplane_surf` is, so a
+// tower's ring is closed and a curtain stops at its towers.  Answers how many edges it claimed.
+pub fn edges_surface(e: EdgeSet, sf: const Surfaces, surf: integer, s0: float, s1: float, mat: integer, unit: float = 1.0) -> integer
+
 // Back-compat: a halfplane wall with no surface recorded.
 // Example: @HXE-009
 pub fn edges_halfplane(e: EdgeSet, q0: integer, r0: integer, w: integer, h: integer, nx: float, ny: float, c: float)
@@ -363,4 +394,307 @@ pub fn sight_clear(e: EdgeSet, m: Materials, x0: float, y0: float, z0: float, x1
 // putting a door there means turning that interval back into a position. Without this the
 // only way to place a door on an existing opening is to search for it.
 // Example: @HXE-008
-pub fn surf_point(s: Surfaces, id: integer, t: float) -> (float, float)
+pub fn surf_point(s: const Surfaces, id: integer, t: float) -> (float, float)
+
+// A wall's face on its + side (the side its normal points to) or its - side.
+pub const PART_FACE = 1
+
+// A wall's top.
+pub const PART_TOP = 2
+
+// A wall's end: square, or mitred where it meets the next wall.
+pub const PART_END = 3
+
+// An opening's sides, sill and head, through the wall.
+pub const PART_REVEAL = 4
+
+// A door's or a window's frame.
+pub const PART_FRAME = 5
+
+// A door's leaf.
+pub const PART_LEAF = 6
+
+// A window's glass.
+pub const PART_GLASS = 7
+
+// A window's sill: the outer one stands out of the wall's + side, the inner one out of its - side.
+pub const PART_SILL = 8
+
+// A window's glazing bars.
+pub const PART_BAR = 9
+
+// How wide a door's or a window's frame is, seen from the front.
+pub const FRAME_WIDTH = 0.08
+
+// How thick a door's leaf is.
+pub const LEAF_THICK = 0.05
+
+// The play a door's leaf keeps all round, from its posts, its head and its sill: two pieces never
+// take one place, and a leaf that touched its frame would take the face between them — which moves
+// with it, so no composing (`quads_compose`) can take it away.  More than that composing's 2 mm.
+pub const LEAF_PLAY = 0.005
+
+// How thick a window's frame and glazing bars are, through the wall.
+pub const SASH_DEPTH = 0.12
+
+// How wide a glazing bar is.
+pub const BAR_WIDTH = 0.04
+
+// How far a window's outer sill stands out of the wall's + side, and how thick it is.
+pub const SILL_OUT = 0.08
+
+pub const SILL_THICK = 0.06
+
+// How far a sill's top stands over the opening's floor.
+pub const SILL_RISE = 0.01
+
+// Quads, one after another: twelve numbers a quad in `qd_xyz` (its corners' x, y and z),
+// its material and its part (`PART_*`).  Each face's picture lies in a frame (`quad_picture`): its
+// plane's own, unless a piece laid its own picture over it (`quads_lay`).  A face drawn flat for a
+// curve knows the circle it stands for (`quad_bend`).  A face is added by `quad_add`, or copied with
+// its picture and its circle by `quad_copy`.
+pub struct Quads {
+  qd_xyz: vector<float>,
+  qd_mat: vector<integer>,
+  qd_part: vector<integer>,
+  qd_n: integer,
+  qd_lay: vector<integer>,  // the picture a piece laid over face i: its number in `qd_pic`; -1, or past the end, for none
+  qd_pic: vector<float>,  // the pictures pieces laid, nine numbers each: one picture's corner, its width and its height as vectors
+  qd_bend: vector<float>,  // the circle face i is drawn flat for, three numbers a face from 3 i: its centre's x and y and its radius, the radius 0 (or past the end) for a face that is flat
+}
+
+// No quads yet.
+pub fn quads_new() -> Quads
+
+// The faces of `q` from `from` on are one piece's, which carries its own picture wherever it stands
+// or turns (a door's leaf): one picture with its corner at `o`, its width along `u` and its height
+// along `v`, square to `u`.  Their pieces once composed carry it too.
+pub fn quads_lay(q: Quads, from: integer, o: (float, float, float), u: (float, float, float), v: (float, float, float))
+
+// Face `i` of `from` added to `q` as it is: its corners, its material and part, its picture and the
+// circle it is drawn for.
+pub fn quad_copy(q: Quads, from: const Quads, i: integer)
+
+// @FR-HE-Bend: a face drawn flat for a curve knows the circle it stands for
+// The circle face `i` is drawn flat for — its centre (x, y) and its radius — or a radius of 0 for a
+// face that is flat.  A wall on an arc (`wall_quads`) draws each face of its sides flat between two
+// points of the arc's circle and says so: what meets the wall rather than looks at it (a walking
+// body) meets the circle, not the flat pieces.
+pub fn quad_bend(q: const Quads, i: integer) -> (float, float, float)
+
+// Where face `i`'s picture lies at each of its four corners: (across, up) in the frame it is laid in.
+// A face a piece laid its own picture over (`quads_lay`) answers in that picture's measure, 0 to 1
+// across it; any other face in metres on its plane, across level with the ground and up along the
+// plane, from a frame fixed to the world — so the pieces of a face, and faces in one plane, carry one
+// picture across.
+pub fn quad_picture(q: const Quads, i: integer) -> vector<(float, float)>
+
+// A quad from four corners, wound counter-clockwise seen from the side `out` points to: a builder a
+// detail's routine draws with (tile-world-game LIBRARY_MOVE.md, architectural details).
+pub fn quad_add(q: Quads, a: (float, float, float), b: (float, float, float), c: (float, float, float), d: (float, float, float), out: (float, float, float), mat: integer, part: integer)
+
+// The nearest face of `q` the ray from `o` along `d` meets, and how far along it (in lengths of `d`;
+// a unit `d` gives metres): (-1, 0) for none.  A face is met where the ray crosses its plane past 0.01
+// inside all four edges; a triangle (a quad with a corner twice) skips its edge of no length.  What
+// an eye points at — a mark, a hand — is this with `o` the eye and `d` its ray.
+pub fn quads_pick(q: const Quads, o: (float, float, float), d: (float, float, float)) -> (integer, float)
+
+// --- Two faces in one place ---
+
+// A pair of faces in one place (`quads_overlaps`): their numbers in the quads, the area they share
+// (square metres, for metre corners) and whether they face the same way (else back to back: two
+// pieces touching, each drawing the face between them).
+pub struct Overlap {
+  ov_a: integer,
+  ov_b: integer,
+  ov_area: float,
+  ov_same: boolean,
+}
+
+// How near two faces' planes lie to be one, a part of the smaller face's size (the root of its area):
+// 2 mm for faces of a square metre — a depth buffer cannot tell two faces that close apart either.
+pub const NEAR = 0.002
+
+// How much two faces in one plane share to be in one place, a part of the smaller face's area.
+pub const LEAST = 0.0001
+
+// What of a face composing leaves, or two faces back to back share, is none under this part of the
+// face's area (the smaller face's, for two).
+pub const PIECE_NONE = 0.00000001
+
+// Every pair of faces of `q` in one place: in one plane — their planes within `near` of each other,
+// a part of the smaller face's size (`NEAR`) — and sharing more than `least` of the smaller one's
+// area (`LEAST`).  Faces that only meet along an edge share none.  A composition with none of these
+// draws nothing twice.  Each judged by the faces' own sizes, it answers the same pairs for the same
+// faces at any scale.
+pub fn quads_overlaps(q: const Quads, near: float = NEAR, least: float = LEAST) -> vector<Overlap>
+
+// `q` composed: every face less what it shares with a face lying back to back on it — two pieces
+// touching, the faces between them inside the whole, which are not drawn (owner, 2026-12-04: the
+// inside faces optimised away).  Both faces lose what they share, each measured against the other as
+// it was given.  A face of a part in `clear` (glass: seen through) takes nothing away and loses
+// nothing; faces over each other, facing the same way, are left as they are — a piece reaching into
+// another, which its producer cuts (`quads_overlaps` finds them).  A face with nothing against it is
+// copied as it is; one that loses part is answered as convex pieces of its plane, of its material and
+// part, and of its picture.  Faces are back to back as `quads_overlaps` finds them in one place, by
+// their own sizes (`near` as `NEAR`), and a piece under `PIECE_NONE` of its face's area is none: the
+// drawing composed at any scale is the full-size one composed, scaled.  Answers new quads.
+pub fn quads_compose(q: const Quads, clear: const vector<integer> = [PART_GLASS], near: float = NEAR) -> Quads
+
+// A point of a frame: `t` along (ux, uy) from (ox, oy), `n` across it (to its right, (uy, -ux)), z up.
+pub fn frame_point(ox: float, oy: float, ux: float, uy: float, t: float, n: float, z: float) -> (float, float, float)
+
+// A box in a frame: t0 .. t1 along (ux, uy), n0 .. n1 across, z0 .. z1 up; its six sides, each wound
+// to face out — a builder a detail's routine draws with.
+pub fn box_add(q: Quads, ox: float, oy: float, ux: float, uy: float, t0: float, t1: float, n0: float, n1: float, z0: float, z1: float, mat: integer, part: integer)
+
+// A beam in a frame: `t.0` .. `t.1` along (ux, uy) from (ox, oy), `n.0` .. `n.1` across (to its right),
+// its bottom and top rising straight from `z0` (bottom, top) at `t.0` to `z1` at `t.1` — a box whose
+// top and bottom may slope along it (a raked rail, a gable's coping, a piece of an arch); its six
+// sides, wound as `box_add` winds a box's.
+pub fn beam_add(q: Quads, ox: float, oy: float, ux: float, uy: float, t: (float, float), n: (float, float), z0: (float, float), z1: (float, float), mat: integer, part: integer)
+
+// A member along an arch in a frame — over `a` .. `b` along (ux, uy) from (ox, oy), the arch whose
+// crown is `crown`, `rise` over its sides, as `feature_set_arch` cuts one (`feature_head`) — from
+// `z.0` to `z.1` over the arch (an opening's frame under it: (-0.08, 0); a ring of stones over it:
+// (0, 0.2)), `n.0` .. `n.1` across: a `beam_add` for each straight piece of it, so its pieces meet
+// where the arch bends.
+pub fn arch_add(q: Quads, ox: float, oy: float, ux: float, uy: float, a: float, b: float, crown: float, rise: float, z: (float, float), n: (float, float), mat: integer, part: integer)
+
+// --- The vocabulary a detail is built from (COMPOSITION.md § Hundreds of kinds) ---
+
+// A detail's own frame: its origin (`fr_x`, `fr_y`, `fr_z`) and its way on the plan (`fr_ux`, `fr_uy`,
+// a unit).  A point in it is (x, y, z): `x` along its way, `y` to the left of it, `z` up — the world's
+// axes turned and moved, so `frame_new(0, 0, 0, 1, 0)` is the world itself.  (`box_add`, `beam_add`
+// and `arch_add` take theirs the older way, `n` to the right.)
+pub struct Frame {
+  fr_x: float,
+  fr_y: float,
+  fr_z: float,
+  fr_ux: float,
+  fr_uy: float,
+}
+
+// A frame at (x, y, z), its way (ux, uy) made a unit — (1, 0) if it has no length.
+pub fn frame_new(x: float, y: float, z: float, ux: float, uy: float) -> Frame
+
+// The world's point of the frame's point (x, y, z).
+pub fn frame_at(fr: const Frame, x: float, y: float, z: float) -> (float, float, float)
+
+// The world's way of the frame's way (dx, dy, dz).
+pub fn frame_way(fr: const Frame, dx: float, dy: float, dz: float) -> (float, float, float)
+
+// A frame in a frame: at its point (x, y, z), its way (ux, uy) in it — a porch's post in the porch's.
+pub fn frame_in(fr: const Frame, x: float, y: float, z: float, ux: float, uy: float) -> Frame
+
+// @FR-HE-Scale: a routine drawing a shape at scale s draws the full-size one's faces times s
+// How small a thing is against the size it is judged by to count as none: a polygon's area against
+// the square of its size, a turn's sine, a side against its polygon (squared).  A part, not a
+// length, so the faces a routine draws at one scale are the faces it draws at any other, scaled.
+pub const SCALE_EPS = 0.0000001
+
+// A flat polygon — its corners in order, either way round, any shape that does not cross itself —
+// into `q`, facing `out` — or, `out` (0, 0, 0), the side its corners turn counter-clockwise seen
+// from: a convex one a fan of quads (two triangles to a quad), any other cut ear by ear into
+// triangles (each a quad with its last corner twice).  A corner on the straight line between its
+// neighbours, or on the one before it, is left out, and a polygon of no area draws nothing — each
+// judged against the polygon's own size, so the polygon drawn at any scale draws the same faces
+// scaled (@FR-HE-Scale).
+pub fn face_add(q: Quads, pts: const vector<(float, float, float)>, out: (float, float, float), mat: integer, part: integer)
+
+// A run in frame `fr`: a section — a polygon in (`a` across, to the left of the way; `b` up), either
+// way round, any shape that does not cross itself — carried along `path` (the frame's points), every
+// section upright, square to the path on the plan where it runs straight and mitred where it turns,
+// so the run keeps its section's width either side of a turn: a box, a rail, a sill, a coping, a
+// cornice, a gutter, a member along an arch.  Its sides and, unless the path is `closed` (a string
+// course round a building), its two ends: `mat`, `part`.  A step of the path that does not move on
+// the plan takes the way of its neighbour; a path that never moves on the plan draws nothing (that is
+// a prism).
+pub fn run_add(q: Quads, fr: const Frame, path: const vector<(float, float, float)>, section: const vector<(float, float)>, mat: integer, part: integer, closed: boolean = false)
+
+// A prism in frame `fr`: the polygon `plan` (the frame's (x, y), either way round, any shape that does
+// not cross itself) from its foot up to its top — `foot` and `top` one height for every corner, or one
+// a corner, each of them flat: a post, a pillar, a column, a chimney whose foot follows a roof.  Its
+// sides `part`; its top `top_part` and its foot `foot_part`, each `part` when -1 and not drawn when 0
+// (a foot standing in what it is cut into).
+pub fn prism_add(q: Quads, fr: const Frame, plan: const vector<(float, float)>, foot: const vector<float>, top: const vector<float>, mat: integer, part: integer, top_part: integer = -1, foot_part: integer = -1)
+
+// Stations evenly spaced along `path` (the frame's points) by its length on the plan, as near `pitch`
+// apart as a whole number of spaces comes, one space at least: at both its ends and between (`ends`:
+// a fence's posts), or each in the middle of its space (the balusters between two posts).  Each (x,
+// y, z, ux, uy): its point, its height along the path there, and the path's way on the plan there.
+pub fn stations_along(path: const vector<(float, float, float)>, pitch: float, ends: boolean = true) -> vector<(float, float, float, float, float)>
+
+// --- A tile as a solid ---
+
+// How much of each pixel of a picture `px` (row by row, its top row first) is solid: 1 for every one
+// but those of colour `clear`, 0 for those (a scene's picture marks its clear pixels with one colour:
+// `scene3d::NONE`).
+pub fn tile_cover(px: const vector<i32>, clear: integer) -> vector<float>
+
+// How much of each pixel is solid from its alpha, 0 (clear) to 255 (solid): a drawing with soft,
+// anti-aliased edges gives its outline's slopes and curves (`tile_add`).
+pub fn tile_cover_alpha(alpha: const vector<integer>) -> vector<float>
+
+// @FR-HE-Tile: a tile's solid pixels are its shape; what is clear is open, a part-covered pixel cut
+// A tile as a solid, standing upright in `fr`: its pixels' cover (`cover`, 0 clear to 1 solid, `cols`
+// a row, row by row from its top; `tile_cover` reads a picture's, `tile_cover_alpha` an image's alpha),
+// any number of them, across `size` — (wide along the frame's way, high, thick) — from the frame's
+// point along its way and up, half its thickness each side of the way.  Each pixel's solid part is
+// pushed through the thickness, so what is clear is open: a whole pixel is its square, as drawn, so
+// hard pixel art keeps its steps; a pixel covered in part is cut by a straight line across it, so an
+// anti-aliased edge becomes the slope or the curve it draws.  The front (to the frame's right) and the
+// back are the whole pixels gathered into rectangles and each part pixel's part; the sides are
+// wherever a part meets what is clear, those on one line one face — closed, faced out, nothing in one
+// place, as much inside as the pixels' cover.  The tile's picture is laid over it (`quads_lay`), 0 to
+// 1 across and up its front; a side shows the pixels it is the edge of — a cut the soft pixels it
+// runs through, a side on the pixels' edges the solid ones beside it.  Answers how many faces it
+// added.
+pub fn tile_add(q: Quads, fr: const Frame, cover: const vector<float>, cols: integer, size: (float, float, float), mat: integer, part: integer) -> integer
+
+// How many flat pieces a wall on an arc is drawn in, all the way round: every piece's ends lie at a
+// whole number of turns / ARC_PIECES, so two walls on one circle (a tower's ring and its battlements)
+// and the two faces of one wall break at the same angles.
+pub const ARC_PIECES = 48
+
+// @FR-HE-Wall-Arc: a wall on an arc is the straight wall's, bent round its centre in ARC_PIECES a turn
+// The wall standing on surface `surf` — straight, or an arc (a round tower's ring, a turret's) — from
+// height z0 to z1, `thick` across, as quads of material `mat`: its two faces, with its openings (the
+// `Features` on the surface) left out of them, its top, its two ends, and each opening's sides, sill
+// and head through it.  Its + side runs from `out0` to `out1` along the surface (`surf_param`'s
+// measure), its - side from `in0` to `in1`: equal for a square end; for a wall that meets
+// the next at a corner, each side runs on to where that side of the next wall meets it, so
+// the two ends are one mitre and the corner closes with no gap and no overlap.  The
+// openings are taken where they lie within both sides, one over another as well (a window over a
+// door); they are not to overlap each other.  An opening that reaches the wall's top leaves the
+// top open over it: a crenel in battlements.
+// With `tops` — (t, z) pairs in order along the surface — its top follows them instead of z1,
+// straight between them: a wall rising under a roof's gable end, or over a door to a gable's peak
+// (tile-world-game LIBRARY_MOVE.md, Move 1 step 1g); the caller gives the roof's heights.
+// On an arc its + side is the outside, `surf_param` measures from -πr to πr (an opening does not
+// cross that seam), each face is flat between the angles a whole number of turns / ARC_PIECES and
+// says which circle it is drawn for (`quad_bend`), its openings' sides are square to the arc
+// (radial), and a wall all the way round (both sides from -πr to πr) is closed: it has no ends.
+// Answers how many quads were added.
+pub fn wall_quads(q: Quads, sf: const Surfaces, f: const Features, surf: integer, out0: float, out1: float, in0: float, in1: float, z0: float, z1: float, thick: float, mat: integer, tops: const vector<float> = []) -> integer
+
+// @FR-HE-Leaf: a door's leaf turns about one hinge, towards its wall's - side
+// Door `i`'s leaf, for a wall `thick` across, as `feature_quads` hangs it: shut, it lies between the
+// frame's posts flush with the wall's - face, `LEAF_PLAY` clear of the posts, the head and the sill,
+// and it turns about its edge at the first post, there on that face.  Answers that hinge (x, y), the
+// leaf's direction shut (a unit vector from the hinge across the opening), its width, and its foot and
+// head (z).  It opens towards the - side: anticlockwise seen
+// from above, a quarter turn standing it square to the wall — what a caller poses it by (a hinge
+// joint, `hex_body`) and stops a body against.  All zero for a feature on a surface that is not
+// straight.
+pub fn feature_leaf(sf: const Surfaces, f: const Features, i: integer, thick: float) -> (float, float, float, float, float, float, float)
+
+// Feature `i` as something that stands in its opening, for a wall `thick` across: a door
+// (`FEAT_DOOR`) is its frame, of material `frame`, and its leaf, of the feature's own
+// material, hung on the frame's side at the feature's start and turned `open` of a quarter
+// turn towards the wall's - side (0 shut, 1 standing square to the wall); a window
+// (`FEAT_WINDOW`, `FEAT_LOOPHOLE`) is its frame and a cross of glazing bars, of material
+// `frame`, its glass, of the feature's own material, at the wall's middle, and a sill each
+// side, the outer one standing out of the wall's + side.  Answers how many quads were
+// added; none for a feature on a surface that is not straight.
+pub fn feature_quads(q: Quads, sf: const Surfaces, f: const Features, i: integer, thick: float, frame: integer, open: float) -> integer

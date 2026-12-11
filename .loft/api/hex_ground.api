@@ -1,5 +1,5 @@
-# hex_ground 0.1.4 — public API surface
-# generated from /Users/Jurjen/.loft/registry/hex_ground-0.1.4
+# hex_ground 0.1.7 — public API surface
+# generated from /Users/Jurjen/.loft/registry/hex_ground-0.1.7
 # use it with: use hex_ground::*;
 
 ## src/hex_ground.loft
@@ -88,6 +88,30 @@ pub fn ground_dig(g: Ground, cells: HexSet, depth: float, m: const GroundMeasure
 // loops), negative outside.
 pub fn sides_distance(sides: const vector<(float, float, float, float)>, x: float, y: float) -> float
 
+// @FR-HG-Surface: the window a structure's ground needs
+// Flat ground at height `z` round a structure: over the window that holds the outline (xs, ys)
+// and `reach` units round it, a cell to spare on every side, centres `step` apart.
+pub fn ground_around(step: float, xs: const vector<float>, ys: const vector<float>, reach: float, z: float) -> Ground
+
+// @FR-HG-Seat: a structure stands on the cells of its outline and of its walls' outer half
+// The cells a structure with outline (xs, ys) stands on, to seat it (`ground_seat`): those whose
+// centre lies inside the outline or within half a step outside it.  The cells inside alone leave the
+// outer half of its walls on ground blending away from it — a step down at a door no one takes.
+pub fn ground_cells_under(g: const Ground, xs: const vector<float>, ys: const vector<float>) -> HexSet
+
+// @FR-HG-Surface: the ground ends against a structure's outline
+// The ground as it is drawn — each cell's six triangles about its centre, at `ground_corner_height`'s
+// corners — less what lies inside the outline (xs, ys), so it ends against a structure's outer faces
+// as its floors do inside: a triangle the outline crosses cut along it (`hex_roof::roof_plane_faces`:
+// the triangle's plane less the outline's pieces laid on it).  No outline: every triangle whole.
+// Eleven numbers a triangle: its cell's centre (x, y), then its three corners (x, y, z), turning the
+// way the cell's own do (anticlockwise seen from above).
+pub fn ground_triangles(g: const Ground, xs: const vector<float>, ys: const vector<float>) -> vector<float>
+
+// The ground's triangles (`ground_triangles`) as faces into `q`, of material `mat`, part
+// `hex_edge::PART_TOP` (walked on, stopping nothing): a triangle a quad with its last corner twice.
+pub fn ground_quads(q: hex_edge::Quads, tris: const vector<float>, mat: integer)
+
 // A stretch of cliff (the ground's unit): a straight side of the ground of `level` and up, walked with that
 // ground on its left from (ax, ay) to (bx, by); the ground drops a storey across it.
 pub struct GroundCliff {
@@ -128,6 +152,13 @@ pub fn ground_corner_height(g: const Ground, k: integer, m: integer) -> float
 // The ground's height at (x, y), in its unit, as it is drawn: within the triangle of its cell's
 // fan that holds the point, between the cell's centre and two of its corners.
 pub fn ground_height_at(g: const Ground, x: float, y: float) -> float
+
+// @FR-HG-Surface: the ground's way up, for light that runs on across its faces
+// The ground's normal at (x, y): the way up from its surface as it is drawn, of unit length, from
+// its slope across half a step either way (`ground_height_at`).  Lit by it at each corner, the
+// faces of a cell's fan and its neighbours' take one light where they meet, so the ground reads as
+// one surface, not as the triangles it is drawn in.  On a plane it is the plane's normal exactly.
+pub fn ground_normal_at(g: const Ground, x: float, y: float) -> (float, float, float)
 
 // @FR-HG-Cliff: either side of a cliff its own surface, from the cells on that side only
 // The ground's height at (x, y) on one side of a cliff of `level`: on its high side (`high`, the

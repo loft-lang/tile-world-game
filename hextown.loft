@@ -655,7 +655,7 @@ fn dress(it: const intent::Intent, g: hex_ground::Ground, houses: vector<Placed>
   out: vector<Fence> = [];
   for i in 0..len(it.houses) {
     h = it.houses[i]!;
-    p = houses[i]!;
+    p = &houses[i]!;
     bays = bay_cells(h);
     ct = intent::court_of(h);
     if len(bays) == 0 && ct.w <= 0 { continue; }
@@ -808,7 +808,7 @@ fn dress(it: const intent::Intent, g: hex_ground::Ground, houses: vector<Placed>
   // @FR-HY-Parts: every house in parts, the house itself and its wings, each with its roof
   for i in 0..len(it.houses) {
     h = it.houses[i]!;
-    p = houses[i]!;
+    p = &houses[i]!;
     drawn = drawn_turn(h, p);
     // @FR-HY-Inner: its inner walls: each floor a hex template, turned as the house is, its walls
     // read back straight (`inner_of`)
@@ -1206,7 +1206,7 @@ const M = 0.8660254037844386;
 /// outline as the straight walls' corners in metres, its doors and windows, its parts), the things
 /// on the surface and what stands along the yards.
 pub fn scene_json(name: text, town: Town) -> text {
-  g = town.ground;
+  g = &town.ground;
   hs = "";
   ks = "";
   ls = "";

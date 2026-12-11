@@ -153,7 +153,7 @@ fn info_of(g: const game::Game, w: const rules::Level, cl: const Cells, x: integ
 
 /// The cells x0 ..= x1, y0 ..= y1 on the layers z0 ..= z1, read.
 pub fn cells(g: const game::Game, x0: integer, y0: integer, x1: integer, y1: integer, z0: integer, z1: integer) -> Cells {
-  w = g.world;
+  w = &g.world;
   cl = no_cells();
   for k in 0..16 {
     cl.ups += [theme::upright(g.look, k)];
@@ -560,7 +560,7 @@ pub const HALO = 2;
 /// and without culling their backs would be drawn, a lid over a room under rock.
 pub fn faces_box(g: const game::Game, cl: const Cells, lt: const Light, x0: integer, y0: integer, x1: integer,
                  y1: integer, z0: integer, z1: integer, from_below: boolean = true) -> vector<Face> {
-  w = g.world;
+  w = &g.world;
   out: vector<Face> = [];
   cs = corners_for(x0, y0, x1, y1, z0, z1);
   // The stairs' kinds, looked up by name once (a name costs 0.6 us natively, a cell asked twice).
@@ -1461,7 +1461,7 @@ fn laid(out: vector<Face>, sprite: integer, bx: float, by: float, bz: float, lig
 pub fn cards_box(g: const game::Game, cl: const Cells, lt: const Light, x0: integer, y0: integer, x1: integer,
                  y1: integer, z0: integer, z1: integer, yaw: float, moving: boolean = true,
                  heights: const vector<float> = []) -> vector<Face> {
-  w = g.world;
+  w = &g.world;
   out: vector<Face> = [];
   fence = rules::tr(w, "fence");
   bl = blocks(g);
@@ -1527,7 +1527,7 @@ pub fn figure_card(out: vector<Face>, sprite: integer, bx: float, by: float, bz:
 /// picture now, the height its card stands on, and its size — what a view that leaves them out of
 /// its kept cards draws apart, every frame.
 pub fn thing_cards(g: const game::Game, x: integer, y: integer, z: integer) -> vector<(integer, float, float)> {
-  w = g.world;
+  w = &g.world;
   out: vector<(integer, float, float)> = [];
   h = (z as float) + STEP * (tile_world::rise(w.w, x, y, z) as float);
   for t in tile_world::things(w.w, x, y, z) {
