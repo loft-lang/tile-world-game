@@ -29,6 +29,7 @@ fn bed() -> (hex_field::Heights, hex_field::HexSet, hex_field::HexSet) {
 fn outlets() -> vector<(integer, integer)> { [(40, -1), (40, 0), (40, 1)] }
 
 // With no supply the bed is dry but for the water that was there, and that stands still.
+#test
 fn test_with_no_supply_only_the_old_pools_and_stale() {
   (heights, open, pools) = bed();
   wa = water::flow(heights, open, pools, 0, 0, 0, outlets());
@@ -39,6 +40,7 @@ fn test_with_no_supply_only_the_old_pools_and_stale() {
 
 // A little supply wets the bed a stretch down from the source and gives out; more goes further;
 // each hex wet with a little is wet with more.
+#test
 fn test_the_supply_runs_out_down_the_bed() {
   (heights, open, pools) = bed();
   last = 0;
@@ -60,6 +62,7 @@ fn test_the_supply_runs_out_down_the_bed() {
 // Plenty of water: it runs the way down — east along the bed, each hex's way to a hex nearer the
 // outlet — faster on the slope than on the flat; the hollow is a pond 0.6 m deep that keeps a
 // little speed, and a thing that floats let go at the top ends up at the outlet, past the pond.
+#test
 fn test_a_full_river_runs_through_its_pond() {
   (heights, open, pools) = bed();
   wa = water::flow(heights, open, pools, 0, 0, 3000, outlets());
@@ -82,6 +85,7 @@ fn test_a_full_river_runs_through_its_pond() {
 }
 
 // A supply that does not fill the hollow stops in it: the pond is part full, nothing beyond it wet.
+#test
 fn test_a_hollow_holds_the_water_until_it_is_full() {
   (heights, open, pools) = bed();
   // 14 hexes of bed before the hollow take 14 units and more; the hollow's 6 hexes 0.6 m deep take 5 each

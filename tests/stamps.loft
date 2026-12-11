@@ -48,6 +48,7 @@ fn turned_moves(moves: text, turn: integer, flip: boolean) -> text {
   out
 }
 
+#test
 fn test_four_turns_and_two_mirrors_are_none() {
   b = stamp::Box { x0: 2, y0: 3, x1: 6, y1: 4 };
   for p in [(2, 3), (6, 3), (4, 4), (6, 4)] {
@@ -70,6 +71,7 @@ fn test_four_turns_and_two_mirrors_are_none() {
 
 // Every template file loads with a kind, and the editor's save keeps it: saved, loaded and saved
 // again, it is the same text, its template block in it.
+#test
 fn test_every_template_keeps_its_name_and_kind() {
   km = kit();
   ts = stamp::all("../levels/templates", km.0, km.1);
@@ -118,6 +120,7 @@ fn against_wall(turn: integer, h: integer) -> (integer, integer) {
 
 // An upper window gone, two tables and a chair left under it: the chair pulled up onto a table,
 // and the hero in at the window from it — the same moves, turned, in each of the eight ways.
+#test
 fn test_the_window_step_in_every_way_it_lies() {
   km = kit();
   t = template("way_window_step");
@@ -143,6 +146,7 @@ fn test_the_window_step_in_every_way_it_lies() {
 
 // The weighted hatch: the rock pushed off the stairs, and down them into the cellar — in each of
 // the eight ways; and with something in the hands the rock does not give.
+#test
 fn test_the_weighted_hatch_in_every_way_it_lies() {
   km = kit();
   t = template("cellar_weighted_hatch");
@@ -174,6 +178,7 @@ fn test_the_weighted_hatch_in_every_way_it_lies() {
 
 // A door held shut: the beam's side turns with the template, so it lifts from inside whichever
 // way the house faces, and never from outside.
+#test
 fn test_the_barred_door_turns_its_beam() {
   km = kit();
   t = template("way_barred_front");
@@ -196,6 +201,7 @@ fn test_the_barred_door_turns_its_beam() {
 
 // What a template leaves unset stays the house's: the cellar template's spaces keep the floor and
 // the things there.
+#test
 fn test_unset_cells_keep_the_house() {
   km = kit();
   t = template("cellar_open");
@@ -222,6 +228,7 @@ fn top_name(l: const rules::Level, x: integer, y: integer, z: integer) -> text {
 
 // The hidden hatch: the middle chair pulled away from the wall and pushed aside, and down the
 // stairs under it.
+#test
 fn test_the_hidden_hatch_in_every_way_it_lies() {
   km = kit();
   t = template("cellar_hidden_hatch");
@@ -242,6 +249,7 @@ fn test_the_hidden_hatch_in_every_way_it_lies() {
 }
 
 // The boarded door: with a pick, taken apart into two beams, and walked through; without, it holds.
+#test
 fn test_the_boarded_door_in_every_way_it_lies() {
   km = kit();
   t = template("way_boarded_door");
@@ -260,6 +268,7 @@ fn test_the_boarded_door_in_every_way_it_lies() {
 }
 
 // The barred room: the rock past its door gives to no push, the table behind it.
+#test
 fn test_the_barred_room_holds_in_every_way_it_lies() {
   km = kit();
   t = template("inside_barred_room");
@@ -279,6 +288,7 @@ fn test_the_barred_room_holds_in_every_way_it_lies() {
 }
 
 // The hatch under the fall: the stones on and round the stairs give to no push from any side.
+#test
 fn test_the_hatch_under_the_fall_holds() {
   km = kit();
   t = template("cellar_under_fall");
@@ -295,6 +305,7 @@ fn test_the_hatch_under_the_fall_holds() {
 
 // The roof hatch weighted with a barrel: the barrel pushed off it along the roof, and down the
 // stairs to the floor below — in each of the eight ways.
+#test
 fn test_the_roof_hatch_in_every_way_it_lies() {
   km = kit();
   t = template("way_roof_hatch_weighted");
@@ -317,6 +328,7 @@ fn test_the_roof_hatch_in_every_way_it_lies() {
 }
 
 // The chair against the door: the door opens, the chair is pushed in, and the hero steps in.
+#test
 fn test_the_chair_behind_the_door_gives() {
   km = kit();
   t = template("way_chair_behind_door");
@@ -329,6 +341,7 @@ fn test_the_chair_behind_the_door_gives() {
 
 // The rotted cellar stair: a drop onto the table below costs nothing, and the way back up is the
 // chair pulled onto that table and the wall's top beside it — in each of the eight ways.
+#test
 fn test_the_rotted_cellar_stair_in_every_way_it_lies() {
   km = kit();
   t = template("cellar_stair_rotted");
@@ -374,6 +387,7 @@ fn plays_in(name: text, start_x: integer, start_y: integer, wall_x: integer, sol
 
 // The back door behind a low wall (owner, 2026-11-14: climbed from just a chair): the chair pushed
 // up to the wall, climbed, the wall crossed.  Without the chair the wall is not crossed.
+#test
 fn test_the_walled_back_door_in_every_way_it_lies() {
   plays_in("way_back_door_walled", 1, 4, 1, "w w w w");
   km = kit();
@@ -387,6 +401,7 @@ fn test_the_walled_back_door_in_every_way_it_lies() {
 
 // The back door behind a low hedge (owner: jumped from a table): the chair pushed to the table's
 // foot, the hero onto it, onto the table, over the hedge.  From the chair alone the hedge holds.
+#test
 fn test_the_hedged_back_door_in_every_way_it_lies() {
   plays_in("way_back_door_hedged", 4, 3, 1, "a a s a w w w w");
   km = kit();
@@ -402,12 +417,14 @@ fn test_the_hedged_back_door_in_every_way_it_lies() {
 }
 
 // A bay window with its glass gone: its sill a low wall, the chair below it pushed up and climbed.
+#test
 fn test_the_broken_bay_in_every_way_it_lies() {
   plays_in("way_bay_broken", 0, 4, 0, "w w w w");
 }
 
 // A tunnel stretched (HOUSES.md § Tunnels): its stretch row repeated, the rows below it moved down
 // with what is on them; what is on the stretch row itself repeated with it, what is above kept once.
+#test
 fn test_a_tunnel_stretches() {
   t = template("tunnel_drain");
   b0 = stamp::box_of(t);
@@ -428,6 +445,7 @@ fn test_a_tunnel_stretches() {
 
 // A template's shape (stamp::shape_of), worked out once for the deal: stretched, it has the box and
 // the cells of the template stretched, and laid it writes the same — in every turn and mirror.
+#test
 fn test_a_stretched_shape_lays_as_the_stretched_template() {
   km = kit();
   for name in ["tunnel_drain", "tunnel_cellar_steps", "tunnel_neighbours", "tunnel_trial_digging"] {
@@ -479,6 +497,7 @@ fn held(w: const tile_world::World, x0: integer, y0: integer, x1: integer, y1: i
 // `lay`) write the same world — every cell's terrain, rise, slant and ceiling, every edge, every
 // stack — but for the pictures, which the game tiles again.  (Door beams and figures are the
 // game's own and are not the library's to lay.)
+#test
 fn test_every_template_laid_by_the_library_is_the_template_applied() {
   km = kit();
   ts = stamp::all("../levels/templates", km.0, km.1);

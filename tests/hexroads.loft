@@ -63,6 +63,7 @@ fn clearance(cells: hex_field::HexSet, os: const vector<hex_draw::CellOutline>) 
 const HALF_BAND = 0.4330127018922193;
 
 // @FR-HW-Loops: a ring is two loops, the courtyard's walked the other way round
+#test
 fn test_a_ring_is_two_loops() {
   ring = hex_field::hexset_chunk(-14, -14, 29, 29);
   add(ring, 0, 0, 0, hexhouse::box_plan(8, 6));
@@ -89,6 +90,7 @@ fn test_a_ring_is_two_loops() {
 }
 
 // @FR-HW-Step: a band stepping over by a row is cut there, the step a short wall across
+#test
 fn test_a_band_stepping_over_a_row_keeps_its_steps() {
   band = hex_field::hexset_chunk(-30, -12, 61, 25);
   // three stretches of a band four rows deep, each a row higher than the one before
@@ -112,6 +114,7 @@ fn test_a_band_stepping_over_a_row_keeps_its_steps() {
 }
 
 // @FR-HW-Slant: a stretch slanted off the loop's axes keeps its own heading
+#test
 fn test_a_slanted_spur_keeps_its_heading() {
   roads = hex_field::hexset_chunk(-30, -30, 61, 61);
   add(roads, 0, 0, 0, hexhouse::box_plan(16, 3));
@@ -134,6 +137,7 @@ fn test_a_slanted_spur_keeps_its_heading() {
 }
 
 // @FR-HR-Sides, @FR-HW-Clear: Orbury's roads, rails and stream from their cells
+#test
 fn test_orburys_roads_rails_and_stream_are_clear() {
   s = hexscene::load(file("../levels/orbury.hex.json").content() ?? "") ?? return;
   // the paths' four: one-tile lanes running north and short slanted spurs, which zigzag on the
@@ -156,6 +160,7 @@ fn test_orburys_roads_rails_and_stream_are_clear() {
 
 // @FR-HG-Cliff: across each of Orbury's cliffs the ground drops a storey; across a sloping front it
 // does not step
+#test
 fn test_orburys_cliffs_drop_a_storey_and_its_slopes_do_not() {
   s = hexscene::load(file("../levels/orbury.hex.json").content() ?? "") ?? return;
   n = 0;
@@ -181,6 +186,7 @@ fn test_orburys_cliffs_drop_a_storey_and_its_slopes_do_not() {
 // What the basic tiles could not show (owner, 2026-11-14), in Orbury's hex version: hedges, low
 // walls and fences along its yards, each stretch with a length and standing outside every house; a
 // house round a court, one with a roof garden, bay windows, a gazebo's roof; houses at an angle.
+#test
 fn test_orburys_yards_stand_outside_its_houses() {
   s = hexscene::load(file("../levels/orbury.hex.json").content() ?? "") ?? return;
   kinds = [0, 0, 0, 0, 0];
@@ -214,6 +220,7 @@ fn test_orburys_yards_stand_outside_its_houses() {
 // eaves those of its part; a house with a wing and an attic with dormers, one with a lower wing
 // whose roof is a terrace behind a low wall, the house's wall rising over it; a flat roof;
 // out-houses.
+#test
 fn test_orburys_houses_come_in_parts() {
   s = hexscene::load(file("../levels/orbury.hex.json").content() ?? "") ?? return;
   assert(len(s.houses) == 21, "nineteen houses and two out-houses: {len(s.houses)}");
@@ -275,6 +282,7 @@ fn test_orburys_houses_come_in_parts() {
 // turned through all twelve steps: its rooms counted afresh on the turned template are the drawn
 // ones — none opened into another, none split — and no edge is lost.  (House 3's upper floor has a
 // corridor one cell wide: it is the floor that showed a room can come through in pieces.)
+#test
 fn test_orburys_floors_keep_their_rooms_through_every_turn() {
   checked = [0];
   unkept = hextown::templates_unkept(file("../levels/orbury.json").content() ?? "", checked);

@@ -35,6 +35,7 @@ fn dealt(seed: integer) -> (levels::LevelFile, deal::Deal) {
   (lf, d)
 }
 
+#test
 fn test_every_ordinary_house_is_dealt_and_played() {
   r = dealt(7);
   d = r.1;
@@ -48,6 +49,7 @@ fn test_every_ordinary_house_is_dealt_and_played() {
   }
 }
 
+#test
 fn test_the_same_seed_deals_the_same_town() {
   a = deal::describe(dealt(7).1);
   b = deal::describe(dealt(7).1);
@@ -60,6 +62,7 @@ fn test_the_same_seed_deals_the_same_town() {
 // where its layer 1 would be the roof (no bats on the roofs), nor one drawn for a cottage's roof on a
 // house of two; and the two-floor houses get their ways in — the upper window by a step, the upper
 // door onto the street above — played as every way in is.
+#test
 fn test_templates_keep_to_the_houses_they_are_drawn_for() {
   km = kit();
   ts = stamp::all("../levels/templates", km.0, km.1);
@@ -85,6 +88,7 @@ fn test_templates_keep_to_the_houses_they_are_drawn_for() {
 
 // Tunnels (HOUSES.md § Tunnels): over a few seeds, cellars reached only by a tunnel are dealt, each
 // with its tunnel laid from its gap, and played (every house dealt passed its draw).
+#test
 fn test_tunnels_are_laid_to_the_cellars_that_need_them() {
   tunnels = 0;
   for seed in [7, 8, 10, 12] {
@@ -103,6 +107,7 @@ fn test_tunnels_are_laid_to_the_cellars_that_need_them() {
 
 // The neighbours' passage (HOUSES.md § Tunnels): a connecting cellar drawn creates the neighbour's
 // cellar and the passage between, and the hero walks from the one's floor along it into the other's.
+#test
 fn test_a_connecting_cellar_creates_the_neighbours() {
   joins = 0;
   for seed in [7, 8, 9, 10] {
@@ -128,6 +133,7 @@ fn test_a_connecting_cellar_creates_the_neighbours() {
 }
 
 // The finds (HOUSES.md § The finds): a find lies only on a spot one of its house's templates offers.
+#test
 fn test_finds_lie_on_the_templates_spots() {
   km = kit();
   ts = stamp::all("../levels/templates", km.0, km.1);
@@ -155,6 +161,7 @@ fn test_finds_lie_on_the_templates_spots() {
 // Over a few seeds every one of them passes its draw; a house with an attic is dealt the way in at
 // a dormer, and what is drawn for an upper floor lies in its attic, within the eaves; a house with
 // a wing is dealt a way in through one of the wing's walls, and something left inside the wing.
+#test
 fn test_houses_with_an_attic_or_a_wing_are_dealt() {
   km = kit();
   ts = stamp::all("../levels/templates", km.0, km.1);

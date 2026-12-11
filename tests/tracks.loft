@@ -34,6 +34,7 @@ fn main() {
 }
 
 // The pieces: north 1, east 2, south 4, west 8.
+#test
 fn test_a_track_joins_its_rails() {
   w = yard();
   assert(rules::joins(w, 0, 0, 0) == 2, "an end: east");
@@ -45,6 +46,7 @@ fn test_a_track_joins_its_rails() {
 }
 
 // Pushed east into the bend, a cart goes on south: the track decides, not the push.
+#test
 fn test_a_cart_follows_a_bend() {
   w = yard();
   put(w, 2, 0, "cart");
@@ -56,6 +58,7 @@ fn test_a_cart_follows_a_bend() {
 }
 
 // From a side its track does not join, a cart does not move: the hero climbs on.
+#test
 fn test_a_cart_is_not_pushed_off_its_track() {
   w = yard();
   put(w, 3, 2, "cart");
@@ -66,6 +69,7 @@ fn test_a_cart_is_not_pushed_off_its_track() {
 
 // Pulled: the hero walks off the bend west; the cart round the corner at (3, 1) follows into the
 // bend.  A train of two follows a push round the bend, cart after cart.
+#test
 fn test_pulled_and_pushed_round_a_bend() {
   w = yard();
   put(w, 3, 1, "cart");
@@ -84,6 +88,7 @@ fn test_pulled_and_pushed_round_a_bend() {
 
 // Past an open end, onto free floor, a cart derails: a fixed big thing that keeps its item and is
 // climbed, never moved.  A wall or a stone after the end stops it; a light item there is shoved on.
+#test
 fn test_a_cart_derails_past_an_open_end() {
   w = yard();
   tile_world::set_terrain(w.w, 3, 1, 0, rules::tr(w, "floor"));
@@ -158,6 +163,7 @@ fn here(w: const rules::Level, x: integer, y: integer) -> text {
   t
 }
 
+#test
 fn test_a_junction_joins_three_sides() {
   w = points();
   assert(rules::joins(w, 3, 2, 0) == 7, "north, east and south: {rules::joins(w, 3, 2, 0)}");
@@ -165,6 +171,7 @@ fn test_a_junction_joins_three_sides() {
 }
 
 // In by the toe, a cart goes the way the junction is set; the lever sets it the other way.
+#test
 fn test_the_switch_decides_from_the_toe() {
   w = points();
   put_at(w, 3, 3, "cart");
@@ -189,6 +196,7 @@ fn test_the_switch_decides_from_the_toe() {
 }
 
 // In by a branch, a cart goes on to the toe, however the junction is set.
+#test
 fn test_from_a_branch_to_the_toe() {
   w = points();
   put_at(w, 4, 2, "cart");
@@ -200,6 +208,7 @@ fn test_from_a_branch_to_the_toe() {
 
 // Leaning: a riding hero leaning towards a branch takes it, whatever the setting; leaning where
 // there is none, or coming in by a branch, changes nothing.
+#test
 fn test_a_lean_picks_the_branch() {
   w = points();
   north = rules::junction_way(w, 3, 2, 0, 0, -1);
@@ -213,6 +222,7 @@ fn test_a_lean_picks_the_branch() {
 }
 
 // Painted straights keep two parallel tracks apart; plain rail side by side joins up.
+#test
 fn test_painted_track_keeps_parallels_apart() {
   w = rules::level(rules::kinds());
   tile_world::fill(w.w, 0, 0, 4, 1, 0, rules::tr(w, "rail"));

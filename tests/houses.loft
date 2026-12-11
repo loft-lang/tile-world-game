@@ -79,6 +79,7 @@ fn edges_of(lf: const levels::LevelFile) -> text {
 }
 
 // The ring of wall round each floor and the floor inside; the door in the middle of the front row.
+#test
 fn test_walls_on_every_floor_and_the_door_in_front() {
   lf = house(8, 6, 2, true, 3);
   for z in [-1, 0, 1] {
@@ -90,6 +91,7 @@ fn test_walls_on_every_floor_and_the_door_in_front() {
 }
 
 // The roof: over every cell of the footprint, on the layer above the top floor, ground to walk on.
+#test
 fn test_the_roof_covers_the_house_and_can_be_walked_on() {
   lf = house(8, 6, 2, false, 3);
   for y in 2..8 {
@@ -101,6 +103,7 @@ fn test_the_roof_covers_the_house_and_can_be_walked_on() {
 }
 
 // Every floor cell on every layer, the basement's included, is reached from inside the door.
+#test
 fn test_every_room_is_reached_from_the_door() {
   for seed in [1, 2, 3, 4, 5, 6, 7, 8] {
     lf = house(12, 9, 2, true, seed);
@@ -116,6 +119,7 @@ fn test_every_room_is_reached_from_the_door() {
 }
 
 // A big house is parted into rooms; a cottage's inside stays one room.
+#test
 fn test_a_big_house_has_rooms_and_a_cottage_one() {
   big = house(12, 9, 1, false, 5);
   assert(len(intent::house_edges(big.intent)) > 0, "the big house has thin walls");
@@ -124,6 +128,7 @@ fn test_a_big_house_has_rooms_and_a_cottage_one() {
 }
 
 // The same seed deals the same rooms; the seeds between them deal more than one way.
+#test
 fn test_the_seed_deals_the_rooms() {
   a = edges_of(house(12, 9, 1, false, 5));
   assert(a == edges_of(house(12, 9, 1, false, 5)), "the same seed, the same rooms");
@@ -136,6 +141,7 @@ fn test_the_seed_deals_the_rooms() {
 }
 
 // The stairs go up from one floor and arrive on the same cell of the next, which leads back down.
+#test
 fn test_the_stairs_join_the_floors() {
   lf = house(8, 6, 3, false, 2);
   ups = 0;
@@ -153,6 +159,7 @@ fn test_the_stairs_join_the_floors() {
 }
 
 // The hero walks in through the door and stands under the roof, on the ground floor.
+#test
 fn test_the_hero_walks_in() {
   lf = house(8, 6, 1, false, 3);
   w = lf.level;

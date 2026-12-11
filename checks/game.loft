@@ -68,6 +68,7 @@ fn where(g: const game::Game) -> text {
 
 // Drinking saves; a fall that takes the last health brings the hero back to the well, with the
 // health it had there.
+#test
 fn test_a_well_brings_the_hero_back() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -83,6 +84,7 @@ fn test_a_well_brings_the_hero_back() {
 
 // B asks first and goes on the second; a move between the two cancels the ask.  A restart
 // drops the save, and then B does nothing.
+#test
 fn test_b_twice_goes_back() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -100,6 +102,7 @@ fn test_b_twice_goes_back() {
 // A doomed save need not brick the game: saved at a second well, a fall takes the last health and
 // sends the hero back there; B twice then goes one well further back, which becomes the save — B
 // twice again goes there, no further.  A move after a return cancels the further way back.
+#test
 fn test_a_doomed_save_rolls_back_once() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -168,6 +171,7 @@ fn hero_behind(ledge: boolean, under: text) -> integer {
 
 // A ledge on a wall in front of the hero is cut away: the hero is seen as whole as with no ledge
 // there.  Over no wall it is not: the hero is hidden by it.
+#test
 fn test_a_wall_in_front_of_the_hero_is_cut_away() {
   open = hero_behind(false, "wall");
   assert(open > 0 && hero_behind(true, "wall") == open, "a wall in front: cut away");
@@ -203,6 +207,7 @@ fn chest_past(between: text) -> integer {
   changed(with, frame(g))
 }
 
+#test
 fn test_only_walls_hide_what_the_hero_does_not_see() {
   assert(rat_past("wall") == 0, "past a wall: not drawn ({rat_past("wall")})");
   assert(rat_past("door") > 0 && rat_past("tree") > 0, "past a door, a tree: drawn");
@@ -228,6 +233,7 @@ fn walk(g: game::Game, dx: integer, dy: integer, n: integer) {
   for _ in 0..n { game::move(g, dx, dy, false); }
 }
 
+#test
 fn test_the_world_starts_in_the_village() {
   m = world();
   if !m { assert(false, "the world starts"); return; }
@@ -238,6 +244,7 @@ fn test_the_world_starts_in_the_village() {
 
 // Up the road to the stone house and onto its door: the cellar, standing inside its door (1, 3)
 // facing into the room; down onto that door: back outside the house, facing away from it.
+#test
 fn test_a_house_door_leads_in_and_back_out() {
   m = world();
   if !m { assert(false, "the world starts"); return; }
@@ -253,6 +260,7 @@ fn test_a_house_door_leads_in_and_back_out() {
 }
 
 // The rock pushed in the cellar is where it was left, after going out and coming back in.
+#test
 fn test_a_place_left_keeps_its_state() {
   m = world();
   if !m { assert(false, "the world starts"); return; }
@@ -273,6 +281,7 @@ fn test_a_place_left_keeps_its_state() {
 
 // Every door of the village leads into a place with a door back to it, and that door brings the
 // hero out in front of the house it went into — but the way out, which ends the game (C7).
+#test
 fn test_every_house_has_a_way_back() {
   m = world();
   if !m { assert(false, "the world starts"); return; }
@@ -293,6 +302,7 @@ fn test_every_house_has_a_way_back() {
 }
 
 // What the hero holds, its health and money pass through a door.
+#test
 fn test_what_the_hero_holds_goes_through() {
   m = world();
   if !m { assert(false, "the world starts"); return; }
@@ -308,6 +318,7 @@ fn test_what_the_hero_holds_goes_through() {
 }
 
 // R in a room is the room as the hero came into it, the hero at the door, still in the world.
+#test
 fn test_r_in_a_room_is_the_room_as_entered() {
   m = world();
   if !m { assert(false, "the world starts"); return; }
@@ -321,6 +332,7 @@ fn test_r_in_a_room_is_the_room_as_entered() {
 
 // The village's text is written on the ground: it shows, and the hero standing on it is drawn
 // over it.
+#test
 fn test_floor_text_is_walked_over() {
   m = world();
   if !m { assert(false, "the world starts"); return; }
@@ -339,6 +351,7 @@ fn test_floor_text_is_walked_over() {
 
 // The elder at (10, 18): two steps west of the start the hero passes three steps from him — a bark
 // (HI THERE.), not a talk; up a row and beside him, the talk: WELCOME TO THE DEMO VILLAGE.
+#test
 fn test_walking_up_to_the_elder() {
   m = world();
   if !m { assert(false, "the world starts"); return; }
@@ -368,6 +381,7 @@ fn tap(g: game::Game, code: integer, at: integer, held: integer) {
 // The keys (owner, 2026-11-07): Q tapped takes the sword before the hero; E tapped a light swing, held
 // a heavy one (ready again 800 ms on); Shift alone a parry (the built guard, until the clash); Q
 // tapped again puts the sword down before it.  In the rat run, the sword by the door, nothing near.
+#test
 fn test_the_right_hand_acts() {
   for keys in [(101, 132, 113)] {
     m = game::new_game("..");
@@ -395,6 +409,7 @@ fn test_the_right_hand_acts() {
 // Free roaming (F3, owner 2026-11-07): in the rat run, F3 on; W held 50 ms the body is a third of a
 // cell north, still on its cell; held 50 more it is past half a cell — the step taken, the body a
 // little south of the new cell; let go, it stays there; F3 again, back on the tiles.
+#test
 fn test_free_roaming() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -429,6 +444,7 @@ fn test_free_roaming() {
 // Looking down (owner, 2026-11-07): in the old mine, on the rails at (4, 3) of layer 1 beside the
 // opening where they go down, the layer below shows through it — the rails below the opening and
 // the room they lead into (8, 3) within DOWN_LOOK — but not the room's far end (14, 3).
+#test
 fn test_looking_down_through_an_opening() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -453,6 +469,7 @@ fn seen_at(g: const game::Game, seen: const vector<boolean>, x: integer, y: inte
 // The play log (TW_LOG): in the bat cave, a bat put 4 steps from the hero, the log on — its swoop
 // is logged step by step at the clock's moments, its nip with the hero's health, and the hero's
 // own change.
+#test
 fn test_the_play_log() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -479,6 +496,7 @@ fn test_the_play_log() {
 // (1, 16) from beside it and takes it (Q); Q again puts it down there; Q takes it again; E drinks
 // it — nothing at once, from 2.  Out through the den's door into the village before the first
 // point: the healing goes along, 3 there 1500 ms on, 4 at 3000, 5 at 4500.
+#test
 fn test_a_potion_is_carried_and_drunk_with_the_keys() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -510,6 +528,7 @@ fn test_a_potion_is_carried_and_drunk_with_the_keys() {
 // The fountain (C6b): in the demo's fountain house, drunk from — SAVED, at a fountain.  Then into
 // the rats' chamber at the last health: a bite there, and the hero is back beside the fountain,
 // told so: BACK AT FOUNTAIN.
+#test
 fn test_a_fountain_saves_like_a_well() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -530,6 +549,7 @@ fn test_a_fountain_saves_like_a_well() {
 // The cave-in (B2) through the game: in from the village by its house's door, the pick taken, the
 // rubble struck with the cart behind: the rock in the cart, the way to the chest open; the world
 // runs on (the lit things there kindled) without a fault.
+#test
 fn test_the_cave_in_with_the_game() {
   m = world();
   if !m { assert(false, "the world starts"); return; }
@@ -552,6 +572,7 @@ fn test_the_cave_in_with_the_game() {
 // the alchemist, bumped: his recipe's two herbs and mushroom taken from the sack, the pick kept,
 // a potion given (at the hero's feet, the hand being full).  Out through the door the sack goes
 // along, holding what is left.
+#test
 fn test_the_alchemist_takes_from_the_sack() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -582,6 +603,7 @@ fn test_the_alchemist_takes_from_the_sack() {
 // The night street (C2b) through the game: into the house in the dark — nothing known; out, the
 // torch taken up, in again — seen: `snooped` is known.  Out, and up to the neighbour: they start
 // at what they saw.
+#test
 fn test_a_torch_at_night_is_seen_going_in() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -608,6 +630,7 @@ fn test_a_torch_at_night_is_seen_going_in() {
 
 // Sable (C3b) through the game: his day runs on the game's clock — at his dig by 15 s; and his
 // trap springs on the hero who pushes its rock off the rails and stays on them.
+#test
 fn test_sables_day_and_trap_in_the_game() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -635,6 +658,7 @@ fn test_sables_day_and_trap_in_the_game() {
 // the hero wakes at 20:00 — night: the open sky gives no light, the hero in the street unlit — and
 // slept in again, at 07:00 the next day.  The pump room, entered after days have passed, has
 // refilled for them.
+#test
 fn test_day_and_night() {
   m = world();
   if !m { assert(false, "the world starts"); return; }
@@ -649,6 +673,7 @@ fn test_day_and_night() {
 
 // The smithy (B6): coming beside the alchemist there, his line makes the artefact's lore known (a
 // talk line setting a fact, C2).
+#test
 fn test_the_alchemist_teaches_the_lore() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -665,6 +690,7 @@ fn test_the_alchemist_teaches_the_lore() {
 
 // The words house (C2d): Urgha's line comes through in part; beside the scholar, his line makes
 // the cyclopes' words known, and Urgha's line is heard whole.
+#test
 fn test_the_scholar_makes_urgha_understood() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -680,6 +706,7 @@ fn test_the_scholar_makes_urgha_understood() {
 // Following through a door (C3, C3c): the wanderer, spoken to, follows; through the east door it
 // comes along, its talk with it; back through the west door, both come back — its talk there once,
 // found at its new home.
+#test
 fn test_a_person_follows_through_doors() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -706,6 +733,7 @@ fn test_a_person_follows_through_doors() {
 // The worker's day (C3; levels/people.json, a cycle of 60 s): from 0 in the street at (68, 20) —
 // there on entering at 10 s; at 30 s off to work, walking to the work house's door, and gone from
 // the street by 40 s; the hero going in, finds the worker at work on (5, 2), its talk with it.
+#test
 fn test_the_worker_keeps_to_its_day() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -731,6 +759,7 @@ fn test_the_worker_keeps_to_its_day() {
 // The Dunns' bargain (C9): the barn shut; the horse, spoken to, follows; Dunn's offer, taken by
 // bumping him while he makes it, strikes the bargain — once, kept — and the horse stays with the
 // farm: the barn opens, and the hero goes in without it.
+#test
 fn test_the_dunns_bargain() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -760,6 +789,7 @@ fn test_the_dunns_bargain() {
 // Saves (C6): in the demo, a chest's coin taken in the smithy's street and the bargain struck at
 // the farm — the clock on, a fact known, the farm as left; saved, played on (the hero moved, a
 // fact forgotten), and read back: the same place, cell, clock, facts, money, places.
+#test
 fn test_a_save_read_back_is_the_same() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -791,6 +821,7 @@ fn test_a_save_read_back_is_the_same() {
 // The epilogue (C7): the stills for a set of facts — with the bargain struck and the hero seen
 // snooping, the road east, the horse, the night visitor (not the friend, not Lark's path); then
 // out by the LEAVE gap in the village's east edge: the stills in turn, 6 s each, then THE END.
+#test
 fn test_the_epilogue_follows_the_facts() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -814,6 +845,7 @@ fn test_the_epilogue_follows_the_facts() {
 // The editor's doors and figures (A1, A2): in the words house, a door to the barn made on (3, 6)
 // and a rat put on (11, 5); back to play, the rat is there, and the hero, stepping onto the new
 // door, goes through it into the barn.
+#test
 fn test_a_door_made_in_the_editor() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -840,6 +872,7 @@ fn test_a_door_made_in_the_editor() {
 // spark, the hero pushed back (a brace, not a stagger), no health lost.  Then, with the rat
 // winding up again, Shift tapped in the last 100 ms: the bite turned aside — a big spark, the hero's
 // weapon flicked, the rat flung back twice as hard as a hit (a stagger of strength 2).
+#test
 fn test_a_block_and_a_parry_are_seen() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -904,6 +937,7 @@ fn test_a_block_and_a_parry_are_seen() {
 // picture draws it), the cell's south-east corner shows what was under it (pixel (13, 13)), and
 // the cut runs along the diagonal (15, 0) .. (0, 15) in the picture's darkest colour.  The four
 // ways are four pictures; a picture with no cut (the floor) stays itself.
+#test
 fn test_a_slanted_wall_is_drawn_cut() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -938,6 +972,7 @@ fn test_a_slanted_wall_is_drawn_cut() {
 // nap by day heals nothing; by night the ghost haunts, and a night slept is a haunted dream — the
 // hero healed, but to a top health of 5 for the day.  The urn back in his hands, the next night is
 // a plain one: the top health 6 again, the hero healed to it.
+#test
 fn test_the_haunted_dream() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -979,6 +1014,7 @@ fn test_the_haunted_dream() {
 
 // The characters Tiny Ski's font lacks, drawn on the game's own sheet (ART.md row 12): the font
 // finds "?" and "," there, on another sheet than its letters'.
+#test
 fn test_the_font_has_a_comma_and_a_question_mark() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }
@@ -994,6 +1030,7 @@ fn test_the_font_has_a_comma_and_a_question_mark() {
 // Thornfield (LOCATIONS.md § 1, BUILD.md C9 in Orbury's own map): the barn's door shut; the horse
 // the hero rode in on follows him from the dock; Dunn strikes the bargain and keeps it — the horse
 // at home at the farm now, its talk with it — and the barn opens.
+#test
 fn test_thornfields_bargain() {
   m = game::new_game("..");
   if !m { assert(false, "the game loads"); return; }

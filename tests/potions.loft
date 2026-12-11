@@ -39,6 +39,7 @@ fn drink_next(w: rules::Level) {
 
 // Hands full — a stick held — a health potion taken and drunk at 0 (the stick put down for it) heals over time
 // (owner): nothing at once, a point at 1500, 3000 and 4500 — from 2 to 5 — then no more.
+#test
 fn test_a_health_potion_heals_over_time() {
   w = row(4);
   w.health = 2;
@@ -61,6 +62,7 @@ fn test_a_health_potion_heals_over_time() {
 }
 
 // Never above the start's 6: from 5, 6 at 1500; the two points after are lost.
+#test
 fn test_a_health_potion_stops_at_the_start() {
   w = row(3);
   w.health = 5;
@@ -75,6 +77,7 @@ fn test_a_health_potion_stops_at_the_start() {
 
 // A second potion does not hurry the first: from 1, drunk at 0 and at 1000, the six points come
 // one every 1500 ms — 2 at 1500 .. 6 at 7500 — the sixth lost at 9000.
+#test
 fn test_two_potions_take_their_time() {
   w = row(4);
   w.health = 1;
@@ -96,6 +99,7 @@ fn test_two_potions_take_their_time() {
 
 // Empty-handed, a potion taken (Q) is held, not drunk (owner): carried, put down elsewhere, taken
 // again; the swing key drinks it — the hands empty, the healing to come.
+#test
 fn test_a_potion_is_picked_up_put_down_and_drunk_later() {
   w = row(4);
   w.health = 3;
@@ -114,6 +118,7 @@ fn test_a_potion_is_picked_up_put_down_and_drunk_later() {
 
 // Healing still to come goes through a door: drunk at 0 from 2, 3 at 1500; the hero through a
 // door then into a place whose clock reads 0 — the next point comes 1500 on there.
+#test
 fn test_healing_to_come_goes_through_a_door() {
   w = row(3);
   w.health = 2;
@@ -132,6 +137,7 @@ fn test_healing_to_come_goes_through_a_door() {
 // A spirit potion's 2 above the 6 come over time too: 1 at 1500, 2 at 3000.  Then it never fades:
 // an hour on, the same.  Hurt 1 (a bite), the spirit goes first: 1 + 6; hurt 3 (a blast beside the
 // hero), the last spirit then 2 health: 0 + 4.
+#test
 fn test_temporary_health_is_lost_first_and_never_fades() {
   w = row(3);
   w.hero_item = rules::th(w, "stick");
@@ -152,6 +158,7 @@ fn test_temporary_health_is_lost_first_and_never_fades() {
 
 // A rat's bite takes the spirit first, too: the hero 6 + 2 beside a rat; it first acts at 600,
 // beside the hero at once, so it winds up then and bites at 900 (@GM-Combat): the spirit is 1.
+#test
 fn test_a_bite_takes_the_spirit_first() {
   w = row(4);
   w.spirit = 2;
@@ -161,6 +168,7 @@ fn test_a_bite_takes_the_spirit_first() {
 }
 
 // A chest opened gives its point and its money.
+#test
 fn test_a_chest_gives_its_money() {
   w = row(3);
   put(w, 1, "chest");

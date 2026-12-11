@@ -39,6 +39,7 @@ fn main() {
 
 // The rim's cell inside the bend opens to the north-east; every other rim cell is whole (0: a
 // fill makes it so), the tunnel's floor is left as it is (-1).
+#test
 fn test_a_rim_is_cut_inside_its_bend() {
   fills = intent::derive(tunnel(), []);
   c = fill_at(fills, 3, 1, 0);
@@ -57,6 +58,7 @@ fn test_a_rim_is_cut_inside_its_bend() {
 }
 
 // A room's walls are built, never cut — its corners included.
+#test
 fn test_built_walls_stay_whole() {
   it = intent::Intent { seed: 3, rooms: [intent::Room { x: 0, y: 0, w: 5, h: 4, z: 0, words: [] }], corridors: [] };
   for f in intent::derive(it, []) {
@@ -66,6 +68,7 @@ fn test_built_walls_stay_whole() {
 
 // A cave is cut on every layer it climbs: on its floor and above.  Every cut cell is its wall, and
 // both its neighbours on the open corner's side are inside the cave (not wall) on that layer.
+#test
 fn test_a_cave_is_cut_on_every_layer() {
   it = intent::Intent { seed: 11, rooms: [], corridors: [],
     domes: [intent::Dome { x: 0, y: 0, w: 21, h: 15, z: 0 }] };
@@ -89,6 +92,7 @@ fn test_a_cave_is_cut_on_every_layer() {
 }
 
 // A slant is saved as its corner's name and read back; a place with none writes no `slants`.
+#test
 fn test_a_slant_is_saved_and_read_back() {
   lf = place(intent::no_intent());
   w = lf.level.w;
@@ -105,6 +109,7 @@ fn test_a_slant_is_saved_and_read_back() {
 
 // `/` turns the cursor's cell round the four ways and back to whole; Shift+`/` the other way;
 // undo puts the slant back; a cell that is not set is not turned.
+#test
 fn test_the_editor_turns_a_slant() {
   lf = place(intent::no_intent());
   w = lf.level.w;
@@ -126,6 +131,7 @@ fn test_the_editor_turns_a_slant() {
 
 // A fill writes the derived slant; a slant set by hand stays through the next fill, and taking the
 // adjustment away gives the derived one back.
+#test
 fn test_a_fill_keeps_a_hand_set_slant() {
   lf = place(tunnel());
   ed = editor::new_editor(lf);

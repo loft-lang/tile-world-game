@@ -15,6 +15,7 @@ use game;
 // Orbury's width in cells (tools/orbury_gen.py's W): the town, and Thornfield east of it.
 const WIDE = 88;
 
+#test
 fn test_orbury_first_then_the_demo_village() {
   ws = game::worlds("..");
   assert(len(ws) == 2, "two worlds: {len(ws)}");
@@ -22,6 +23,7 @@ fn test_orbury_first_then_the_demo_village() {
   assert((ws[1] ?? game::WorldChoice { name: "", start: "" }).start == "demo", "then the demo village");
 }
 
+#test
 fn test_each_world_saves_apart() {
   assert(game::save_dir_of("demo") == "saves", "the demo village where it always saved");
   assert(game::save_dir_of("orbury") == "saves/orbury", "Orbury apart: {game::save_dir_of("orbury")}");
@@ -38,6 +40,7 @@ fn orbury() -> levels::LevelFile {
 }
 
 // The place file is as its intent says: filling it in again changes nothing.
+#test
 fn test_orbury_is_as_its_intent_says() {
   lf = orbury();
   theme = file("../theme.json").content() ?? "";
@@ -47,6 +50,7 @@ fn test_orbury_is_as_its_intent_says() {
 
 // From the dock over the stone bridge, up the main road's slopes to the middle terrace and on to
 // the market terrace.
+#test
 fn test_the_main_road_climbs_from_the_dock_to_the_market() {
   lf = orbury();
   w = lf.level;
@@ -61,6 +65,7 @@ fn test_the_main_road_climbs_from_the_dock_to_the_market() {
 }
 
 // A stair road: from the foot's street, up the steps in the middle terrace's front.
+#test
 fn test_a_stair_road_climbs_a_terrace() {
   lf = orbury();
   w = lf.level;
@@ -71,6 +76,7 @@ fn test_a_stair_road_climbs_a_terrace() {
 
 // The stream's bed is no trap (owner, 2026-11-08), and its banks slope (owner, 2026-11-09): fallen
 // in from the town's side, along the bed and straight up the town's bank onto the lane.
+#test
 fn test_the_bed_is_left_up_its_town_bank() {
   lf = orbury();
   w = lf.level;
@@ -84,6 +90,7 @@ fn test_the_bed_is_left_up_its_town_bank() {
 }
 
 // And up the far bank, onto the dock's side.
+#test
 fn test_the_bed_is_left_up_its_far_bank() {
   lf = orbury();
   w = lf.level;
@@ -93,6 +100,7 @@ fn test_the_bed_is_left_up_its_far_bank() {
 }
 
 // Under the bridge the bed is walked through: the stone bridge's three columns stand over it.
+#test
 fn test_the_bed_runs_under_the_stone_bridge() {
   lf = orbury();
   w = lf.level;
@@ -109,6 +117,7 @@ fn test_the_bed_runs_under_the_stone_bridge() {
 // where a hero who fell in is stuck (owner, 2026-11-08: still places to get stuck): steps of a
 // rise at most up or down, and from a slope's top (a layer's height less one) or across a sloping
 // front onto the floor beside it on the layer above.  The pools are shallows, waded through.
+#test
 fn test_no_pocket_in_the_bed() {
   lf = orbury();
   w = lf.level;
@@ -147,6 +156,7 @@ fn test_no_pocket_in_the_bed() {
 }
 
 // The shallows are waded through; deep water is not walked into.
+#test
 fn test_the_shallows_are_waded_and_deep_water_is_not() {
   lf = orbury();
   w = lf.level;
@@ -161,6 +171,7 @@ fn test_the_shallows_are_waded_and_deep_water_is_not() {
 // The stream winds (owner, 2026-11-08: no natural stream is straight), and the rails follow its far
 // bank: from the dock's end one unbroken track, round every bend, out at the east edge — never on
 // the bank's edge or in the bed.
+#test
 fn test_the_rails_follow_the_winding_bank() {
   lf = orbury();
   w = lf.level;
@@ -195,6 +206,7 @@ fn cell_key(x: integer, y: integer, z: integer) -> integer { ((z + 2) * 80 + y) 
 // The town's lines are broken up (owner, 2026-11-09: houses offset and moved up and down the hill,
 // foliage to finish the job) — and none of it shuts a door: from the dock, walking by the rules'
 // own steps over every layer (slopes, stairs, falls), every house's front door is reached.
+#test
 fn test_every_front_door_is_reached_from_the_dock() {
   lf = orbury();
   w = lf.level;
@@ -236,6 +248,7 @@ fn test_every_front_door_is_reached_from_the_dock() {
 
 // In the stream's bed the hero sees no further than its banks; on the road between two houses it
 // does — a house's wall with its roof above is no bank of earth.
+#test
 fn test_the_bed_is_a_trench_and_a_road_between_houses_is_not() {
   lf = orbury();
   w = lf.level;
@@ -249,6 +262,7 @@ fn test_the_bed_is_a_trench_and_a_road_between_houses_is_not() {
 // @FR-GM-Front: Orbury's terrace fronts slope (owner, 2026-11-09): up from the middle terrace onto
 // the market's anywhere along the front, no stairs; but the big house's front over the market is
 // a cliff, as is the hill behind it.
+#test
 fn test_orburys_fronts_slope_but_the_big_house_stands_on_a_cliff() {
   lf = orbury();
   w = lf.level;
@@ -266,6 +280,7 @@ fn test_orburys_fronts_slope_but_the_big_house_stands_on_a_cliff() {
 // @FR-GM-Front: every front of Orbury slopes outside the big house's cliff area and the houses —
 // where a tree or a bush stands on the ground above or below it too (the plant stands in the way,
 // the ground under it slopes) — so its 2D face is a grassy bank, not a cliff's stone.
+#test
 fn test_every_front_outside_the_cliff_area_slopes() {
   lf = orbury();
   w = lf.level;
@@ -298,6 +313,7 @@ fn test_every_front_outside_the_cliff_area_slopes() {
 // The lord's garden (owner, 2026-11-14) lies behind a hedge a layer high, with no gate: from beside
 // it the hedge is not crossed and not seen through; from the hilltop above its north side it is
 // stepped over, and the drop is a fall; and the house's side door opens onto it.
+#test
 fn test_the_lords_garden_is_entered_over_its_hedge_at_a_fall() {
   lf = orbury();
   l = lf.level;
@@ -317,6 +333,7 @@ fn test_the_lords_garden_is_entered_over_its_hedge_at_a_fall() {
 
 // The gardens' low hedges have gates, and the inn's terrace its low wall: seen across, not walked
 // across but at the gate.
+#test
 fn test_orburys_gardens_have_their_gates() {
   lf = orbury();
   l = lf.level;
@@ -332,6 +349,7 @@ fn test_orburys_gardens_have_their_gates() {
 // upper floor through the door onto it, and its low wall stops the hero at its edge.  The second
 // well-off house has an attic over its upper floor, a window in its gable; the smithy's roof is
 // flat; a cottage's out-house has one cell inside.
+#test
 fn test_orburys_houses_of_more_kinds() {
   lf = orbury();
   l = lf.level;
@@ -355,6 +373,7 @@ fn test_orburys_houses_of_more_kinds() {
 // one — upstairs in the inn, Hollis's ground floor, both floors of the second well-off house —
 // every cell of the inside is walked to from the corridor, through the rooms' doors; and the
 // corridor's own cells have no wall between them.
+#test
 fn test_every_room_is_reached_from_its_planned_corridor() {
   lf = orbury();
   l = lf.level;

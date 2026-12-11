@@ -53,6 +53,7 @@ fn pick(ed: editor::Editor, k: const rules::Kinds, name: text) {
   }
 }
 
+#test
 fn test_a_refill_gives_the_derived_cells() {
   lf = place();
   ed = editor::new_editor(lf);
@@ -62,6 +63,7 @@ fn test_a_refill_gives_the_derived_cells() {
   assert(!editor::refill(ed, lf, words()), "filling in again changes nothing");
 }
 
+#test
 fn test_a_hand_set_cell_survives_a_refill_and_no_doorway_closes() {
   lf = place();
   ed = editor::new_editor(lf);
@@ -107,6 +109,7 @@ fn test_a_hand_set_cell_survives_a_refill_and_no_doorway_closes() {
   }
 }
 
+#test
 fn test_taking_an_adjustment_away_gives_the_derived_cell_back() {
   lf = place();
   ed = editor::new_editor(lf);
@@ -123,6 +126,7 @@ fn test_taking_an_adjustment_away_gives_the_derived_cell_back() {
   assert(holds(lf, intent::derive(lf.intent, words()), []), "and the level is what derive says");
 }
 
+#test
 fn test_undo_takes_a_refill_back_as_one_edit() {
   lf = place();
   ed = editor::new_editor(lf);
@@ -132,6 +136,7 @@ fn test_undo_takes_a_refill_back_as_one_edit() {
   assert(!tile_world::is_set(lf.level.w, 0, 0, 0) && !tile_world::is_set(lf.level.w, 9, 2, 0), "the place is empty again");
 }
 
+#test
 fn test_the_intent_and_the_adjustments_survive_a_save() {
   lf = place();
   ed = editor::new_editor(lf);

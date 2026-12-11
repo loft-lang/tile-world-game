@@ -31,6 +31,7 @@ fn main() {
 
 // A torch (the staff) on the west wall: 0 there, then 1 .. 7 eastwards; the east wall is 8 steps
 // away and reads the darkest, 7.
+#test
 fn test_a_torch_fades_by_one_shade_a_step() {
   w = corridor();
   tile_world::place(w.w, -1, 0, 0, rules::th(w, "staff"));
@@ -38,6 +39,7 @@ fn test_a_torch_fades_by_one_shade_a_step() {
 }
 
 // A wall in the corridor at x 3 is lit (4) and stops the light: what is past it is dark.
+#test
 fn test_a_wall_takes_light_and_stops_it() {
   w = corridor();
   tile_world::place(w.w, -1, 0, 0, rules::th(w, "staff"));
@@ -47,6 +49,7 @@ fn test_a_wall_takes_light_and_stops_it() {
 
 // The ceiling over x 6 taken away: the sky lights x 6 (0) and its neighbours by distance, and
 // each cell takes the nearer of the two lights: x 3 is 4 from the torch, 3 from the sky.
+#test
 fn test_open_sky_is_a_light() {
   w = corridor();
   tile_world::place(w.w, -1, 0, 0, rules::th(w, "staff"));
@@ -56,6 +59,7 @@ fn test_open_sky_is_a_light() {
 
 // The hero takes the staff off the wall (walking west into it), carries the light east, and
 // hangs it in the socket on the east wall; a bare wall takes nothing (DESIGN.md: sockets only).
+#test
 fn test_the_staff_is_carried_and_fixed() {
   w = corridor();
   tile_world::place(w.w, -1, 0, 0, rules::th(w, "staff"));
@@ -74,6 +78,7 @@ fn test_the_staff_is_carried_and_fixed() {
 }
 
 // A staff on the floor is picked up by walking onto it and Q; with empty hands a bare wall is a wall.
+#test
 fn test_a_staff_on_the_floor_is_picked_up() {
   w = corridor();
   tile_world::place(w.w, 2, 0, 0, rules::th(w, "staff"));

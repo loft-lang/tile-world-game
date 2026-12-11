@@ -23,6 +23,7 @@ fn maze() -> gridroom::Room {
 
 // Every tile of the maze is walked to from its gate but the chest's own; the plot in the middle,
 // beside the chest, is reached — over the bridge — and by neither hand kept on the hedge.
+#test
 fn test_the_maze_is_walked_and_not_by_one_hand() {
   rm = maze();
   assert(rules::terrain_name(rm.level.k, tile_world::terrain(rm.level.w, 3, 3, 0)) == "stairs_up" && tile_world::terrain(rm.level.w, 4, 3, 1) != rules::VOID && tile_world::top(rm.level.w, 7, 4, 0) != 0, "the stairs, the bridge and the chest");
@@ -52,6 +53,7 @@ fn test_the_maze_is_walked_and_not_by_one_hand() {
 
 // What the hedges do to the view.  A low hedge is seen over from the path.  A high hedge closes the
 // view from the path — and from the bridge the walk beyond it is overlooked.
+#test
 fn test_the_mazes_hedges_and_its_overview() {
   rm = maze();
   up = gridroom::LAYER as float;
@@ -70,6 +72,7 @@ fn test_the_mazes_hedges_and_its_overview() {
 
 // A gate of the demo village's fenced garden leads to it, and its gate leads back: the game goes
 // through both, the hero coming out on the maze's outer walk and again on the village's path.
+#test
 fn test_the_maze_is_a_place_of_the_demo_village() {
   m = game::new_game("..");
   if !m { assert(false, "the game opens"); return; }

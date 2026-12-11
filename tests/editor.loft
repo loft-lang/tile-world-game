@@ -44,6 +44,7 @@ fn main() {
 }
 
 // void, the terrain kinds, then the things (the first is the cart), round the end both ways.
+#test
 fn test_the_palette() {
   lf = first_climb();
   ed = editor::new_editor(lf);
@@ -64,6 +65,7 @@ fn test_the_palette() {
 
 // Wall painted at (1, 1), then two chairs stacked at (2, 1); painting the same wall again
 // changes nothing and logs nothing.  Undo walks it all back, cursor following; redo replays it.
+#test
 fn test_paint_stack_undo_redo() {
   lf = first_climb();
   ed = editor::new_editor(lf);
@@ -91,6 +93,7 @@ fn test_paint_stack_undo_redo() {
 }
 
 // An edit after an undo drops what was undone: redo has nothing, and the undone wall stays gone.
+#test
 fn test_a_new_edit_drops_the_undone() {
   lf = first_climb();
   ed = editor::new_editor(lf);
@@ -107,6 +110,7 @@ fn test_a_new_edit_drops_the_undone() {
 
 // Erasing (2, 6) takes the chair off, then unsets the floor — with no ground on layer 0 it
 // reads as void.  Painting void at (3, 3) sets it: a pit, which saves as `_`.
+#test
 fn test_erase_and_void() {
   lf = first_climb();
   ed = editor::new_editor(lf);
@@ -128,6 +132,7 @@ fn test_erase_and_void() {
 
 // The start moved to (5, 5, 0) carries the hero; the goal set at (11, 1, 1) becomes a "cell"
 // goal.  Undo puts back the "layer 1" goal and the start at (1, 1, 0).
+#test
 fn test_markers() {
   lf = first_climb();
   ed = editor::new_editor(lf);
@@ -147,6 +152,7 @@ fn test_markers() {
 }
 
 // An edited level saves, loads back to the same cells and goal, and saves to the same text.
+#test
 fn test_an_edit_survives_a_save() {
   lf = first_climb();
   ed = editor::new_editor(lf);
@@ -171,6 +177,7 @@ struct Playing {
   l: rules::Level
 }
 
+#test
 fn test_a_played_copy_leaves_the_level() {
   lf = first_climb();
   p = Playing { l: rules::level(rules::kinds()) };
@@ -184,6 +191,7 @@ fn test_a_played_copy_leaves_the_level() {
 // The first climb's cells span (0, 0) to (12, 8).  A 13-wide view follows within 0..39: it
 // moves when the hero passes cell 10 (two from its right edge) and stops at 27; a level as
 // wide as the view never moves.  Rooms of 13 count from the level's edge, both ways.
+#test
 fn test_camera() {
   b = camera::bounds(first_climb().level.w);
   assert(b.0 == 0 && b.1 == 0 && b.2 == 12 && b.3 == 8, "bounds {b.0} {b.1} {b.2} {b.3}");
@@ -201,6 +209,7 @@ fn test_camera() {
 // north-west, north and north-east (269 270 271 — tests/materials.loft has the numbers).
 // Erasing the middle one leaves (4, 2) with no west neighbour: a north-west piece too (269).
 // One undo puts back both: the erased cell and the neighbour's piece.
+#test
 fn test_materials_paint_retile_and_undo() {
   lf = first_climb();
   mats = materials::load(file("../theme.json").content() ?? "", lf.level.k);
@@ -224,6 +233,7 @@ fn test_materials_paint_retile_and_undo() {
 
 // Categories (theme.json): 2 is Water, whose first entry is the lake; 6 is Things, the cart
 // first; there is no 9th, nor a 0th, and the pick stays.
+#test
 fn test_palette_categories() {
   lf = first_climb();
   k = lf.level.k;
@@ -247,6 +257,7 @@ fn grass_at(lf: const levels::LevelFile, ed: const editor::Editor, x: integer, y
 
 // Fill from (1, 1) with grass paints the 32 cells and nothing past the river or onto the rails;
 // one undo takes all of it back.
+#test
 fn test_fill() {
   lf = first_climb();
   ed = brush_editor(lf);
@@ -265,6 +276,7 @@ fn test_fill() {
 
 // R at (1, 1), the cursor to (3, 2), R again: a wall over x 1..3, y 1..2 — and (4, 1) stays
 // floor.  The mark is dropped.
+#test
 fn test_rectangle() {
   lf = first_climb();
   ed = brush_editor(lf);
@@ -280,6 +292,7 @@ fn test_rectangle() {
 
 // The chair at (2, 6) copied (no mark: the cursor's cell) and pasted at (4, 6); undo takes the
 // pasted one away again.
+#test
 fn test_copy_and_paste() {
   lf = first_climb();
   ed = brush_editor(lf);
@@ -292,6 +305,7 @@ fn test_copy_and_paste() {
 }
 
 // The eyedropper: the chair on (2, 6), the floor kind on (1, 1), and grass once painted there.
+#test
 fn test_pick_under() {
   lf = first_climb();
   ed = brush_editor(lf);
@@ -311,6 +325,7 @@ fn test_pick_under() {
 // A cell goal at (5, 7) has a path ending there; one at (11, 1) has none.  Chests: (3, 6) is
 // fine; (10, 6) is cut off; (1, 7), walled in at (1, 6), (2, 6) and (2, 7) beside the border —
 // its door at (1, 8) walled up too — is cut off and hidden: no walkable cell sees it.
+#test
 fn test_the_checks() {
   lf = first_climb();
   ed = editor::new_editor(lf);
@@ -342,6 +357,7 @@ fn test_the_checks() {
 // A slope painted: the cell under the cursor raised a step at a time, up to 3 (a step more is the
 // layer above), lowered back to 0 and no further; undone it is back where it was; saved, its rise
 // is in the file.
+#test
 fn test_raise_and_lower_a_slope() {
   lf = first_climb();
   ed = editor::new_editor(lf);
@@ -360,6 +376,7 @@ fn test_raise_and_lower_a_slope() {
 
 // A junction painted: "junction 1" puts a rail with that junction's picture, a piece the level
 // knows — its joins are the junction's, not the plain rail's.
+#test
 fn test_paint_a_junction() {
   lf = first_climb();
   mats = materials::load(file("../theme.json").content() ?? "", lf.level.k);
@@ -379,6 +396,7 @@ fn test_paint_a_junction() {
 // Figures (A1): the palette's figures come after the things, by name; one painted on a cell is
 // there — a rat on (2, 1) — another painted over it takes its place, erase takes it away, undo
 // brings it back; saved and loaded back, it is in the place file's enemies.
+#test
 fn test_a_figure_placed_saved_and_loaded() {
   lf = first_climb();
   ed = editor::new_editor(lf);
@@ -402,6 +420,7 @@ fn test_a_figure_placed_saved_and_loaded() {
 // Doors and text (A2): the cursor's cell made a door to the farm — named after it, coming out at
 // the farm's door named after this place — and text written on another; each saved and loaded
 // back; set again with nothing, gone.
+#test
 fn test_a_door_and_text_made() {
   lf = first_climb();
   ed = editor::new_editor(lf);
@@ -426,6 +445,7 @@ fn test_a_door_and_text_made() {
 
 // What a place serves (A3): a tag added, saved and loaded back; added again, taken away; not a
 // tag, refused.
+#test
 fn test_a_tag_served() {
   lf = first_climb();
   k = lf.level.k;

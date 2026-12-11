@@ -46,6 +46,7 @@ fn main() {
 
 
 // Walls and water stop the hero; so does the void.
+#test
 fn test_walls_and_water_block() {
   w = row(4);
   tile_world::set_terrain(w.w, 2, 0, 0, rules::tr(w, "water"));
@@ -58,6 +59,7 @@ fn test_walls_and_water_block() {
 
 // Rails at x 1..3; a cart at 1 is pushed to 2 and to 3; pushed on past the rails' end, onto free
 // floor, it derails there (tests/tracks.loft has the rest).
+#test
 fn test_cart_runs_on_rails() {
   w = row(6);
   tile_world::fill(w.w, 1, 0, 3, 0, 0, rules::tr(w, "rail"));
@@ -73,6 +75,7 @@ fn test_cart_runs_on_rails() {
 // Pulling a cart: the hero at 2 walks west and the cart at 3 follows onto 2, and again onto 1
 // (the cell the hero left is rail each time).  From the floor at 4 the hero pulls east: the
 // cell it leaves is no rail, so the cart at 3 stays and the hero walks alone.
+#test
 fn test_cart_is_pulled_along_rails() {
   w = row(6);
   tile_world::fill(w.w, 1, 0, 3, 0, 0, rules::tr(w, "rail"));
@@ -95,6 +98,7 @@ fn test_cart_is_pulled_along_rails() {
 
 // A rock on the rails stops a pushed cart; the cart does not push it on.  The rock itself is
 // pushed, never pulled, and is not pushed into a cart or another rock.
+#test
 fn test_rock_blocks_rails_and_is_only_pushed() {
   w = row(7);
   tile_world::fill(w.w, 1, 0, 5, 0, 0, rules::tr(w, "rail"));
@@ -127,6 +131,7 @@ fn test_rock_blocks_rails_and_is_only_pushed() {
 
 // A chair is pushed across the floor; against a table it cannot go on, so the hero climbs onto
 // it (height 1) and from it onto the table (height 2), and steps down to the floor.
+#test
 fn test_chair_climbs_tables() {
   w = row(6);
   tile_world::place(w.w, 1, 0, 0, rules::th(w, "chair"));
@@ -150,6 +155,7 @@ fn test_chair_climbs_tables() {
 //
 //   layer 0:  . h T T .        layer 1:        . .
 //            x 0 1 2 3 4                       x 2 3 (floor over the tables' row, beside x 1)
+#test
 fn test_a_chair_on_a_table_reaches_the_next_layer() {
   w = row(5);
   tile_world::place(w.w, 1, 0, 0, rules::th(w, "chair"));
@@ -186,6 +192,7 @@ fn test_a_chair_on_a_table_reaches_the_next_layer() {
 }
 
 // A chair is pushed along a row of tables at table height.
+#test
 fn test_chair_slides_along_tables() {
   w = row(5);
   tile_world::place(w.w, 1, 0, 0, rules::th(w, "table"));
@@ -200,6 +207,7 @@ fn test_chair_slides_along_tables() {
   assert(at(w) == "2,0,0 h2", "the hero on the second: {at(w)}");
 }
 
+#test
 fn test_view() {
   w = row(4);
   tile_world::set_terrain(w.w, 1, 0, 0, rules::tr(w, "rail"));
@@ -212,6 +220,7 @@ fn test_view() {
 
 // A train of carts: rails at x 1..8, carts at 2, 3, 4.  The hero at 1 pushes all three on to
 // 3, 4, 5 (strength 3).  A fourth cart at 6 makes a train of four from 3: too heavy.
+#test
 fn test_a_train_is_pushed_up_to_the_strength() {
   w = row(10);
   tile_world::fill(w.w, 1, 0, 8, 0, 0, rules::tr(w, "rail"));
@@ -229,6 +238,7 @@ fn test_a_train_is_pushed_up_to_the_strength() {
 }
 
 // A train stops at a rock even when the hero is strong enough.
+#test
 fn test_a_train_stops_at_a_rock() {
   w = row(8);
   tile_world::fill(w.w, 1, 0, 6, 0, 0, rules::tr(w, "rail"));
@@ -242,6 +252,7 @@ fn test_a_train_stops_at_a_rock() {
 
 // Pulling: a train of two behind the hero follows one cell; a train of three is too heavy, and
 // the hero walks off alone.
+#test
 fn test_a_train_is_pulled_up_to_the_strength() {
   w = row(10);
   tile_world::fill(w.w, 1, 0, 8, 0, 0, rules::tr(w, "rail"));
@@ -264,6 +275,7 @@ fn test_a_train_is_pulled_up_to_the_strength() {
 // A green potion, picked up by walking onto it empty-handed and drunk with the swing key (owner),
 // adds 2 to both strengths at once, for 60000 ms of the world's clock: four carts pushed and three
 // pulled while it lasts, and not a millisecond after.
+#test
 fn test_a_potion_strengthens_for_a_minute() {
   w = row(12);
   tile_world::fill(w.w, 2, 0, 10, 0, 0, rules::tr(w, "rail"));
@@ -293,6 +305,7 @@ fn test_a_potion_strengthens_for_a_minute() {
 // A chest never moves.  Walked into, it opens — a point, one move, the hero staying put — and
 // stays where it is; it is not pulled either.  An open chest is climbed like a table from a
 // chair (1, then 2), but holds no chair.
+#test
 fn test_a_chest_opens_and_is_climbed_from_a_chair() {
   w = row(7);
   chest = rules::th(w, "chest");
@@ -321,6 +334,7 @@ fn test_a_chest_opens_and_is_climbed_from_a_chair() {
 //
 //   C . ! C
 //  x 0 1 2 3
+#test
 fn test_the_signpost_counts_closed_chests() {
   w = row(4);
   tile_world::place(w.w, 0, 0, 0, rules::th(w, "chest"));
@@ -347,6 +361,7 @@ fn slope() -> rules::Level {
   w
 }
 
+#test
 fn test_a_slope_reaches_the_next_layer() {
   w = slope();
   rules::put_hero(w, 0, 0, 0);
@@ -359,6 +374,7 @@ fn test_a_slope_reaches_the_next_layer() {
 }
 
 // Two steps up at once is too steep: x 1 flattened leaves rise 2 beside the floor.
+#test
 fn test_a_steep_rise_blocks() {
   w = slope();
   tile_world::set_rise(w.w, 1, 0, 0, 0);
@@ -377,6 +393,7 @@ fn ledge(levels: integer) -> rules::Level {
 // Off the ledge east into the void: a fall of 1, 2 and 3 layers costs 1, 3 and 6 of the
 // hero's 6 health (kinds.json), and lands on the floor below.  A chair there (1) makes a
 // one-layer drop three steps: no fall, no cost.  With no health left the hero moves no more.
+#test
 fn test_falls_cost_health() {
   one = ledge(1);
   assert(one.health == 6, "full health: {one.health}");
@@ -395,6 +412,7 @@ fn test_falls_cost_health() {
 }
 
 // With nothing below the void — no layer under it holds that cell — the step is not taken.
+#test
 fn test_no_fall_into_nothing() {
   w = rules::level(rules::kinds());
   tile_world::set_terrain(w.w, 0, 0, 1, rules::tr(w, "floor"));
@@ -405,6 +423,7 @@ fn test_no_fall_into_nothing() {
 
 // A ceiling over the slope's top (layer 1 set over x 3): the hero does not climb up through it,
 // and walks on east, down to the floor of its own layer.
+#test
 fn test_no_climb_through_a_ceiling() {
   w = slope();
   tile_world::set_terrain(w.w, 3, 0, 1, rules::tr(w, "floor"));
@@ -413,6 +432,7 @@ fn test_no_climb_through_a_ceiling() {
 }
 
 // A tree stops the hero but not light or sight.
+#test
 fn test_a_tree_blocks_and_lets_light_through() {
   w = row(4);
   tile_world::set_terrain(w.w, 2, 0, 0, rules::tr(w, "tree"));
@@ -427,6 +447,7 @@ fn test_a_tree_blocks_and_lets_light_through() {
 //
 //   . h % .
 //  x 0 1 2 3
+#test
 fn test_the_hero_climbs_a_fence_and_nothing_crosses_it() {
   w = row(4);
   tile_world::set_terrain(w.w, 2, 0, 0, rules::tr(w, "fence"));
@@ -447,6 +468,7 @@ fn test_the_hero_climbs_a_fence_and_nothing_crosses_it() {
 
 // A fence edge between x 1 and x 2: the hero climbs over it; a chair pushed at it does not
 // cross, so the hero climbs the chair instead.  A wall edge there stops the hero.
+#test
 fn test_a_fence_edge_is_climbed_over() {
   w = row(4);
   tile_world::set_edge(w.w, 2, 0, 0, tile_world::WEST, rules::ed(w, "fence"));
@@ -461,6 +483,7 @@ fn test_a_fence_edge_is_climbed_over() {
 
 // A low wall between x 1 and x 2 (owner, 2026-11-14): not stepped over from the ground, climbed
 // from a chair; seen across; nothing is pushed across it.
+#test
 fn test_a_low_wall_is_climbed_from_a_chair() {
   w = row(5);
   tile_world::set_edge(w.w, 2, 0, 0, tile_world::WEST, rules::ed(w, "low_wall"));
@@ -475,6 +498,7 @@ fn test_a_low_wall_is_climbed_from_a_chair() {
 }
 
 // A low hedge is too high for a chair: it is jumped from a table (2).
+#test
 fn test_a_low_hedge_is_jumped_from_a_table() {
   w = row(6);
   tile_world::set_edge(w.w, 3, 0, 0, tile_world::WEST, rules::ed(w, "low_hedge"));
@@ -493,6 +517,7 @@ fn test_a_low_hedge_is_jumped_from_a_table() {
 
 // A hedge stands a layer high and stops sight: got over only from a layer's height — here a
 // hillside's rise, a table and a chair on it — and the drop down its far side is a fall.
+#test
 fn test_a_hedge_is_crossed_from_a_layers_height_and_costs_a_fall() {
   w = row(6);
   tile_world::set_edge(w.w, 3, 0, 0, tile_world::WEST, rules::ed(w, "hedge"));
@@ -510,6 +535,7 @@ fn test_a_hedge_is_crossed_from_a_layers_height_and_costs_a_fall() {
 
 // A hedge along the foot of a cliff is stepped over from the terrace above it, and the drop is the
 // cliff's fall as ever; from below it is not crossed.
+#test
 fn test_a_hedge_at_a_cliffs_foot_is_crossed_from_above() {
   w = rules::level(rules::kinds());
   tile_world::fill(w.w, 0, 0, 3, 0, 0, rules::tr(w, "floor"));
@@ -524,6 +550,7 @@ fn test_a_hedge_at_a_cliffs_foot_is_crossed_from_above() {
 
 // Walking into a closed door opens it — one move, the hero stays — and it no longer stops
 // light; the next step goes through.
+#test
 fn test_a_door_opens() {
   w = row(4);
   tile_world::set_terrain(w.w, 2, 0, 0, rules::tr(w, "door"));
@@ -542,6 +569,7 @@ fn test_a_door_opens() {
 //
 //   layer 1:    . > .        layer 0:  . . < .
 //              x 1 2 3                x 0 1 2 3
+#test
 fn test_stairs_change_layer() {
   w = row(4);
   tile_world::set_terrain(w.w, 2, 0, 0, rules::tr(w, "stairs_up"));
@@ -558,6 +586,7 @@ fn test_stairs_change_layer() {
 
 // Picked up on the way, an axe fells the tree at x 2 and the fence at x 3 to floor: each one
 // move, the hero staying put, and the next step walks on.
+#test
 fn test_an_axe_fells_trees_and_fences() {
   w = row(5);
   tile_world::place(w.w, 1, 0, 0, rules::th(w, "axe"));
@@ -594,6 +623,7 @@ fn top_name(w: const rules::Level, x: integer, y: integer) -> text {
 
 // Each blow leaves a stick beside the tree, while there is room: the preferred side, then the
 // other, then none.  The fourth blow fells it; the sticks stay.
+#test
 fn test_a_tree_drops_sticks_and_falls_at_the_fourth_blow() {
   w = grove();
   s = if rules::prefers_right(2, 1, 0) { 2 } else { 0 };
@@ -625,6 +655,7 @@ fn below(w: const rules::Level, x: integer, y: integer, z: integer) -> text {
   rules::thing_name(w.k, tile_world::top(w.w, x, y, z))
 }
 
+#test
 fn test_a_ledge_tree_drops_its_sticks_below() {
   w = ledge_tree();
   s = if rules::prefers_right(2, 1, 0) { 2 } else { 0 };
@@ -658,6 +689,7 @@ fn test_a_ledge_tree_drops_its_sticks_below() {
 }
 
 // A stone is a big thing: height 2, stood on like a chest — not from the floor, from a chair.
+#test
 fn test_a_stone_is_stood_on_like_a_chest() {
   w = row(5);
   tile_world::place(w.w, 2, 0, 0, rules::th(w, "rock"));
@@ -671,6 +703,7 @@ fn test_a_stone_is_stood_on_like_a_chest() {
 
 // A stone pushed along carries the item resting on it; a chest opened keeps it on top; the hero
 // puts an item down on a big thing it stands on, not on a chair.
+#test
 fn test_a_big_thing_keeps_its_item() {
   w = row(6);
   tile_world::place(w.w, 2, 0, 0, rules::th(w, "rock"));
@@ -700,6 +733,7 @@ fn test_a_big_thing_keeps_its_item() {
 }
 
 // No room beside (a corridor): four blows fell it all the same, and nothing drops.
+#test
 fn test_a_tree_without_room_drops_nothing() {
   w = row(5);
   tile_world::set_terrain(w.w, 2, 0, 0, rules::tr(w, "tree"));
@@ -711,6 +745,7 @@ fn test_a_tree_without_room_drops_nothing() {
 }
 
 // Each tree counts its own blows, and a saved situation keeps the count it had.
+#test
 fn test_each_tree_counts_its_blows() {
   w = grove();
   tile_world::set_terrain(w.w, 0, 1, 0, rules::tr(w, "tree"));
@@ -728,6 +763,7 @@ fn test_each_tree_counts_its_blows() {
 }
 
 // The tree's stick is a torch's stick: the axe swapped for it, dipped in tar.
+#test
 fn test_a_tree_stick_becomes_a_torch() {
   w = grove();
   tile_world::place(w.w, 4, 0, 0, rules::th(w, "tar_barrel"));
@@ -745,6 +781,7 @@ fn test_a_tree_stick_becomes_a_torch() {
 // Holding an item (a sword), a rock at x 3 is not pushed and a chair behind is not pulled: the
 // hero only walks.  Put down (x 1), the sword lies under the hero, and the next pull drags the
 // chair.
+#test
 fn test_holding_an_item_keeps_the_hands_busy() {
   w = row(5);
   tile_world::place(w.w, 2, 0, 0, rules::th(w, "sword"));
@@ -767,6 +804,7 @@ fn test_holding_an_item_keeps_the_hands_busy() {
 
 // Q (owner, 2026-11-07): walking over an item no longer takes it; Q takes the one before the hero,
 // and with full hands swaps it: the sword is left where the axe was.
+#test
 fn test_q_takes_and_swaps() {
   w = row(4);
   tile_world::place(w.w, 1, 0, 0, rules::th(w, "sword"));
@@ -787,6 +825,7 @@ fn test_q_takes_and_swaps() {
 // Q acts on the cell before the hero, never the one it stands on: with nothing to take there it
 // puts the held one down there, onto a bare table too, never into a wall; with nothing held and
 // nothing there it is Blocked.
+#test
 fn test_q_takes_from_the_cell_faced_and_puts_down() {
   w = row(4);
   tile_world::place(w.w, 0, 0, 0, rules::th(w, "axe"));
@@ -812,6 +851,7 @@ fn test_q_takes_from_the_cell_faced_and_puts_down() {
 }
 
 // Walking into a well saves the situation — the game keeps it — and the hero stays put.
+#test
 fn test_a_well_saves() {
   w = row(4);
   tile_world::set_terrain(w.w, 2, 0, 0, rules::tr(w, "well"));
@@ -821,6 +861,7 @@ fn test_a_well_saves() {
 
 // The hero faces the way it last tried to walk — a wall it bumps into too — and, pulling, the
 // thing it pulls.  It starts facing down.
+#test
 fn test_the_hero_faces_its_way() {
   w = row(4);
   rules::put_hero(w, 1, 0, 0);
@@ -834,6 +875,7 @@ fn test_the_hero_faces_its_way() {
 // A swing strikes the cell the hero faces: with the axe, a tree there takes its blows as walking
 // into it does, the hero staying put; at the air, or with the sword, a swing hits nothing; with
 // nothing to swing (empty hands, a torch), nothing happens.
+#test
 fn test_a_swing_strikes_what_the_hero_faces() {
   w = row(5);
   tile_world::place(w.w, 1, 0, 0, rules::th(w, "axe"));
@@ -869,6 +911,7 @@ fn test_a_swing_strikes_what_the_hero_faces() {
 //   layer 1:  . . # #      (x 2, 3: the terrace's ground)
 //   layer 0:  . . W W      (x 0, 1: the ground below; W the terrace's solid earth)
 //            x 0 1 2 3     the front between x 1 and x 2, sloping on row y 0, a cliff on row y 1
+#test
 fn test_a_sloping_front_is_walked_up_and_down() {
   w = rules::level(rules::kinds());
   for y in 0..2 {
@@ -915,6 +958,7 @@ fn thing_at(w: const rules::Level, x: integer, y: integer, z: integer) -> text {
 
 // @FR-GM-Front: a thing is pushed up a sloping front and down it again, the hero walking after it
 // without a fall — from the foot, over the front, and from the top; a cliff stops it.
+#test
 fn test_a_thing_is_pushed_up_and_down_a_sloping_front() {
   w = pushing_terrace();
   tile_world::place(w.w, 2, 0, 0, rules::th(w, "anvil"));
@@ -940,6 +984,7 @@ fn test_a_thing_is_pushed_up_and_down_a_sloping_front() {
 }
 
 // @FR-GM-Front: a thing is pulled down a sloping front and up it again, the hero walking it.
+#test
 fn test_a_thing_is_pulled_down_and_up_a_sloping_front() {
   w = pushing_terrace();
   tile_world::place(w.w, 4, 0, 1, rules::th(w, "chair"));
@@ -957,6 +1002,7 @@ fn test_a_thing_is_pulled_down_and_up_a_sloping_front() {
 }
 
 // @FR-GM-Front: an item in the way of a push slides up a sloping front, and down it.
+#test
 fn test_an_item_is_shoved_over_a_sloping_front() {
   w = pushing_terrace();
   tile_world::place(w.w, 1, 0, 0, rules::th(w, "anvil"));

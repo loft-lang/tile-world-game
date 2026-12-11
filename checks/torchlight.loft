@@ -83,6 +83,7 @@ fn differing(g: const game::Game) -> (integer, integer, integer) {
 
 // The flicker held still (no step dims a flame): a torch's reach leaves its flicker out, which a
 // GPU draws as its glow (test_a_flicker_eases), where the CPU dims the light a shade.
+#test
 fn test_the_torches_light_what_the_cpu_lights() {
   for place in ["orbury", "demo"] {
     g = night_in(place);
@@ -96,6 +97,7 @@ fn test_the_torches_light_what_the_cpu_lights() {
 
 // The torches are the lights the CPU is given, one by one: the same places, each starting where
 // its light starts without the flicker.
+#test
 fn test_the_torches_are_the_lights() {
   g = night_in("orbury");
   w = g.world;
@@ -116,6 +118,7 @@ fn test_the_torches_are_the_lights() {
 // A flame's glow over four seconds, a frame at a time: never beyond the flicker's two steps, and
 // eased (no frame moves it far); at the start of each of 40 steps what the CPU's flicker says (1
 // full, FLICKER_LOW one shade dimmer).
+#test
 fn test_a_flicker_eases() {
   g = night_in("orbury");
   w = g.world;

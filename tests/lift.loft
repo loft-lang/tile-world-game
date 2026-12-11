@@ -38,6 +38,7 @@ fn main() {
 
 // A cart on the platform; the lever thrown from (6, 4): at 999 still below, at 1000 the platform and
 // its cart on layer 1, the shaft open where it was.
+#test
 fn test_the_lift_carries_a_cart_up() {
   w = mine();
   tile_world::place(w.w, 5, 3, 0, rules::th(w, "cart"));
@@ -56,6 +57,7 @@ fn test_the_lift_carries_a_cart_up() {
 }
 
 // Riding: the hero standing on the cart on the platform throws the lever beside it and goes up too.
+#test
 fn test_the_hero_rides_the_lift() {
   w = mine();
   tile_world::place(w.w, 5, 3, 0, rules::th(w, "cart"));
@@ -69,6 +71,7 @@ fn test_the_hero_rides_the_lift() {
 // A stop under water is passed by: a third stop below, on layer -1, its shaft cell water — sent
 // from layer 0, the lift goes up instead (the next stop down not open).  And with the shaft not
 // clear — floor set in it on layer 1 — it does not move.
+#test
 fn test_a_stop_under_water_and_a_shaft_not_clear() {
   w = mine();
   tile_world::set_terrain(w.w, 5, 3, -1, rules::tr(w, "water"));

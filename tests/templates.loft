@@ -35,6 +35,7 @@ fn main() {
 // at 120 ms each; at 540 it aims at the hero's cell and dives at 100 ms a cell — (5, 2) at 540,
 // (4, 2), (3, 2) beside it at 740 — nips for 1 at 840, then flies 3 cells away, 120 ms each from
 // 940; the swoop is over at 1300.
+#test
 fn test_a_bat_swoops() {
   w = room(12, 5);
   rules::put_hero(w, 2, 2, 0);
@@ -59,6 +60,7 @@ fn test_a_bat_swoops() {
 }
 
 // A swoop lands on the cell it aimed at: the hero stepping off it during the dive is missed.
+#test
 fn test_a_swoop_is_dodged() {
   w = room(12, 5);
   rules::put_hero(w, 2, 2, 0);
@@ -72,6 +74,7 @@ fn test_a_swoop_is_dodged() {
 
 // The swoop rests 2000 ms from its end: the bat keeps its distance meanwhile — never closer than the
 // swoop's 3 — and swoops again after.
+#test
 fn test_a_swoop_rests() {
   w = room(12, 5);
   rules::put_hero(w, 2, 2, 0);
@@ -91,6 +94,7 @@ fn test_a_swoop_rests() {
 }
 
 // A blow breaks a template (no poise): the bat, struck down by a torch as it comes in.
+#test
 fn test_a_blow_ends_the_swoop() {
   w = room(12, 5);
   rules::put_hero(w, 2, 2, 0);

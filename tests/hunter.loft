@@ -43,6 +43,7 @@ fn main() {
 
 // The lit hero 6 west: at 600 it shoots, the arrow a cell every 30 ms — on the hero at 780, a
 // point; again at 2100, on the hero at 2280.
+#test
 fn test_a_hunter_shoots_the_lit_hero() {
   w = hall(12, 1, true);
   rules::put_hero(w, 0, 0, 0);
@@ -60,6 +61,7 @@ fn test_a_hunter_shoots_the_lit_hero() {
 
 // The dark hides the hero from its aim: unlit on x 0, the hunter nesting on x 8 roaming 4 (never
 // within 2), in 20 s it never shoots.
+#test
 fn test_the_dark_hides_the_hero_from_a_hunter() {
   w = hall(12, 1, true);
   rules::put_hero(w, 0, 0, 0);
@@ -71,6 +73,7 @@ fn test_the_dark_hides_the_hero_from_a_hunter() {
 // It hunts other enemies: in daylight, the hero away on layer 2, a rat on x 3 (asleep: it does not
 // act) 5 west of the hunter on x 8 — at 600 it shoots, the rat hit at 750.  With the hero in sight
 // (x 11, 3 east) it shoots the hero instead: hit at 690, the rat untouched.
+#test
 fn test_a_hunter_hunts_other_enemies_but_prefers_the_hero() {
   w = hall(12, 1, false);
   rules::put_hero(w, 0, 0, 2);
@@ -108,6 +111,7 @@ fn test_a_hunter_hunts_other_enemies_but_prefers_the_hero() {
 // the hunter roaming x 4 .. 11 — is never shot, in 10 s.  A rock on x 5 between it and the lit hero
 // on x 2: it sees the hero over the rock but does not shoot (the arrow would stop there).  With arrows
 // that fly only 4 cells, the lit hero 6 away is not shot.
+#test
 fn test_a_hunter_shoots_only_what_it_sees_and_can_hit() {
   w = hall(12, 1, true);
   rules::put_hero(w, 0, 0, 2);
@@ -135,6 +139,7 @@ fn test_a_hunter_shoots_only_what_it_sees_and_can_hit() {
 // Its arrows throw no levers, and set off bombs: shot at the lit hero on (2, 0) at 600, the hero
 // steps aside to (2, 1); the arrow flies on, and at 840 meets a lever on x 0 — stopped, the lever
 // unthrown — or a bomb there — the blast, 3 from the hero: a point.
+#test
 fn test_a_hunters_arrow_passes_levers_and_sets_off_bombs() {
   for what in ["lever_straight", "bomb"] {
     w = hall(12, 2, true);
@@ -156,6 +161,7 @@ fn test_a_hunters_arrow_passes_levers_and_sets_off_bombs() {
 
 // Hurt, it flees as an ordinary enemy: struck to 2 beside the hero, at 600 it steps away (x 2),
 // shooting nothing.
+#test
 fn test_a_hurt_hunter_flees() {
   w = hall(12, 1, true);
   rules::put_hero(w, 0, 0, 0);

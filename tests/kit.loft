@@ -34,6 +34,7 @@ fn main() {
 }
 
 // A house: roof over its top rows, wall along its bottom row, its door in the middle of that row.
+#test
 fn test_a_house_is_roof_walls_and_a_door() {
   lf = garden();
   assert(kind_at(lf, 5, 9, 0) == "wall" && kind_at(lf, 8, 10, 0) == "wall", "roof and walls are walls");
@@ -42,6 +43,7 @@ fn test_a_house_is_roof_walls_and_a_door() {
 
 // The slope: three cells rising 1, 2, 3 northward from (19, 8); the hero walks up them and on to
 // the ledge's grass on layer 1.
+#test
 fn test_the_slope_leads_onto_the_ledge() {
   lf = garden();
   w = lf.level;
@@ -55,6 +57,7 @@ fn test_the_slope_leads_onto_the_ledge() {
 
 // The path crosses the brook as a ford: drawn after the water, its cells win, so the way along
 // it is walkable end to end.
+#test
 fn test_the_path_fords_the_brook() {
   lf = garden();
   w = lf.level;
@@ -66,6 +69,7 @@ fn test_the_path_fords_the_brook() {
 }
 
 // The grove scatters trees on its own grass only, and the same seed gives the same trees.
+#test
 fn test_a_grove_scatters_trees_the_same_every_time() {
   a = garden();
   b = garden();
@@ -83,6 +87,7 @@ fn test_a_grove_scatters_trees_the_same_every_time() {
 
 // The lift room's ramp: from the lower gallery up three steps onto the upper one, a layer up,
 // with open sky over the ramp so there is no ceiling to stop the climb.
+#test
 fn test_a_ramp_joins_the_two_galleries() {
   lf = place("the_lift");
   w = lf.level;
@@ -93,6 +98,7 @@ fn test_a_ramp_joins_the_two_galleries() {
 
 // The items shape: the smithy's anvil on the floor, and a socket holding a burning torch on the
 // wall; the furnishing scattered round them leaves the door's way in free.
+#test
 fn test_items_stand_where_they_are_put() {
   lf = place("the_smithy");
   w = lf.level;
@@ -105,6 +111,7 @@ fn test_items_stand_where_they_are_put() {
 
 // A tunnel (a trail with a rim) opens a doorway where it meets a room's wall, and a word scatters
 // its rocks off the rails that run through the room.
+#test
 fn test_a_tunnel_opens_into_a_room_and_rubble_keeps_off_the_rails() {
   lf = place("the_workings");
   w = lf.level;
@@ -147,6 +154,7 @@ fn fight(name: text, kind: text, weapon: text, blow: integer) {
   assert((w.enemies[0]!.hp) == 9 - blow, "{name}: a blow costs the {kind} {blow}: {w.enemies[0]!.hp}");
 }
 
+#test
 fn test_the_fight_rooms() {
   fight("the_rat_run", "rat", "sword", 2);
   fight("the_bat_cave", "bat", "burning_torch", 2);
@@ -157,6 +165,7 @@ fn test_the_fight_rooms() {
 
 // The hunter's hall has rubble for cover, and still a way from the door to the far end: the
 // scattering never cuts the floor in two.
+#test
 fn test_the_hunters_hall_has_cover_and_a_way_through() {
   lf = place("the_hunters_hall");
   w = lf.level;
@@ -170,6 +179,7 @@ fn test_the_hunters_hall_has_cover_and_a_way_through() {
 // house 3 wide from (3, 3); the cell beside it keeps its tree.  (The blob's record of the ground
 // under its trees is a record type of its own: kept beside the cells in one struct as the cells'
 // own type, it was the cells, and the door's front stayed a tree.)
+#test
 fn test_a_door_front_on_a_grove_is_its_ground() {
   it = intent::Intent { seed: 4, rooms: [], corridors: [],
     blobs: [intent::Blob { x: 0, y: 0, w: 9, h: 9, z: 0, what: "grass", rim: "", scatter: [intent::Scatter { what: "oak", per_100: 100 }] }],

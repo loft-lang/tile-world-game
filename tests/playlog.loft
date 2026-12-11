@@ -10,6 +10,7 @@ fn main() {
   assert(playlog::key_name(101) == "E" && playlog::key_name(9) == "Tab", "key names");
 }
 
+#test
 fn test_key_names() {
   assert(playlog::key_name(113) == "Q" && playlog::key_name(27) == "Esc" && playlog::key_name(137) == "F3"
          && playlog::key_name(128) == "Up" && playlog::key_name(132) == "Shift", "the keys the game uses");
@@ -17,6 +18,7 @@ fn test_key_names() {
 
 // Nobody listening: the log is on (a socket to send to), and the lines wait, in order, a key's
 // going down and coming up each a line.
+#test
 fn test_lines_wait_for_the_socket() {
   lg = playlog::open("", "ws://127.0.0.1:47824/ws");
   assert(lg.on, "on: a socket to send to");

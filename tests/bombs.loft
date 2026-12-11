@@ -46,6 +46,7 @@ fn main() {
 // Thrown east from x 0 down a row walled at x 10: on x 1 at once, then x 2 .. x 5 at 150 .. 600
 // (speed 4); slowed to 3 there, x 6 .. x 9 at 800 .. 1400; slowed to 2 there; at 1700 the wall
 // stops it — it goes off on x 9.  The hero, 9 away, is not touched.
+#test
 fn test_a_thrown_bomb_rolls_and_goes_off_where_it_hits() {
   w = room(10, 1);
   armed(w, 0, 1);
@@ -65,6 +66,7 @@ fn test_a_thrown_bomb_rolls_and_goes_off_where_it_hits() {
 }
 
 // Down a long row it slows to a stop by itself — x 17 at 5000 — and lies there, not lit.
+#test
 fn test_a_bomb_that_stops_by_itself_lies_unlit() {
   w = room(20, 1);
   armed(w, 0, 1);
@@ -76,6 +78,7 @@ fn test_a_bomb_that_stops_by_itself_lies_unlit() {
 }
 
 // Throwing into the wall at the hero's feet does nothing: the bomb stays in hand.
+#test
 fn test_no_throw_into_a_wall() {
   w = room(4, 1);
   armed(w, 0, -1);
@@ -84,6 +87,7 @@ fn test_no_throw_into_a_wall() {
 
 // The reach spreads like light: from x 3, 3 cells — x 0 .. x 6 along the row; a wall at x 5 takes
 // the blast (d 2) and passes none on, so x 6 beyond it is not reached.
+#test
 fn test_the_reach_spreads_like_light() {
   w = room(9, 1);
   t = "";
@@ -98,6 +102,7 @@ fn test_the_reach_spreads_like_light() {
 // Hurt and pushed by distance.  A row x 0 .. 5, walled at 6: thrown from x 2 the bomb hits the wall
 // from x 5 at 450 — the hero 3 away loses 1 and is pushed 2 west, to x 0.  Thrown from x 3 it hits
 // at 300 — 2 away, the hero loses 2 and is pushed 3 west, to x 0.
+#test
 fn test_a_blast_hurts_and_pushes_by_distance() {
   w = room(6, 1);
   armed(w, 2, 1);
@@ -116,6 +121,7 @@ fn test_a_blast_hurts_and_pushes_by_distance() {
 // x 13.  At 100 x 0 goes off: x 2 (2 away) is set off — it lies where it is — and x 4 is out of
 // reach (4).  At 250 x 2 sets off x 4 (2 away); at 400 x 4 goes off: x 7 is 3 away, too far to be
 // set off — it flies 5 - 3 = 2 cells, to x 9, and lies there.
+#test
 fn test_a_chain_ripples() {
   w = room(14, 1);
   for x in [0, 2, 4, 7] { tile_world::place(w.w, x, 0, 0, rules::th(w, "bomb")); }
@@ -137,6 +143,7 @@ fn test_a_chain_ripples() {
 // A bomb nobody fused rolls down a slope by itself and stops where it hits — here against the
 // hero: the row x 0 .. 6, x 6 a step up: it rolls west at 600 (speed 2 after the step), x 4 at
 // 900, x 3 at 1200; at 1500 the hero on x 2 stops it.  Nothing goes off.
+#test
 fn test_a_bomb_rolling_by_itself_stops_where_it_hits() {
   w = room(7, 1);
   tile_world::set_rise(w.w, 6, 0, 0, 1);
@@ -153,6 +160,7 @@ fn test_a_bomb_rolling_by_itself_stops_where_it_hits() {
 // Damage sets any bomb off — the one in the hero's hands too.  A bomb lying on x 0 is set off at
 // 300; the hero on x 1, 1 away, loses 3 and is pushed 4 east, to x 5, and the bomb it holds goes
 // off at 450 where it stands: 4 more, the last of its health.
+#test
 fn test_a_blast_sets_off_the_bomb_in_hand() {
   w = room(7, 1);
   tile_world::place(w.w, 0, 0, 0, rules::th(w, "bomb"));
@@ -182,6 +190,7 @@ fn ledge(floor_on_1: boolean) -> rules::Level {
   w
 }
 
+#test
 fn test_a_long_fall_sets_a_bomb_off() {
   w = ledge(false);
   until(w, 899);
@@ -197,6 +206,7 @@ fn test_a_long_fall_sets_a_bomb_off() {
 // Put down on a slope, a bomb rolls off — not fused, so it only stops where it hits: the hero on
 // x 1 (x 1 and x 2 a step up) drops it; it rolls west, the only way down, to x 0 at 600 and stops
 // against the wall there.
+#test
 fn test_a_bomb_put_down_on_a_slope_rolls_off() {
   w = room(6, 1);
   tile_world::set_rise(w.w, 1, 0, 0, 1);
@@ -213,6 +223,7 @@ fn test_a_bomb_put_down_on_a_slope_rolls_off() {
 // Within two cells a chair breaks; three away it stands.  A room two rows high: the bomb, thrown
 // from x 0 along y 0, hits the wall from x 9 at 1700; the chair on (8, 1) is 2 away, the one on
 // (6, 1) 4 away.
+#test
 fn test_a_chair_near_a_blast_breaks() {
   w = room(10, 2);
   armed(w, 0, 1);
@@ -228,6 +239,7 @@ fn test_a_chair_near_a_blast_breaks() {
 // with a socket on (5, -1): thrown from x 0 the bomb reaches x 5 at 600 (slowed to 3) and, against
 // the wall at x 6, goes off there at 800 — the socket 1 away: its torch burns.  With water on x 6
 // instead it rolls in and goes off in the water: the burning torch there is put out.
+#test
 fn test_a_blast_lights_a_torch_and_one_in_water_douses_it() {
   w = room(6, 1);
   tile_world::place(w.w, 5, -1, 0, rules::th(w, "socket"));

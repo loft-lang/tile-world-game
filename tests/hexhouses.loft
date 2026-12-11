@@ -134,6 +134,7 @@ fn clearance(b: hexwalls::Built) -> (integer, float) {
 const HALF_WALL = 0.4330127018922193;
 
 // @FR-HT-Turn60: a 60° step is the lattice's own turn, cell for cell.
+#test
 fn test_a_sixty_degree_step_turns_every_cell_exactly() {
   for s in shapes() {
     even = house(s, 0);
@@ -148,6 +149,7 @@ fn test_a_sixty_degree_step_turns_every_cell_exactly() {
 }
 
 // @FR-HT-Shape: every angle has the drawn walls, each turning the same way into the next.
+#test
 fn test_every_angle_keeps_the_walls_and_their_turns() {
   for s in shapes() {
     zero = house(s, 0);
@@ -173,6 +175,7 @@ fn test_every_angle_keeps_the_walls_and_their_turns() {
 }
 
 // @FR-HW-Straight, @FR-HW-Axes: every wall straight along the axes read off the cells.
+#test
 fn test_every_wall_is_straight_along_the_axes_read_off_the_cells() {
   for s in shapes() {
     for t in 0..12 {
@@ -188,6 +191,7 @@ fn test_every_wall_is_straight_along_the_axes_read_off_the_cells() {
 }
 
 // @FR-HW-Miter: each wall meets the next at a right angle, exactly.
+#test
 fn test_every_corner_is_square() {
   for s in shapes() {
     for t in 0..12 {
@@ -204,6 +208,7 @@ fn test_every_corner_is_square() {
 }
 
 // @FR-HW-Clear: every hex centre clearly inside or outside, none under a wall.
+#test
 fn test_every_hex_centre_is_clearly_inside_or_outside() {
   for s in shapes() {
     for t in 0..12 {
@@ -254,6 +259,7 @@ fn within_half_a_row(shifts: const vector<float>, row: float) -> boolean {
 
 // @FR-HT-Near: after an odd step every wall lies within half a row of its drawn place turned 30°,
 // once the structure is moved by its offset (none or half a row, per axis).
+#test
 fn test_an_odd_step_moves_each_wall_less_than_half_a_row() {
   for s in shapes() {
     zero = house(s, 0);
@@ -268,6 +274,7 @@ fn test_an_odd_step_moves_each_wall_less_than_half_a_row() {
 }
 
 // @FR-HX-Size, @FR-HW-Axes: the smallest box is seven cells that show no direction.
+#test
 fn test_the_smallest_box_shows_no_direction() {
   tiny = Shape { name: "box 2x2", parts: hexhouse::box_plan(2, 2) };
   for t in 0..12 {
@@ -279,6 +286,7 @@ fn test_the_smallest_box_shows_no_direction() {
 
 // @FR-HT-Drawing, @FR-HX-Cells: the turn reads only the cells, whatever direction they were
 // drawn in; a 60° step from a 30° drawing is exact, a further 30° step is a drawing of its own.
+#test
 fn test_a_structure_drawn_at_thirty_degrees_turns_from_its_cells() {
   for s in shapes() {
     drawn = house(s, 1).cells;
@@ -292,6 +300,7 @@ fn test_a_structure_drawn_at_thirty_degrees_turns_from_its_cells() {
 }
 
 // @FR-HP-Fill, @FR-HP-Zero: a box at 0° is the cells hex_shape::box_fill gives.
+#test
 fn test_a_box_at_zero_degrees_is_the_box_fill() {
   for d in [(5, 4), (3, 2), (2, 2), (6, 3)] {
     b = house(Shape { name: "box", parts: hexhouse::box_plan(d.0, d.1) }, 0);
@@ -322,6 +331,7 @@ fn gaps(b: hexwalls::Built, along: integer, across: integer) -> vector<float> {
 // @FR-HT-Turn30: the structure sits on its pivot or half a row beside it, whichever moves its
 // walls least, so a T stays a T: on its pivot its stem, 3.46 rows wide, could only be 3 or 5
 // rows (3.9 or 6.5 m); half a row over it is 4 (5.2 m), as at 0° (5.25 m), and its arms equal.
+#test
 fn test_a_t_keeps_its_proportions_at_thirty_degrees() {
   t = shapes()[4];
   zero = gaps(house(t, 0), 3, 0);
@@ -372,6 +382,7 @@ fn spec_kind(o: const Opened, kind: integer) -> integer {
 }
 
 // @FR-HO-Width, @FR-HO-Turn30: one width for a kind on every wall at every angle; every opening kept
+#test
 fn test_every_opening_has_its_kinds_width() {
   sz = sizes();
   for o in opened() {
@@ -391,6 +402,7 @@ fn test_every_opening_has_its_kinds_width() {
 
 // @FR-HO-Point, @FR-HO-Place: an opening is one or two marked edges of its wall, and the walls
 // are the same as without it
+#test
 fn test_an_opening_is_marked_edges_and_leaves_the_walls_alone() {
   for o in opened() {
     for t in 0..12 {
@@ -419,6 +431,7 @@ fn test_an_opening_is_marked_edges_and_leaves_the_walls_alone() {
 }
 
 // @FR-HO-Clear: an opening stays between its wall's corners, half a unit clear
+#test
 fn test_every_opening_stands_clear_of_its_corners() {
   sz = sizes();
   for o in opened() {
@@ -457,6 +470,7 @@ fn nearest_opening(b: hexwalls::Built, kind: integer, x: float, y: float) -> (in
 }
 
 // @FR-HO-Turn60: a 60° step turns the openings exactly
+#test
 fn test_a_sixty_degree_step_turns_openings_exactly() {
   for o in opened() {
     base = [opened_house(o, 0), opened_house(o, 1)];
@@ -475,6 +489,7 @@ fn test_a_sixty_degree_step_turns_openings_exactly() {
 
 // @FR-HO-Turn30: an odd step moves an opening along its wall by at most (√3 − 1)/2 unit from its
 // turned place (kept clear of the wall's ends); across, it moves with its wall
+#test
 fn test_an_odd_step_moves_an_opening_little_along_its_wall() {
   sz = sizes();
   for o in opened() {
@@ -523,6 +538,7 @@ fn clear_of_ends(b: hexwalls::Built, p: hexwalls::Opening) -> float {
 }
 
 // @FR-HO-Place, @FR-HO-Clear: a window asked for at a corner is placed clear of it
+#test
 fn test_an_opening_asked_for_at_a_corner_is_kept_clear_of_it() {
   sz = sizes();
   for c in [(5, 4), (-5, 4), (5, -4), (-5, -4)] {
@@ -539,6 +555,7 @@ fn test_an_opening_asked_for_at_a_corner_is_kept_clear_of_it() {
 }
 
 // @FR-HS-File, @FR-HS-Wall, @FR-HS-Corner: the sizes the file holds keep the rules
+#test
 fn test_the_sizes_file_keeps_the_rules() {
   text = file("../hexsizes.json").content() ?? "";
   assert(len(text) > 0, "hexsizes.json is there to read");

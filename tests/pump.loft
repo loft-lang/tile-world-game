@@ -42,6 +42,7 @@ fn main() {
 // A charged crystal in the pump: spent at once, the pump running.  The cell beside it, (5, 3), goes
 // first, at 1500; the rail beneath (6, 3) comes up in its turn; at 18000 the twelfth: the pool
 // gone, the chest standing on floor, the pump stopped.
+#test
 fn test_a_charged_crystal_drains_the_pool() {
   w = room();
   w.hero_item = rules::th(w, "charged_crystal");
@@ -59,6 +60,7 @@ fn test_a_charged_crystal_drains_the_pool() {
 }
 
 // The spare holds a bit (owner): 4 cells, then the pump stops with 8 left.
+#test
 fn test_the_spare_drains_a_part() {
   w = room();
   w.hero_item = rules::th(w, "spare_crystal");
@@ -68,6 +70,7 @@ fn test_the_spare_drains_a_part() {
 }
 
 // The mine's pump ignores a small crystal (owner); a crystal in it is taken out with an empty hand.
+#test
 fn test_the_pump_ignores_a_small_crystal() {
   w = room();
   w.hero_item = rules::th(w, "charged_small_crystal");
@@ -79,6 +82,7 @@ fn test_the_pump_ignores_a_small_crystal() {
 
 // The lightning rod: a spent crystal on it, a strike every 10000 ms: at 9999 still spent, at 10000
 // charged.
+#test
 fn test_lightning_charges_a_crystal_on_the_rod() {
   w = room();
   w.storm = 10000;
@@ -94,6 +98,7 @@ fn test_lightning_charges_a_crystal_on_the_rod() {
 
 // The village's well pump: a charged small crystal runs it — the well known to run — for 60000 ms;
 // a large one makes it go off like a bomb (owner).
+#test
 fn test_the_well_pump_and_the_wrong_crystal() {
   w = room();
   tile_world::place(w.w, 2, 1, 0, rules::th(w, "well_pump"));
@@ -114,6 +119,7 @@ fn test_the_well_pump_and_the_wrong_crystal() {
 // The daily refill (owner: the water refills without the pump, a bit a day): after the full charge
 // has drained the pool (the chest taken away), a day turns back four cells, the last drained first;
 // one the hero stands on stays dry for now, the next one back taking its turn.
+#test
 fn test_the_water_refills_a_bit_a_day() {
   w = room();
   w.hero_item = rules::th(w, "charged_crystal");

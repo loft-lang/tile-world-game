@@ -30,6 +30,7 @@ fn room(turn: integer) -> gridroom::Room {
 
 fn field() -> gridroom::Ground { gridroom::ground(-30, -30, 61, 61) }
 
+#test
 fn test_the_room_lies_on_the_ground_at_every_angle() {
   for turn in 0..12 {
     g = field();
@@ -86,6 +87,7 @@ fn test_the_room_lies_on_the_ground_at_every_angle() {
 
 // The four ways of a room are four of the ground's twelve, and two of them always run between
 // hexes.
+#test
 fn test_a_rooms_four_ways_are_among_the_twelve() {
   for turn in 0..12 {
     rm = room(turn);
@@ -105,6 +107,7 @@ fn test_a_rooms_four_ways_are_among_the_twelve() {
 // The rock's way: two tiles south inside the room (the room's rules), out through the door, two
 // steps on over the ground, and back by the opposite headings to the tile it started the way out
 // from.  Every step's length and time: 1.5 m in 140 ms, or between hexes 2.6 m in 242 ms.
+#test
 fn test_a_rock_goes_out_through_the_door_and_comes_back() {
   for turn in 0..12 {
     g = field();
@@ -167,6 +170,7 @@ fn test_a_rock_goes_out_through_the_door_and_comes_back() {
 // Between two hexes with the full hex ahead taken: aside into one of the two, the side the place
 // prefers; with that one taken too, the other; with both taken, not at all.  A fence on the edge
 // the push would run along sends it aside as well.
+#test
 fn test_a_push_that_is_not_full_goes_aside() {
   g = field();
   rm = room(0);
@@ -239,6 +243,7 @@ fn terrace(turn: integer) -> gridroom::Room {
 // A terrace is a room: at every angle its one way out is its gate, a rock is pushed along it by
 // the room's rules, stopped by the low wall, and goes out through the gate and comes back.  Its
 // rim is a low wall on nineteen sides and open on one; each side 1.5 m, the rim closed.
+#test
 fn test_a_terrace_is_a_room_with_low_walls() {
   for turn in 0..12 {
     g = field();
@@ -281,6 +286,7 @@ fn test_a_terrace_is_a_room_with_low_walls() {
 // A garden maze is one terrace, however big: a hedge round it with a gate, a hedge down its middle
 // with a gap.  Its hedges stop a rock and stop sight; the gap and the gate let both through.  A
 // terrace's low wall is seen over, and a room's wall is not seen through but its doorway is.
+#test
 fn test_what_is_seen_past_a_rooms_walls_and_hedges() {
   for turn in 0..12 {
     hedges = rim_edges(11, 7, "hedge", 3);
@@ -366,6 +372,7 @@ fn bridged(row: integer, turn: integer) -> gridroom::Room {
 // The bridge is walked over and the walkway under it walked under, each on its own layer, by the
 // room's own rules: up the stairs, along the bridge a layer up, down the stairs beyond the hedge;
 // and north to south across the same tiles on the ground.
+#test
 fn test_a_bridge_is_walked_over_and_under() {
   rm = bridged(2, 0);
   at = (1, 2, 0);
@@ -391,6 +398,7 @@ fn test_a_bridge_is_walked_over_and_under() {
 // What is seen where layers cross, at every angle: under the bridge along the walkway; from the
 // ground up to one standing on the bridge; from the bridge over the hedge that hides the far
 // side from the ground; and not down through the bridge's own floor.
+#test
 fn test_what_is_seen_over_and_under_a_bridge() {
   for turn in 0..12 {
     g = field();
@@ -415,6 +423,7 @@ fn test_what_is_seen_over_and_under_a_bridge() {
 // One hand on the hedge.  With the bridge's stairs standing free in the middle of the court, a
 // walker keeping either hand on the hedge goes round and round and never comes beyond it, though
 // the way is there.  With the stairs against the hedge the same walker is led over.
+#test
 fn test_a_bridge_that_hangs_on_no_wall_beats_one_hand() {
   free = bridged(2, 0);
   assert(gridroom::reached(free, 0, 2, 0, 8, 2, 0), "the far side is reached");

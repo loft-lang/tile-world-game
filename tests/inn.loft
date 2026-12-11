@@ -49,6 +49,7 @@ fn find(w: const rules::Level, kind: text, z: integer) -> (integer, integer) {
 // The grate in the market's floor: two cells open over the vault, framed so nobody walks into it;
 // the chest under its north cell, in daylight, where the view shows through its south one (a layer
 // is drawn a row up, so an opening shows the cell north of the one under it).
+#test
 fn test_the_chest_is_seen_through_the_grate() {
   w = orbury().level;
   assert(tile_world::terrain(w.w, 11, 30, 2) == tile_world::VOID && tile_world::terrain(w.w, 11, 31, 2) == tile_world::VOID,
@@ -60,6 +61,7 @@ fn test_the_chest_is_seen_through_the_grate() {
   assert(w.hero_y == 32 && w.hero_z == 2, "the grate's frame keeps the hero out: {at(w)}");
 }
 
+#test
 fn test_the_door_is_barred_from_inside() {
   w = orbury().level;
   rules::put_hero(w, 14, 30, 2);
@@ -69,6 +71,7 @@ fn test_the_door_is_barred_from_inside() {
 }
 
 // The fallen stones round the chest give to no push from the vault's doorway.
+#test
 fn test_the_stones_hold() {
   w = orbury().level;
   rules::put_hero(w, 10, 29, 1);
@@ -83,6 +86,7 @@ fn test_the_stones_hold() {
 // climbed, pulled up onto the table by the wall, and through the window into the upper floor; down
 // the stairs twice; the cellar's chair pushed into the vault's doorway, and over the stones to the
 // chest.
+#test
 fn test_the_way_to_the_chest() {
   w = orbury().level;
   rules::put_hero(w, 3, 27, 2);
@@ -108,6 +112,7 @@ fn test_the_way_to_the_chest() {
 }
 
 // Inside, the bar gives: lifted (a step), the door opened (a step), and out onto the market.
+#test
 fn test_the_bar_lifts_from_inside() {
   w = orbury().level;
   rules::put_hero(w, 14, 28, 2);

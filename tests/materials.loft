@@ -32,6 +32,7 @@ fn main() {
   assert(len(mats().list) == 4, "grass, path, lake and castle wall");
 }
 
+#test
 fn test_tile_numbers() {
   sheets = ["dungeon", "town", "farm"];
   assert(materials::number(sheets, "town:0") == 257, "town 0");
@@ -42,6 +43,7 @@ fn test_tile_numbers() {
   assert(materials::number(sheets, "town") == 0, "not sheet:tile");
 }
 
+#test
 fn test_the_materials_load() {
   m = mats();
   g = materials::named(m, "grass");
@@ -58,6 +60,7 @@ fn test_the_materials_load() {
 
 // Grass picks a variant by position, (x * 7 + y * 13) % 11 below 2: (0, 0) is 0 -> 258,
 // (3, 1) is 34 % 11 = 1 -> 259, (1, 0) is 7 -> the plain 257, (0, 1) is 2 -> 257.
+#test
 fn test_variants_by_position() {
   m = mats();
   l = field();
@@ -70,6 +73,7 @@ fn test_variants_by_position() {
 // A 3x3 square of path at x, y 1..3 takes the nine slices.  With its north-west cell erased,
 // the centre sees all four neighbours but not the north-west diagonal: the inner corner (296);
 // (2, 1) and (1, 2) lose their north-west and west / north neighbour: corners (269).
+#test
 fn test_a_path_square_is_sliced() {
   m = mats();
   l = field();
@@ -88,6 +92,7 @@ fn test_a_path_square_is_sliced() {
 
 // A level loaded with the material's own tile everywhere, retiled once, is the same as one
 // painted cell by cell: retiling does not depend on the order.
+#test
 fn test_retile_all_matches_painting() {
   m = mats();
   p = materials::named(m, "path");
@@ -104,6 +109,7 @@ fn test_retile_all_matches_painting() {
 }
 
 // A 3x3 lake in the field: shore all round its open water.
+#test
 fn test_a_lake_has_shores() {
   m = mats();
   l = field();
@@ -120,6 +126,7 @@ fn test_a_lake_has_shores() {
 // The shallows have Tiny Battle's lighter shore (battle 18-56 = 787-825); a deep middle in them
 // joins them as one body of water, with no shore between: it takes the deep centre piece, and the
 // shallows round it their edges as if it were their own.
+#test
 fn test_shallows_round_deep_water_are_one_water() {
   m = mats();
   l = field();
@@ -135,6 +142,7 @@ fn test_shallows_round_deep_water_are_one_water() {
 
 // The castle set has no inner corners: a 3x3 castle wall with its north-west cell taken away
 // gives the centre cell the centre piece (town 109 = 366) where the path took an inner corner.
+#test
 fn test_a_missing_piece_is_the_centre() {
   m = mats();
   l = field();

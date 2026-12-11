@@ -19,6 +19,7 @@ fn played() -> marbles::Hill {
   sh.hill
 }
 
+#test
 fn test_fifty_marbles_on_the_hill() {
   hl = played();
   for line in marbles::picture(hl, 34) { println(line); }
@@ -60,6 +61,7 @@ fn test_fifty_marbles_on_the_hill() {
 
 // @FR-UM-Same: the same end, hex for hex and millisecond for millisecond
 // The same hill, the same marbles: the same end, hex for hex and millisecond for millisecond.
+#test
 fn test_the_hill_plays_the_same_every_time() {
   a = played();
   b = played();
@@ -70,6 +72,7 @@ fn test_the_hill_plays_the_same_every_time() {
 }
 
 // The rules one at a time, on ground made for each.
+#test
 fn test_the_rules_of_a_marble() {
   // let fall on the flat it lies still, landed after its fall's time (2 m: 639 ms)
   flat = marbles::hill(-10, -10, 21, 21);

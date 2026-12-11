@@ -65,6 +65,7 @@ fn main() {
 }
 
 // Walking into one whose kind talks speaks to it: the hero stays where it is, and nobody is struck.
+#test
 fn test_walking_into_one_who_talks_speaks() {
   l = elder();
   id = l.enemies[0]!.id;
@@ -76,6 +77,7 @@ fn test_walking_into_one_who_talks_speaks() {
 // for 1980 — which sets the next talk's start to `ask` — and the talk ends there.  Still standing
 // there, nothing starts again; a bump gets the talk's own `bump` (OUCH); walking off and back
 // starts it at `ask`.
+#test
 fn test_staying_lets_it_play_out() {
   t = talks(ELDER);
   l = elder();
@@ -96,6 +98,7 @@ fn test_staying_lets_it_play_out() {
 
 // WALK: more than three steps away from line 2 is its `away`, said once, the talk ending after it; away from line 0,
 // which has none, the talk just ends.
+#test
 fn test_walking_away_gets_out() {
   t = talks(ELDER);
   l = elder();
@@ -115,6 +118,7 @@ fn test_walking_away_gets_out() {
 
 // BUMP: during line 2 a bump gets its `bump` out of the elder (WHY?), which goes on to FOR A FIRE
 // and then `ask`; during line 0, which has none, a bump leaves it as it is.
+#test
 fn test_bumping_gets_something_out_of_them() {
   t = talks(ELDER);
   l = elder();
@@ -133,6 +137,7 @@ fn test_bumping_gets_something_out_of_them() {
 
 // A bump holding a thing the talk has a gift for brings it: the gift's line takes the stick (the
 // elder holds it, in sight), gives a torch and remembers `done`.
+#test
 fn test_bringing_a_thing() {
   t = talks(ELDER);
   l = elder();
@@ -148,6 +153,7 @@ fn test_bringing_a_thing() {
 // argue: MINE! (1800), NO!
 // (1680), MINE! again at 3490, until the hero bumps one of them: bumping Ann sides with her.  Walking off
 // and coming back starts what was remembered.
+#test
 fn test_two_arguing_and_taking_sides() {
   t = talks(ARGUE);
   l = room();
@@ -179,6 +185,7 @@ fn test_two_arguing_and_taking_sides() {
 
 // A talk written and read back is the same talk, and writes the same text: a bare text for its own
 // figure's line with nothing else, the speaker as a line's key, bumps and gifts as maps.
+#test
 fn test_a_talk_saves_to_itself() {
   for raw in [ELDER, ARGUE] {
     ts = talk::from_json(json_parse(raw));
@@ -192,6 +199,7 @@ fn test_a_talk_saves_to_itself() {
 // Walking on by: three steps from the elder is a bark (HI, 1620 ms), not a talk, and only one for
 // this time by; walking off and by again, the next bark (YO).  Coming beside starts the talk and
 // silences the bark.
+#test
 fn test_walking_on_by_gets_a_bark() {
   t = talks(ELDER);
   l = elder();
@@ -215,6 +223,7 @@ const BREWER = "[ {{ \"at\": [5, 2, 0], \"name\": \"alchemist\", \"recipes\": [ 
   + " {{ \"alchemist\": \"HERBS?\", \"end\": true }},"
   + " {{ \"id\": \"brew\", \"alchemist\": \"A POTION.\", \"give\": \"health_potion\", \"end\": true }} ] }} ]";
 
+#test
 fn test_a_recipe() {
   t = talks(BREWER);
   l = elder();
@@ -248,6 +257,7 @@ fn passing(t: const talk::Talk, l: rules::Level, n: integer) -> vector<integer> 
   out
 }
 
+#test
 fn test_barks_that_depend_on_what_is_known() {
   t = talks(NEIGHBOUR);
   l = elder();
@@ -267,6 +277,7 @@ fn test_barks_that_depend_on_what_is_known() {
 const HINTER = "[ {{ \"at\": [5, 2, 0], \"name\": \"elder\", \"facts\": {{ \"stuck\": \"hint\" }}, \"lines\": ["
   + " {{ \"elder\": \"HELLO.\", \"end\": true }}, {{ \"id\": \"hint\", \"elder\": \"TRY THE LEVER.\", \"end\": true }} ] }} ]";
 
+#test
 fn test_a_stuck_player_gets_a_hint() {
   t = talks(HINTER);
   l = elder();
@@ -295,6 +306,7 @@ fn test_a_stuck_player_gets_a_hint() {
 const URGHA = "[ {{ \"at\": [5, 2, 0], \"name\": \"urgha\", \"lines\": ["
   + " {{ \"urgha\": \"YOU NOT KHARN FRIEND\", \"clear\": \"cyclops_words\", \"end\": true }} ] }} ]";
 
+#test
 fn test_broken_words_come_through_in_part() {
   t = talks(URGHA);
   l = elder();
@@ -310,6 +322,7 @@ const WANDERER = "[ {{ \"at\": [5, 2, 0], \"name\": \"wanderer\", \"lines\": ["
   + " {{ \"wanderer\": \"LEAD ON\", \"follows\": true, \"then\": \"here\", \"end\": true }},"
   + " {{ \"id\": \"here\", \"wanderer\": \"HERE I STAY\", \"stays\": true, \"end\": true }} ] }} ]";
 
+#test
 fn test_a_line_leads_and_one_stays() {
   t = talks(WANDERER);
   l = elder();
