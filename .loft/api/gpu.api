@@ -1,5 +1,5 @@
-# gpu 0.4.3 — public API surface
-# generated from /Users/Jurjen/.loft/registry/gpu-0.4.3
+# gpu 0.6.1 — public API surface
+# generated from /Users/Jurjen/.loft/registry/gpu-0.6.1
 # use it with: use gpu::*;
 
 ## src/gpu.loft
@@ -20,6 +20,7 @@ pub const F4 = 4
 pub const MAT4 = 16
 
 // A block field that is an array of `count` `F4`s.
+// Example: @GPU-001 — an f4s(n) field aligns to 4 floats and occupies 4 * count floats in layout.
 pub fn f4s(count: integer) -> integer
 
 // What a pipeline draws.
@@ -110,12 +111,15 @@ pub struct State {
   blend: integer = 0,
   cull: integer = 0,
   into: integer = 0,
+  bias: integer = 0,  // How far towards the eye a draw's depth moves before it is tested, for a decal that lies on a surface: 0 none; `n` moves it by `n` of the depth buffer's smallest steps plus `n` times its slope, so a face at a grazing angle moves as far as it needs.  Each backend says it its own way (OpenGL's polygon offset, Vulkan's depth bias, Metal's `setDepthBias`); one that cannot makes no pipeline with a bias.
 }
 
 // Where each field of a block starts, in floats, with the block's whole size as the last
 // entry.  Each field starts on the next multiple of its own size (a matrix and an array on 4
 // floats) and the size is rounded up to 4 — the layout every backend's shading language gives
 // these field kinds, so a program reads the same bytes on each.
+// Example: @GPU-001 — eleven mixed fields measured against std140 and MSL byte offsets.
+// Example: @GPU-002 — scalar packing and even-float alignment for F2.
 pub fn layout(block: const vector<integer>) -> vector<integer>
 
 // --- The device ---
@@ -182,9 +186,10 @@ pub fn key_down(self: const Device, key: integer) -> boolean
 // as one in `screen`'s does.
 pub fn keys(self: const Device) -> vector<boolean>
 
-// The pointer's place in the window, in pixels from the top left.
+// The pointer's horizontal position in the window, in pixels from the top left.
 pub fn pointer_x(self: const Device) -> integer
 
+// The pointer's vertical position in the window, in pixels from the top left.
 pub fn pointer_y(self: const Device) -> integer
 
 // The pointer's buttons held now: 1 the left, 2 the right, 4 the middle, added.
@@ -285,6 +290,16 @@ pub struct Target {
   h: integer,
 }
 
+// The width of what `self` draws into, in pixels.
+pub fn width(self: const Target) -> integer
+
+// Its height in pixels.
+pub fn height(self: const Target) -> integer
+
+// What it draws into: `INTO_COLOUR`, `INTO_COLOUR_DEPTH` or `INTO_DEPTH`, the kind of target a
+// pipeline for it is built for (`State.into`).
+pub fn kind(self: const Target) -> integer
+
 // A target of one colour texture.
 pub fn colour_target(self: const Device, colour: const Texture) -> Target
 
@@ -346,10 +361,10 @@ pub fn floats(self: const Block) -> vector<single>
 // --- A pass ---
 
 // Start a pass that draws into the window, cleared to `colour` (0xAARRGGBB) or kept.
-pub fn begin_window(self: Device, load: integer, colour: i64)
+pub fn begin_window(self: Device, load: integer, colour: u32)
 
 // Start a pass that draws into `target`.
-pub fn begin(self: Device, target: const Target, load: integer, colour: i64)
+pub fn begin(self: Device, target: const Target, load: integer, colour: u32)
 
 // Draw with `pipeline` from here on.  It forgets the block, textures and buffers the pipeline
 // before it was given: name them again.

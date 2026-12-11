@@ -1,5 +1,5 @@
-# gpu_vulkan 0.2.4 — public API surface
-# generated from /Users/Jurjen/.loft/registry/gpu_vulkan-0.2.4
+# gpu_vulkan 0.2.6 — public API surface
+# generated from /Users/Jurjen/.loft/registry/gpu_vulkan-0.2.6
 # use it with: use gpu_vulkan::*;
 
 ## src/gpu_vulkan.loft

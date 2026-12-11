@@ -62,7 +62,7 @@ fn at_the_well(g: game::Game) {
 }
 
 fn where(g: const game::Game) -> text {
-  w = g.world;
+  w = &g.world;
   "{w.hero_x},{w.hero_y},{w.hero_z} health {w.health}"
 }
 
@@ -225,7 +225,7 @@ fn world() -> game::Game? {
 }
 
 fn at(g: const game::Game) -> text {
-  w = g.world;
+  w = &g.world;
   "{g.place} {w.hero_x},{w.hero_y},{w.hero_z}"
 }
 
@@ -339,13 +339,18 @@ fn test_floor_text_is_walked_over() {
   g = m;
   walk(g, 0, -1, 13);
   assert(at(g) == "demo 14,6,0", "on THE CELLAR's text: {at(g)}");
+  // (no time passed between the steps, so each glide began where the last one was drawn: the
+  // hero comes to rest on its cell before the frames are compared)
+  g.motion = motion::still();
   with = frame(g);
   labels = g.file.labels;
   g.file.labels = [];
   bare = frame(g);
   g.file.labels = labels;
   assert(changed(with, bare) > 0, "the text shows");
+  // (walked north, the hero shows its back: both of its looks go)
   g.look.hero = -1;
+  g.look.hero_back = -1;
   assert(changed(with, frame(g)) > 0, "the hero is drawn over it");
 }
 
@@ -578,7 +583,7 @@ fn test_the_alchemist_takes_from_the_sack() {
   if !m { assert(false, "the game loads"); return; }
   g = m;
   assert(game::start_world(g, "the_herb_patch"), "the herb patch opens");
-  w = g.world;
+  w = &g.world;
   rules::put_hero(w, 7, 10, 0);
   w.face_x = -1;
   w.face_y = 0;

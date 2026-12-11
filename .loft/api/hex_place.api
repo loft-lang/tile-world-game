@@ -1,5 +1,5 @@
-# hex_place 0.1.8 — public API surface
-# generated from /Users/Jurjen/.loft/registry/hex_place-0.1.8
+# hex_place 0.1.9 — public API surface
+# generated from /Users/Jurjen/.loft/registry/hex_place-0.1.9
 # use it with: use hex_place::*;
 
 ## src/cellturn.loft

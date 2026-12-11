@@ -93,7 +93,7 @@ fn test_in_at_every_door_and_out_again() {
 #test
 fn test_the_river_stale_as_it_starts_and_running_when_fed() {
   g = town() ?? return;
-  gr = g.fplay.ground;
+  gr = &g.fplay.ground;
   bed = 0;
   pools = 0;
   wet = 0;

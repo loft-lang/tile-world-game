@@ -558,7 +558,7 @@ pub fn cards(v: View3D, g: const game::Game, ms: integer) -> vector<faces3d::Fac
 /// `figures`.
 pub fn cards_of(v: View3D, g: const game::Game, ms: integer, cx: integer, cy: integer, reach: integer, z0: integer,
                 z1: integer, figures: boolean) -> vector<faces3d::Face> {
-  w = g.world;
+  w = &g.world;
   x0 = cx - reach;
   y0 = cy - reach;
   x1 = cx + reach;
@@ -580,7 +580,7 @@ pub fn cards_of(v: View3D, g: const game::Game, ms: integer, cx: integer, cy: in
   for e in w.enemies {
     if e.away || e.z < z0 || e.z > z1 { continue; }
     if !v.seen[e.id] { v.seen += [Seen { id: e.id, x: e.x as float, y: e.y as float }]; }
-    at = v.seen[e.id]!;
+    at = &v.seen[e.id]!;
     ex = e.x as float;
     ey = e.y as float;
     // Gone far in one go (a door, a fall): there at once.
@@ -603,7 +603,7 @@ pub fn cards_of(v: View3D, g: const game::Game, ms: integer, cx: integer, cy: in
 /// as the hero stands and bobbing as it walks, turned as the 2D turns it when it swings (the swing's
 /// angle from the facing), pushed up by its reach.  In the view's own units (-1 .. 1 each way).
 pub fn hand(g: const game::Game, aspect: float) -> vector<faces3d::Face> {
-  w = g.world;
+  w = &g.world;
   out: vector<faces3d::Face> = [];
   if w.hero_item == 0 { return out; }
   s = theme::thing_sprite_at(g.look, w.hero_item, w.now, rules::hero_low(w));
@@ -675,7 +675,7 @@ fn hex_loaded(v: View3D, g: const game::Game) -> boolean {
 /// bed below the street too) or inside one of its houses above the ground?  Under a roof below
 /// the ground (a basement, a cave) the square view draws it.
 fn hex_here(v: View3D, g: const game::Game) -> boolean {
-  w = g.world;
+  w = &g.world;
   if !hex_loaded(v, g) { return false; }
   if tile_world::open_sky(w.w, w.hero_x, w.hero_y, w.hero_z) { return true; }
   if w.hero_z < 0 { return false; }
@@ -735,7 +735,7 @@ pub fn hex_heights_check(v: View3D, g: const game::Game, x0: integer, y0: intege
   if !hex_loaded(v, g) { return (0, 0, 0, 0); }
   was = v.hex_mode;
   v.hex_mode = true;
-  w = g.world;
+  w = &g.world;
   asked = 0;
   wrong = 0;
   kept_us = 0;
@@ -1054,7 +1054,7 @@ fn hex_build(v: View3D, gl: Gl, g: const game::Game) {
   relight = !first && night != v.hex_night;
   v.hex_night = night;
   hex_ready(v, s);
-  f = v.hex_field[0]!;
+  f = &v.hex_field[0]!;
   inputs = if first { gridmesh::all_inputs(f, 1) } else { gridmesh::collect_dirty_inputs(f, 1) };
   if len(inputs) == 0 && !relight { return; }
   kinds = hex_kinds(g);
@@ -1127,7 +1127,7 @@ fn hex_draw(v: View3D, gl: Gl, ex: float, ez: float, fogd: float) {
     d = sqrt(dx * dx + dz * dz);
     if d - grp.radius > reach { continue; }
     if dx * fx + dz * fz < -grp.radius { continue; }
-    buf = gl.hex[grp.slot]!;
+    buf = &gl.hex[grp.slot]!;
     cnt = buf.floats() / 8 ?? 0;
     if cnt > 0 {
       gl.dev.vertices(buf);
@@ -1905,7 +1905,7 @@ fn look(ex: float, ey: float, ez: float, yaw: float) -> vector<float> {
 pub fn draw(v: View3D, gpu: Gpu, g: game::Game, changed: boolean, now: integer) {
   ms = if v.last == 0 { 16 } else { now - v.last };
   v.last = now;
-  w = g.world;
+  w = &g.world;
   if !g.free {
     // Turn towards the facing, the short way round.  (Roaming free the keys turn the eye: `steer`.)
     target = motion::facing(w.face_x, w.face_y) as float;
@@ -2038,7 +2038,7 @@ fn overlay_picture(v: View3D, gl: Gl, g: const game::Game, mvp: const vector<flo
   if v.over == 0 { return; }
   tiles::rect(v.over, 0, 0, ow, oh, CLEAR);
   game::draw_status_on(g, v.over, oh - ts, (ow * 2 / ts) ?? 0);
-  w = g.world;
+  w = &g.world;
   for t in game::talking(g) {
     if t.hero {
       game::draw_bubble(g, v.over, t, ow / 2, oh - 2 * ts, ow);
@@ -2083,7 +2083,7 @@ pub fn refusals(gpu: const Gpu) -> vector<text> {
 // The hearts and the note over the view, on the game's surface and in its units: the note at the
 // bottom left, the heart and the health at the bottom right, as the 2D's status line has them.
 fn overlay(g: game::Game) {
-  w = g.world;
+  w = &g.world;
   y = game::H - TS;
   hearts = if w.spirit > 0 { "{w.health}+{w.spirit}" } else { "{w.health}" };
   half = TS / 2;

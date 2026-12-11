@@ -854,16 +854,14 @@ struct Grid {
 
 fn set(g: Grid, x: integer, y: integer, z: integer, terrain: text) {
   k = key_of(x, y, z);
-  c = g.cells[k];
-  if c { c.terrain = terrain; } else { g.cells += [Fill { key: k, x: x, y: y, z: z, terrain: terrain, thing: "" }]; }
+  if g.cells[k] { c = &g.cells[k]!; c.terrain = terrain; } else { g.cells += [Fill { key: k, x: x, y: y, z: z, terrain: terrain, thing: "" }]; }
 }
 
 // Cell (x, y, z) is natural rock of `rock`: a cave's wall, a rim.
 fn rock(g: Grid, x: integer, y: integer, z: integer, rock: text) {
   set(g, x, y, z, rock);
   k = key_of(x, y, z);
-  n = g.natural[k];
-  if n { n.terrain = rock; } else { g.natural += [Rock { key: k, x: x, y: y, z: z, terrain: rock }]; }
+  if g.natural[k] { n = &g.natural[k]!; n.terrain = rock; } else { g.natural += [Rock { key: k, x: x, y: y, z: z, terrain: rock }]; }
 }
 
 // Cell (x, y, z) is inside a natural shape: a cave's room on that layer, a blob, a tunnel.
@@ -876,8 +874,8 @@ fn open_at(g: Grid, x: integer, y: integer, z: integer) {
 // inside the shape (and not this rock), the other two not — the way it looks; else whole (0).
 fn add_slants(g: Grid) {
   for n in g.natural {
-    c = g.cells[n.key];
-    if !c || c.terrain != n.terrain { continue; }
+    if !g.cells[n.key] || g.cells[n.key]!.terrain != n.terrain { continue; }
+    c = &g.cells[n.key]!;
     no = inside_of(g, n.x, n.y - 1, n.z, n.terrain);
     ea = inside_of(g, n.x + 1, n.y, n.z, n.terrain);
     so = inside_of(g, n.x, n.y + 1, n.z, n.terrain);
@@ -1015,7 +1013,7 @@ fn scatter(g: Grid, r: const Room, words: const vector<Word>, seed: integer) {
     placed = 0;
     for o in order {
       if placed >= want { break; }
-      c = g.cells[o.key]!;
+      c = &g.cells[o.key]!;
       c.thing = wd.things[(o.rank % len(wd.things))!] ?? "";
       if connected(g, r, keep) {
         placed += 1;
@@ -1774,7 +1772,7 @@ fn add_slope(g: Grid, sl: const Slope) {
     y = sl.y + i * sl.dy;
     at = terrain_at(g, x, y, sl.z);
     set(g, x, y, sl.z, if at == "" { "floor" } else { at });
-    c = g.cells[key_of(x, y, sl.z)]!;
+    c = &g.cells[key_of(x, y, sl.z)]!;
     c.rise = i + 1;
   }
 }
@@ -1832,13 +1830,13 @@ pub fn derive(it: const Intent, words: const vector<Word>, held: const vector<Fi
   for im in it.items {
     at = terrain_at(g, im.x, im.y, im.z);
     set(g, im.x, im.y, im.z, if at == "" { "floor" } else { at });
-    c = g.cells[key_of(im.x, im.y, im.z)]!;
+    c = &g.cells[key_of(im.x, im.y, im.z)]!;
     c.thing = im.stack[0] ?? "";
     c.more = if len(im.stack) > 1 { im.stack[1..len(im.stack)] } else { [] };
   }
   for h in held {
     set(g, h.x, h.y, h.z, h.terrain);
-    c = g.cells[key_of(h.x, h.y, h.z)]!;
+    c = &g.cells[key_of(h.x, h.y, h.z)]!;
     c.thing = h.thing;
     g.held += [c.key];
   }

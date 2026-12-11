@@ -50,7 +50,7 @@ fn test_the_hero_walks_in_and_out_and_pushes_a_rock_out() {
   for turn in 0..12 {
     p = fieldplay::play(-40, -40, 81, 81);
     id = fieldplay::add_room(p, room(turn), 2.0, -3.0);
-    rm = p.rooms[id]!;
+    rm = &p.rooms[id]!;
     o = rm.openings[0]!;
     (wx, wy) = gridroom::way(o.heading);
     door = gridroom::tile_centre(rm, 3.0, 4.0);
@@ -101,7 +101,7 @@ fn test_walls_trees_and_fences_refuse_the_body() {
   for turn in 0..12 {
     p = fieldplay::play(-40, -40, 81, 81);
     id = fieldplay::add_room(p, room(turn), 2.0, -3.0);
-    rm = p.rooms[id]!;
+    rm = &p.rooms[id]!;
     // at the room's west wall from outside, 6 m out from the middle of it
     mid = gridroom::tile_centre(rm, 0.0, 2.0);
     (wx, wy) = gridroom::way(gridroom::room_heading(rm, -1, 0));
@@ -146,15 +146,15 @@ fn test_from_one_room_to_another_over_the_ground() {
     p = fieldplay::play(-50, -50, 101, 101);
     a = fieldplay::add_room(p, room(turn), -10.0, 6.0);
     // the terrace 20 m out from the room's door, its gate towards it: turned a quarter on
-    first = p.rooms[a]!;
+    first = &p.rooms[a]!;
     (fx, fy) = gridroom::way(first.openings[0]!.heading);
     from = gridroom::tile_centre(first, 3.0, 4.0);
     tb = hex_form::head_norm(first.openings[0]!.heading + 6);
     (ex, ey) = gridroom::way(tb);
     (sx, sy) = gridroom::way(tb + 9);
     b = fieldplay::add_room(p, terrace(tb), from.0 + 20.0 * fx - (5.0 * ex + 1.0 * sx) * 1.5, from.1 + 20.0 * fy - (5.0 * ey + 1.0 * sy) * 1.5);
-    ra = p.rooms[a]!;
-    rb = p.rooms[b]!;
+    ra = &p.rooms[a]!;
+    rb = &p.rooms[b]!;
     door = gridroom::tile_centre(ra, 3.0, 4.0);
     fieldplay::put_hero(p, hexterrain::centre(ra.openings[0]!.q, ra.openings[0]!.r).0, hexterrain::centre(ra.openings[0]!.q, ra.openings[0]!.r).1);
     assert(fieldplay::walk_to(p, door.0, door.1, 2000) && p.room == a, "at {30 * turn}: in the room");
@@ -181,7 +181,7 @@ fn test_a_terrace_is_left_at_any_place() {
   for turn in 0..12 {
     p = fieldplay::play(-40, -40, 81, 81);
     id = fieldplay::add_room(p, terrace(turn), 3.0, 2.0);
-    rm = p.rooms[id]!;
+    rm = &p.rooms[id]!;
     for side in [(2.0, 0.0, 2.0, -2.0), (2.0, 3.0, 2.0, 5.0), (0.0, 2.0, -2.0, 2.0), (5.0, 3.0, 7.0, 3.0)] {
       from = gridroom::tile_centre(rm, side.0, side.1);
       out = gridroom::tile_centre(rm, side.2, side.3);

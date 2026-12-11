@@ -134,14 +134,14 @@ fn whole(chunks: const vector<vector<faces3d::Face>>, least: integer) {
         y = (f.at[c * 5 + 1] ?? 0.0f) as float;
         z = (f.at[c * 5 + 2] ?? 0.0f) as float;
         key = (round(x * 1000.0) as integer + 1000000) * 4000000 + round(z * 1000.0) as integer + 1000000;
-        lo = lows[key];
-        if lo == null {
+        if lows[key] == null {
           lows += [Spot { key: key, y: y, x: x, z: z, n: 1 }];
           highs += [Spot { key: key, y: y, x: x, z: z, n: 1 }];
         } else {
+          lo = &lows[key]!;
           if y < lo.y { lo.y = y; }
           lo.n += 1;
-          hi = highs[key]!;
+          hi = &highs[key]!;
           if y > hi.y { hi.y = y; }
         }
         points += 1;

@@ -46,7 +46,7 @@ fn test_a_house_is_roof_walls_and_a_door() {
 #test
 fn test_the_slope_leads_onto_the_ledge() {
   lf = garden();
-  w = lf.level;
+  w = &lf.level;
   r = "";
   for y in [8, 7, 6] { r += "{tile_world::rise(w.w, 19, y, 0)} "; }
   assert(r == "1 2 3 ", "rises: {r}");
@@ -60,7 +60,7 @@ fn test_the_slope_leads_onto_the_ledge() {
 #test
 fn test_the_path_fords_the_brook() {
   lf = garden();
-  w = lf.level;
+  w = &lf.level;
   assert(kind_at(lf, 4, 3, 0) == "water", "the brook");
   assert(kind_at(lf, 9, 7, 0) == "floor", "the ford, path over the water: {kind_at(lf, 9, 7, 0)}");
   rules::put_hero(w, 9, 12, 0);
@@ -90,7 +90,7 @@ fn test_a_grove_scatters_trees_the_same_every_time() {
 #test
 fn test_a_ramp_joins_the_two_galleries() {
   lf = place("the_lift");
-  w = lf.level;
+  w = &lf.level;
   rules::put_hero(w, 3, 10, 0);
   for _ in 0..4 { _ = rules::walk(w, 0, -1); }
   assert(w.hero_x == 3 && w.hero_y == 6 && w.hero_z == 1, "on the upper gallery: {w.hero_x},{w.hero_y},{w.hero_z}");
@@ -101,7 +101,7 @@ fn test_a_ramp_joins_the_two_galleries() {
 #test
 fn test_items_stand_where_they_are_put() {
   lf = place("the_smithy");
-  w = lf.level;
+  w = &lf.level;
   anvil = rules::thing_id(w.k, "anvil");
   st = tile_world::things(w.w, 8, 0, 0);
   assert(tile_world::top(w.w, 5, 3, 0) == anvil, "the anvil");
@@ -114,7 +114,7 @@ fn test_items_stand_where_they_are_put() {
 #test
 fn test_a_tunnel_opens_into_a_room_and_rubble_keeps_off_the_rails() {
   lf = place("the_workings");
-  w = lf.level;
+  w = &lf.level;
   assert(kind_at(lf, 24, 9, 0) != "wall", "the doorway in the room's top wall: {kind_at(lf, 24, 9, 0)}");
   rock = rules::thing_id(w.k, "rock");
   rocks = 0;
@@ -136,7 +136,7 @@ fn test_a_tunnel_opens_into_a_room_and_rubble_keeps_off_the_rails() {
 // the axe 2, the torch a bat 2, the bow's walk-in blow 1.
 fn fight(name: text, kind: text, weapon: text, blow: integer) {
   lf = place(name);
-  w = lf.level;
+  w = &lf.level;
   assert(kind_at(lf, 3, 17, 0) == "open_door", "{name}: its door");
   assert(tile_world::top(w.w, 3, 15, 0) == rules::thing_id(w.k, weapon), "{name}: the {weapon} by the door");
   e = w.enemies[0];
@@ -168,7 +168,7 @@ fn test_the_fight_rooms() {
 #test
 fn test_the_hunters_hall_has_cover_and_a_way_through() {
   lf = place("the_hunters_hall");
-  w = lf.level;
+  w = &lf.level;
   rocks = 0;
   for y in 1..17 { for x in 1..6 { if tile_world::top(w.w, x, y, 0) == rules::thing_id(w.k, "rock") { rocks += 1; } } }
   assert(rocks >= 5, "cover: {rocks} rocks");

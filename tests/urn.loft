@@ -85,7 +85,7 @@ fn test_the_urn_takes_the_hands_and_floats() {
 #test
 fn test_the_ghost_gives_the_urn_by_night() {
   lf = orbury();
-  l = lf.level;
+  l = &lf.level;
   t = ghost_talk(lf);
   gi = ghost_of(l);
   assert(gi >= 0, "a ghost in Orbury");
@@ -111,7 +111,7 @@ fn test_the_ghost_gives_the_urn_by_night() {
 fn test_the_urn_brings_him_to_rest_in_sibils_cellar() {
   km = kit();
   lf = orbury();
-  l = lf.level;
+  l = &lf.level;
   ts = stamp::all("../levels/templates", km.0, km.1);
   town = deal::town(l, lf.start_x, lf.start_y, lf.start_z);
   d = deal::deal(l, lf.intent, ts, 7, town, km.1);
@@ -169,7 +169,7 @@ fn test_the_urn_brings_him_to_rest_in_sibils_cellar() {
 #test
 fn test_the_urn_left_behind() {
   lf = orbury();
-  l = lf.level;
+  l = &lf.level;
   urn_id = rules::th(l, "urn");
   assert(!urn::left_behind(l, l), "not before it is given");
   rules::learn(l, urn::GIVEN);
@@ -195,7 +195,7 @@ fn test_the_urn_left_behind() {
 #test
 fn test_the_ghost_haunts_by_night() {
   lf = orbury();
-  l = lf.level;
+  l = &lf.level;
   gi = ghost_of(l);
   l.night = true;
   rules::put_hero(l, 50, 50, 0);
@@ -214,7 +214,7 @@ fn test_the_ghost_haunts_by_night() {
 #test
 fn test_a_lower_top_health() {
   lf = orbury();
-  l = lf.level;
+  l = &lf.level;
   assert(rules::top_health(l) == 6, "the start's 6");
   l.top_less = 1;
   assert(rules::top_health(l) == 5, "a haunted day's 5");

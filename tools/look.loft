@@ -30,7 +30,7 @@ fn main() {
     return;
   }
   game::start_level(g, 0);
-  w = g.world;
+  w = &g.world;
   if hill {
     for c in tile_world::stacks(w.w) {
       while tile_world::top(w.w, c.0, c.1, c.2) != 0 { _ = tile_world::take(w.w, c.0, c.1, c.2); }

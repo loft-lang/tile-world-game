@@ -1,5 +1,5 @@
-# hex_roof 0.1.11 — public API surface
-# generated from /Users/Jurjen/.loft/registry/hex_roof-0.1.11
+# hex_roof 0.1.13 — public API surface
+# generated from /Users/Jurjen/.loft/registry/hex_roof-0.1.13
 # use it with: use hex_roof::*;
 
 ## src/hex_roof.loft
@@ -113,6 +113,9 @@ pub const ROOF_DOME = 3
 // rf_x,rf_y = one end; rf_x2,rf_y2 = the other
 pub const ROOF_RIDGE = 4
 
+// rf_x,rf_y and rf_x2,rf_y2 the ridge's ends, rf_z its height (`roof_hip_fit`)
+pub const ROOF_HIP = 5
+
 // A roof surface fitted to a footprint: its kind (`ROOF_*`), that kind's parameters and the
 // worst residual over the footprint.  `roof_plane_fit`, `roof_cone_fit`, `roof_dome_fit`
 // and `roof_ridge_fit` answer one.
@@ -181,3 +184,104 @@ pub fn roof_match(s: HexSet, f: Heights, tol: float) -> RoofFit
 // 
 // Example: @HXR-006
 pub fn roof_eval(fit: RoofFit, x: float, y: float) -> float
+
+// The hipped roof over the rectangle centred on (cx, cy), its long half `half_long` along the
+// unit direction (ux, uy) and its short half `half_short` across it, rising `slope` per unit
+// from `eaves` at its edges: its ridge runs `half_long - half_short` either way from the middle,
+// `slope * half_short` over the eaves.  A square gives a pyramid (a ridge of no length).
+// `half_long` less than `half_short` is taken the other way round.
+pub fn roof_hip_fit(cx: float, cy: float, ux: float, uy: float, half_long: float, half_short: float, eaves: float, slope: float) -> RoofFit
+
+// A hipped roof's faces where it is `eaves` high at its edges (lower than where it was made
+// for: the roof running on past the walls), each twelve numbers — four corners x, y, z,
+// counter-clockwise seen from above; an end's triangle has its last corner twice: its two long
+// sides first, then its two ends.  Empty for a roof that is not hipped.
+pub fn roof_hip_faces(fit: RoofFit, eaves: float) -> vector<float>
+
+// Faces, one after another: each its corners' count, its corners (x, y, z, counter-clockwise seen
+// from above), the segment whose slope it lies on and which side of it (1 left looking along the
+// segment, -1 right).
+pub struct RoofFaces {
+  rfc_n: vector<integer>,
+  rfc_xyz: vector<float>,
+  rfc_seg: vector<integer>,
+  rfc_side: vector<integer>,
+}
+
+// A gable standing out of a roof's slope over an outer wall: its front in the wall's plane — the
+// wall runs on up into it, one smooth wall — a ridge level at its peak running from in front of the
+// wall back to where the main roof has risen as high, its two slopes down to its own eaves in front
+// of the wall and, behind it, to valleys on the main roof; in front of the wall the main roof stops
+// either side of it (the gap in its eaves).  As the tile set draws one over a door: a tile wide,
+// half a tile high.
+pub const DETAIL_GABLE = 1
+
+// A roof's details: for each, its kind (`DETAIL_*`), where it stands — a point on the wall's outer
+// face and the wall's outward direction (unit) — its width and its height over the eaves, and how
+// far its roof runs on past the wall, as the main roof's does.
+pub struct RoofDetails {
+  rd_kind: vector<integer>,
+  rd_x: vector<float>,
+  rd_y: vector<float>,
+  rd_nx: vector<float>,
+  rd_ny: vector<float>,
+  rd_width: vector<float>,
+  rd_height: vector<float>,
+  rd_over: vector<float>,
+  rd_n: integer,
+}
+
+// No details.
+pub fn roof_details_new() -> RoofDetails
+
+// Place a detail of `kind` at (x, y) on a wall's outer face whose outward direction is (nx, ny),
+// `width` wide and `height` over the eaves, its roof running `over` past the wall.  Answers its number.
+pub fn roof_detail_add(d: RoofDetails, kind: integer, x: float, y: float, nx: float, ny: float, width: float, height: float, over: float) -> integer
+
+// The faces of the roof `roof_ridge` draws with track `t`, `peak` high on its ridges and falling
+// `slope` a unit away from them, over the outline `xs`, `ys` (a simple polygon, either way round;
+// grown by however far the roof runs on past the walls).  Every corner is at
+// `peak - slope * track_distance(t, x, y)`; every face is flat.
+// 
+// With `details`, the main roof leaves out what a gable's own footprint covers (its gap), and — unless
+// `detail_faces` is false, for a caller that adds each detail's faces itself (`roof_detail_faces`, as
+// `hex_draw`'s details do) — each detail's own faces follow, segment -1, side the detail's number.
+// Any number of details, anywhere on the roof.
+pub fn roof_ridge_faces(t: const Track, peak: float, slope: float, xs: const vector<float>, ys: const vector<float>, details: const RoofDetails = roof_details_new(), detail_faces: boolean = true) -> RoofFaces
+
+// Detail `i`'s own faces, on the roof `roof_ridge` draws with track `t`: a gable's two slopes in front
+// of its wall from its ridge out to its eaves, and behind it from its ridge down to the valleys on the
+// main roof; segment -1, side `i`.
+pub fn roof_detail_faces(t: const Track, peak: float, slope: float, details: const RoofDetails, i: integer) -> RoofFaces
+
+// @FR-HR-Plane: a plane's faces cover its outline less its holes, every two faces meeting edge to edge
+// A plane's faces (`fit` a `ROOF_PLANE`, or any fit — its height is `roof_eval`'s) over the outline
+// (`xs`, `ys`, either way round), less every hole lying on it: a floor and its openings — a stair's
+// well, a hatch — or a stair's slope, a roof of a single pitch.  `holes` are faces too, convex, their
+// corners at the plane's height where they open it (a hole elsewhere is another plane's).  The outline
+// is cut by every hole edge's line, so faces either side of a cut meet along whole edges: give the
+// answer to `roof_thickness_faces` and a band closes each hole's sides and the outline, and nothing
+// between two faces.  A convex outline with no hole on it answers itself, one face; segment 0, side 1.
+pub fn roof_plane_faces(fit: RoofFit, xs: const vector<float>, ys: const vector<float>, holes: const RoofFaces = RoofFaces { rfc_n: [], rfc_xyz: [], rfc_seg: [], rfc_side: [] }) -> RoofFaces
+
+// The segment `roof_thickness_faces` gives a face's underside, and a band along an open edge.
+pub const ROOF_UNDER = -2
+
+pub const ROOF_EDGE = -3
+
+// @FR-HR-Thick: a roof's thickness closes every open edge and nothing shared
+// What a roof `thick` thick (measured straight down) adds to its faces `rf`: each face again `thick`
+// lower, its corners the other way round so it faces down (segment `ROOF_UNDER`, side the face's
+// number in `rf`), and along every edge no other face shares — the eaves, a gable end's verge, the
+// sides of a gap — a band from the edge down `thick`, facing out (segment `ROOF_EDGE`, side the face's
+// number).  An edge is shared when its middle lies on another face's edge, so faces cut at different
+// places along one line close nothing between them.  Give it the roof's faces and its details'
+// together (`roof_ridge_faces` with its details' faces): a valley between them is then shared.
+pub fn roof_thickness_faces(rf: const RoofFaces, thick: float) -> RoofFaces
+
+// The roof's height along a wall's outer face from (ax, ay) to (bx, by), as (t, z) pairs in order —
+// t the distance from (ax, ay) — straight between them: what `hex_edge::wall_quads` takes as a wall's
+// top, so a wall rises to the roof over it (a gable end; over a door to its gable's peak).  The roof
+// is `roof_ridge`'s with track `t`, and each gable detail standing on that wall rises from the eaves
+// at its sides to its peak at its middle.
+pub fn roof_ridge_profile(t: const Track, peak: float, slope: float, details: const RoofDetails, ax: float, ay: float, bx: float, by: float) -> vector<float>

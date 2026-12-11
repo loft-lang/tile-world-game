@@ -1721,7 +1721,7 @@ fn main(args: vector<text>) {
     if dt > 0.1 { dt = 0.1; }
     if hold_key != "" { dt = 1.0 / 60.0; }
     last = now;
-    d = dev!;
+    d = &dev!;
     clock = ticks() / 1000 - started;
     if playlog::keys(plog, clock, d.keys(), K_LOG) {
       plog.console = !plog.console;

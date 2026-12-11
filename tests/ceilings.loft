@@ -29,7 +29,7 @@ fn main() {
 #test
 fn test_a_ceiling_is_saved_and_read_back() {
   lf = place(intent::no_intent());
-  w = lf.level.w;
+  w = &lf.level.w;
   tile_world::set_terrain(w, 2, 1, 0, rules::tr(lf.level, "floor"), 0);
   assert(!levels::save(lf).contains("ceilings"), "none: no `ceilings`");
   tile_world::set_ceiling(w, 2, 1, 0, 2);
@@ -46,7 +46,7 @@ fn test_a_ceiling_is_saved_and_read_back() {
 #test
 fn test_the_editor_lowers_and_raises_a_ceiling() {
   lf = place(intent::no_intent());
-  w = lf.level.w;
+  w = &lf.level.w;
   tile_world::set_terrain(w, 3, 3, 0, rules::tr(lf.level, "floor"), 0);
   ed = editor::new_editor(lf);
   ed.x = 3;
@@ -76,7 +76,7 @@ fn test_a_fill_keeps_a_ceiling() {
                              z: 0, what: "floor", width: 1, rim: "wall" }] };
   lf = place(it);
   ed = editor::new_editor(lf);
-  w = lf.level.w;
+  w = &lf.level.w;
   tile_world::set_ceiling(w, 4, 0, 0, 2);
   tile_world::set_ceiling(w, 3, 1, 0, 1);
   assert(editor::refill(ed, lf, []), "filled");

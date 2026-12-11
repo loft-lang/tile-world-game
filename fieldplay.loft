@@ -90,7 +90,7 @@ fn ground_to(p: Play, nx: float, ny: float, swept: boolean = false) -> boolean {
   // follows from where it is, not from the hex under it) — in by an opening, onto its tile from
   // the place of the tile outside it, when a walker may stand there
   for i in 0..len(p.rooms) {
-    rm = p.rooms[i]!;
+    rm = &p.rooms[i]!;
     t = gridroom::tile_at(rm, nx, ny);
     if !t.0 { continue; }
     was = gridroom::tile_at(rm, p.x, p.y);
@@ -135,7 +135,7 @@ fn ground_to(p: Play, nx: float, ny: float, swept: boolean = false) -> boolean {
 // @FR-RP-Step: the step onto another tile by the room's rules, or out through an opening
 // The body to (nx, ny) while it is in a room.  Answers whether it went.
 fn room_to(p: Play, nx: float, ny: float) -> boolean {
-  rm = p.rooms[p.room]!;
+  rm = &p.rooms[p.room]!;
   hx = rm.level.hero_x;
   hy = rm.level.hero_y;
   t = gridroom::tile_at(rm, nx, ny);

@@ -1,5 +1,5 @@
-# gpu_host 0.1.1 — public API surface
-# generated from /Users/Jurjen/.loft/registry/gpu_host-0.1.1
+# gpu_host 0.1.3 — public API surface
+# generated from /Users/Jurjen/.loft/registry/gpu_host-0.1.3
 # use it with: use gpu_host::*;
 
 ## src/gpu_host.loft

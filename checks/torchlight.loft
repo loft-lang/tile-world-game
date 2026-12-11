@@ -21,7 +21,7 @@ fn night_in(place: text) -> game::Game {
   g.world.hero_until = g.world.now + 600000;
   // Burning torches set down round the hero, their light overlapping its and each other's, one of
   // them half burnt down (its light reaches less far): on open cells 2 to 5 steps off.
-  w = g.world;
+  w = &g.world;
   torch = rules::th(w, "burning_torch");
   n = 0;
   for d in [(2, 1), (-3, 2), (4, -2), (-2, -4), (5, 3)] {
@@ -40,7 +40,7 @@ fn night_in(place: text) -> game::Game {
 // Over the cells R round the hero on its layer and the ones under and over it: the cells whose
 // light with the torches is not the brightest of the light without them and each torch's reach.
 fn differing(g: const game::Game) -> (integer, integer, integer) {
-  w = g.world;
+  w = &g.world;
   r = 16;
   x0 = w.hero_x - r;
   y0 = w.hero_y - r;
@@ -100,7 +100,7 @@ fn test_the_torches_light_what_the_cpu_lights() {
 #test
 fn test_the_torches_are_the_lights() {
   g = night_in("orbury");
-  w = g.world;
+  w = &g.world;
   ls = rules::lights(w, w.hero_z);
   starts = rules::light_starts(w, w.hero_z);
   ts = rules::torches(w, w.hero_z);
@@ -121,7 +121,7 @@ fn test_the_torches_are_the_lights() {
 #test
 fn test_a_flicker_eases() {
   g = night_in("orbury");
-  w = g.world;
+  w = &g.world;
   ms = w.k.flicker_ms;
   steps = 0;
   dips = 0;

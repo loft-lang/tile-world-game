@@ -583,7 +583,7 @@ pub fn save(lf: const LevelFile) -> text {
 /// The same, with the materials theme.json declares: a material's cell is written by its
 /// character, and only a tile no material shows there is an override.
 pub fn save_with(lf: const LevelFile, mats: const materials::Materials) -> text {
-  l = lf.level;
+  l = &lf.level;
   k = l.k;
   legend = legend_of(k, mats);
   chunks_text = "";

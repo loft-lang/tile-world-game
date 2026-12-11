@@ -1,5 +1,5 @@
-# gpu_paint 0.2.1 — public API surface
-# generated from /Users/Jurjen/.loft/registry/gpu_paint-0.2.1
+# gpu_paint 0.2.4 — public API surface
+# generated from /Users/Jurjen/.loft/registry/gpu_paint-0.2.4
 # use it with: use gpu_paint::*;
 
 ## src/gpu_paint.loft
@@ -44,10 +44,12 @@ pub struct Painter {
 // A painter for passes that draw into `into` (`gpu::INTO_WINDOW`, `gpu::INTO_COLOUR`, …),
 // sized to the device's window.  Null on a device whose backend this library has no shader
 // source for.
+// Example: @GPP-001 — opaque and alpha-blended rectangles, and projection update on resize.
 pub fn painter(dev: const gpu::Device, into: integer) -> Painter?
 
 // Draw for a target of `width` x `height` pixels from now on: after the window was resized, or
 // for a pass into a texture of another size.
+// Example: @GPP-001 — updating projection dimensions mid-pass.
 pub fn resize(self: Painter, width: integer, height: integer)
 
 // A filled rectangle at (x, y) of `w` x `h` pixels, channels 0.0-1.0.

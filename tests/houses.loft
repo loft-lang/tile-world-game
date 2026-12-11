@@ -40,7 +40,7 @@ struct Seen {
 // The floor cells reached from (x, y, z): steps across the edges a walker crosses, and the
 // stairs, which take it to the same cell a layer up or down.
 fn reached(lf: const levels::LevelFile, x: integer, y: integer, z: integer) -> vector<integer> {
-  w = lf.level.w;
+  w = &lf.level.w;
   up = rules::terrain_id(lf.level.k, "stairs_up");
   down = rules::terrain_id(lf.level.k, "stairs_down");
   seen: hash<Seen[sk]> = [];
@@ -162,7 +162,7 @@ fn test_the_stairs_join_the_floors() {
 #test
 fn test_the_hero_walks_in() {
   lf = house(8, 6, 1, false, 3);
-  w = lf.level;
+  w = &lf.level;
   rules::put_hero(w, 6, 9, 0);
   rules::play(w, "w w");
   assert(w.hero_x == 6 && w.hero_y == 7 && w.hero_z == 0, "on the door: ({w.hero_x}, {w.hero_y}, {w.hero_z})");
