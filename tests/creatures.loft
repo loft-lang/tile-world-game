@@ -31,6 +31,7 @@ fn main() {
 // The grey rat, its nest on (2, 1), a herb lying on (6, 1): it goes for it a cell every 700 ms —
 // (3, 1) at 700, (4, 1) 1400, (5, 1) 2100 — takes it at 2800, carries it home — (2, 1) by 4900 —
 // and leaves it there at 5600.  At night it goes home and stays.
+#test
 fn test_the_grey_rat_carries_food_home() {
   w = strip();
   _ = rules::add_enemy(w, "grey_rat", 2, 1, 0);
@@ -51,6 +52,7 @@ fn test_the_grey_rat_carries_food_home() {
 }
 
 // The ghost, its haunt on (5, 1): by day away — no enemy met there — by night there.
+#test
 fn test_the_ghost_is_there_only_by_night() {
   w = strip();
   _ = rules::add_enemy(w, "ghost", 5, 1, 0);
@@ -62,6 +64,7 @@ fn test_the_ghost_is_there_only_by_night() {
 }
 
 // The crab, by the water on (4, 2): ten seconds of wandering, and it never leaves its row.
+#test
 fn test_the_crab_goes_sideways() {
   w = strip();
   _ = rules::add_enemy(w, "crab", 4, 2, 0);
@@ -73,6 +76,7 @@ fn test_the_crab_goes_sideways() {
 
 // The slime by the water, (2, 2), the hero on (5, 2), a herb between on (3, 2): it comes at the
 // hero (first acting at 1500) onto the herb and swallows it; ended, it lets it fall.
+#test
 fn test_the_slime_swallows_what_it_meets() {
   w = strip();
   rules::put_hero(w, 5, 2, 0);
@@ -86,6 +90,7 @@ fn test_the_slime_swallows_what_it_meets() {
 }
 
 // Bigfoot, his den on (2, 1): by night he stays home.
+#test
 fn test_bigfoot_sleeps_at_night() {
   w = strip();
   _ = rules::add_enemy(w, "bigfoot", 2, 1, 0);
@@ -96,6 +101,7 @@ fn test_bigfoot_sleeps_at_night() {
 }
 
 // Meat from what is hunted (B7): a rat ended leaves meat where it stood — forage, into the sack.
+#test
 fn test_what_is_hunted_leaves_meat() {
   w = strip();
   _ = rules::add_enemy(w, "rat", 4, 1, 0);

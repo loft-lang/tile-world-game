@@ -47,6 +47,7 @@ fn main() {
 }
 
 // Down the hill, faster each step, then slowing on the flat until it stops at x 11.
+#test
 fn test_a_cart_rolls_down_and_coasts_to_a_stop() {
   w = hill();
   put(w, 0, 0, "cart");
@@ -71,6 +72,7 @@ fn test_a_cart_rolls_down_and_coasts_to_a_stop() {
 }
 
 // The hero rides: carried along; an arrow leans instead of walking; once stopped, it steps off.
+#test
 fn test_the_hero_rides() {
   w = hill();
   put(w, 0, 0, "cart");
@@ -85,6 +87,7 @@ fn test_the_hero_rides() {
 }
 
 // A rolling cart meets one standing at x 6: they link at 3 x 1 / 2 = 1, and stop at x 7, x 8.
+#test
 fn test_carts_that_meet_link() {
   w = hill();
   put(w, 0, 0, "cart");
@@ -102,6 +105,7 @@ fn test_carts_that_meet_link() {
 
 // The hero standing on the rails at x 8 is hit at speed 2 (health 6 - 2); walled in, it is taken on
 // board and rides to x 11.  With floor beside the rails it is pushed there instead.
+#test
 fn test_a_rolling_cart_hurts_the_hero() {
   w = hill();
   put(w, 0, 0, "cart");
@@ -127,6 +131,7 @@ fn test_a_rolling_cart_hurts_the_hero() {
 }
 
 // A step up costs 2: at x 5 (rise 1) the speed 4 drops to 2, so the next cell comes at 1700, not 1550.
+#test
 fn test_a_step_up_slows_it() {
   w = hill();
   for x in 5..13 { tile_world::set_rise(w.w, x, 0, 0, 1); }
@@ -142,6 +147,7 @@ fn test_a_step_up_slows_it() {
 
 // Pushed up a step, every cart counts twice: two are too heavy (the hero climbs on); one goes up —
 // and rolls back down by itself.
+#test
 fn test_pushing_uphill_counts_double() {
   w = rules::level(rules::kinds());
   tile_world::fill(w.w, -1, -1, 8, 1, 0, rules::tr(w, "wall"));
@@ -168,6 +174,7 @@ fn test_pushing_uphill_counts_double() {
 }
 
 // A light item on the rails is shoved ahead of a rolling cart.
+#test
 fn test_a_rolling_cart_sweeps_the_rails() {
   w = hill();
   put(w, 0, 0, "cart");
@@ -199,6 +206,7 @@ fn junction_hill(lean: boolean) -> rules::Level {
   w
 }
 
+#test
 fn test_leaning_takes_the_branch() {
   w = junction_hill(true);
   until(w, 1100);
@@ -239,6 +247,7 @@ fn carts_z(w: const rules::Level) -> text {
 
 // The track joins over the layer's edge both ways — and not with something overhead, nor where the
 // slope's top is not one step below the floor above.
+#test
 fn test_a_track_joins_over_a_layers_edge() {
   w = long_hill();
   assert((rules::joins(w, 3, 0, 0) & 8) != 0, "x 3 below joins west, up: {rules::joins(w, 3, 0, 0)}");
@@ -254,6 +263,7 @@ fn test_a_track_joins_over_a_layers_edge() {
 // Down the long hill: 600 x 1, 900 x 2, 1100 over the edge onto x 3 of layer 0 (speed 4 from there),
 // 1250 x 4, 1400 x 5, 1550 x 6, then on the flat 1700 x 7, 1850 x 8 (3), 2050 x 9, 2250 x 10 (2),
 // 2550 x 11, 2850 x 12 (1), 3450 x 13, 4050 x 14 and stopped.  The hero rides it down a layer.
+#test
 fn test_a_cart_rolls_down_over_a_layers_edge() {
   w = long_hill();
   tile_world::place(w.w, 0, 0, 1, rules::th(w, "cart"));
@@ -277,6 +287,7 @@ fn test_a_cart_rolls_down_over_a_layers_edge() {
 
 // A train of two over the edge: at 900 its front is on layer 0 and its rear still above; it rolls as
 // one, the front a cell ahead of the single cart's path, and stops at x 13, x 14.
+#test
 fn test_a_train_spans_two_layers() {
   w = long_hill();
   tile_world::place(w.w, 0, 0, 1, rules::th(w, "cart"));
@@ -293,6 +304,7 @@ fn test_a_train_spans_two_layers() {
 
 // Pushed up over the edge: from layer 0's x 3 onto layer 1's x 2 — a step up, so it counts double —
 // and from there it rolls back down by itself.
+#test
 fn test_a_cart_is_pushed_up_over_a_layers_edge() {
   w = long_hill();
   tile_world::place(w.w, 3, 0, 0, rules::th(w, "cart"));
@@ -307,6 +319,7 @@ fn test_a_cart_is_pushed_up_over_a_layers_edge() {
 // 2).  Down: the hero on the slope's top pulls east, down the slope — the cart above comes down onto
 // x 3.  The hero stepping down over the edge, the cart behind on layer 1 follows onto the edge cell.
 // The hero cannot step up over it while pulling (it never steps up pulling).
+#test
 fn test_a_cart_is_pulled_over_a_layers_edge() {
   w = long_hill();
   tile_world::set_rise(w.w, 0, 0, 1, 0);
@@ -335,6 +348,7 @@ fn test_a_cart_is_pulled_over_a_layers_edge() {
 // on x 1 above (the upper track made level) pulling west.  As for a push, the step that counts is
 // the one onto the hero's cell — level here — so two carts are within the pull of 2: the front one
 // to x 1, the rear one up over the edge to x 2.
+#test
 fn test_a_train_across_the_edge_is_pulled_as_one() {
   w = long_hill();
   tile_world::set_rise(w.w, 0, 0, 1, 0);
@@ -350,6 +364,7 @@ fn test_a_train_across_the_edge_is_pulled_as_one() {
 // from the floor above is a full layer — pulling, the hero does not take it.  And up a step every
 // cart counts twice: two carts below (x 3, x 4) pulled up over the edge are beyond the pull of 2 —
 // the hero walks on, the carts stay.
+#test
 fn test_pulling_over_the_edge_has_its_limits() {
   w = long_hill();
   tile_world::set_rise(w.w, 3, 0, 0, 0);

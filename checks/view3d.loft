@@ -62,6 +62,7 @@ fn main() {
 // HEX_LIBRARIES.md phase 9: what a cell stands on in Orbury's hex version, kept per cell, is what
 // the hex version says afresh: every cell of the town and a margin round it, every layer, at the
 // layer's own height and half a layer up (a roof walked over), read first and read kept.
+#test
 fn test_the_hex_heights_kept_are_the_heights() {
   g = game::new_game("..")!;
   assert(game::start_world(g, "orbury"), "no Orbury");
@@ -73,6 +74,7 @@ fn test_the_hex_heights_kept_are_the_heights() {
 }
 
 // A whole wall on (4, 4) among floor: four sides and a top, each four corners; no floor under it.
+#test
 fn test_a_wall_is_a_box() {
   g = place();
   tile_world::set_terrain(g.world.w, 4, 4, 0, rules::tr(g.world, "wall"), 0);
@@ -94,6 +96,7 @@ fn test_a_wall_is_a_box() {
 // A wall on (4, 4) slanted open to the north-east: its solid half is the triangle NW, SW, SE.  Its
 // two whole sides (west and south), its cut face from NW (4, 4) to SE (5, 5), the floor's triangle
 // in the open half (from the floor beside), and its top triangle: five faces, two of 3 corners.
+#test
 fn test_a_slanted_wall_is_a_prism() {
   g = place();
   tile_world::set_terrain(g.world.w, 4, 4, 0, rules::tr(g.world, "wall"), 0);
@@ -122,6 +125,7 @@ fn test_a_slanted_wall_is_a_prism() {
 
 // Under rock (a wall over the whole place on layer 1), the floor cell (6, 6) with its ceiling 2
 // steps down — and its eight neighbours too, so every corner's mean is 2 — has its ceiling at 0.5.
+#test
 fn test_a_ceiling_hangs_at_its_drop() {
   g = place();
   tile_world::fill(g.world.w, 0, 0, 8, 8, 1, rules::tr(g.world, "wall"));
@@ -139,6 +143,7 @@ fn test_a_ceiling_hangs_at_its_drop() {
 // A cell rising a step beside flat floor: its corners shared with flat cells within a step take
 // the mean — (4, 4) at rise 1 alone, so each of its corners is the mean of 1 and three 0s, ¼ of a
 // step: 1/16 of a layer.
+#test
 fn test_a_slope_bends_the_floor() {
   g = place();
   tile_world::set_rise(g.world.w, 4, 4, 0, 1);
@@ -170,6 +175,7 @@ fn on_line(fs: const vector<faces3d::Face>, x0: integer, line: integer) -> integ
 
 // A house's thin walls (owner, 2026-11-08: walls not seen in 3D): on the north side of (3, 3) a
 // wall is one panel standing there, a door its two posts and the lintel, a window four parts.
+#test
 fn test_thin_walls_stand_on_their_edges() {
   g = place();
   tile_world::set_edge(g.world.w, 3, 3, 0, tile_world::NORTH, rules::edge_id(g.world.k, "wall"));
@@ -184,6 +190,7 @@ fn test_thin_walls_stand_on_their_edges() {
 // Stairs up on (5, 5) against a wall to the north: four treads, the lowest at the south a quarter
 // of a layer up, the highest at the wall a whole layer up; over them on layer 1 the stairwell is
 // open — no floor across the cell there.
+#test
 fn test_stairs_rise_toward_their_wall() {
   g = place();
   w = g.world;
@@ -224,6 +231,7 @@ fn test_stairs_rise_toward_their_wall() {
 
 // A floor on layer 1 over the hero's room on layer 0 is seen from below: its underside, a hair
 // under layer 1 — a house's ceiling, a bridge seen from its bed.
+#test
 fn test_a_floor_above_has_an_underside() {
   g = place();
   tile_world::set_terrain(g.world.w, 2, 2, 1, rules::tr(g.world, "floor"), 0);
@@ -237,6 +245,7 @@ fn test_a_floor_above_has_an_underside() {
 // A house's roof, 3 wide and 4 deep on layer 1 over (2..4, 2..5) (owner, 2026-11-08): its eaves on
 // the layer's floor at the north and south edges, its ridge a layer higher at the middle (z = 4);
 // at its west and east ends a gable; the hero below on layer 0 sees no flat floor across it.
+#test
 fn test_a_roof_is_pitched() {
   g = place();
   r = materials::named(g.mats, "house_roof");
@@ -276,6 +285,7 @@ fn test_a_roof_is_pitched() {
 // Step L8 (HANDOFF_FROM_LOFT.md § 4): the first-person view draws through `gpu` on `gpu_record`
 // with no display, both in a square room (with a thing card and a held sword) and in Orbury's hex
 // town, with zero backend refusals and every GPU object released when `Gpu` ends.
+#test
 fn test_the_view_draws_through_gpu_without_refusals() {
   gpu_record::reset();
   if true {

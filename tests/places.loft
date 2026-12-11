@@ -37,6 +37,7 @@ fn main() {
 // beside it; the dry basin beside it only stands in the way.  Three rats nest in the far chamber,
 // out of sight behind the wall: the area is clear.  A rat come round into the fountain's chamber
 // makes it a place watched, no save.
+#test
 fn test_the_fountain_saves_and_the_dry_one_does_not() {
   lf = place("the_fountain");
   w = lf.level;
@@ -59,6 +60,7 @@ fn top_name(w: const rules::Level, x: integer, y: integer) -> text {
 // The cave-in (B2): the pick taken by the door; on (4, 6) facing the rubble on (4, 5), the empty
 // cart behind on (4, 7): the rock goes into the cart, the way to the chest opens.  Without a cart
 // beside, the pick does nothing to it.
+#test
 fn test_the_pick_clears_rubble_into_a_cart() {
   lf = place("the_cave_in");
   w = lf.level;
@@ -82,6 +84,7 @@ fn test_the_pick_clears_rubble_into_a_cart() {
 // thing keeps the hands from pushing — to (10, 7), free floor beside the track on (10, 8); bumped
 // from the side there, from (10, 6), the rock tips out onto (10, 8) and the cart is empty.  A full
 // cart bumped along its track is pushed, not tipped.
+#test
 fn test_a_full_cart_tips_out_at_an_unloading_place() {
   lf = place("the_cave_in");
   w = lf.level;
@@ -98,6 +101,7 @@ fn test_a_full_cart_tips_out_at_an_unloading_place() {
 // A full cart weighs two (B2): the two full carts at the east end are 4 against the strength's 3 —
 // pushed from (16, 7) they do not move, and the hero climbs onto the first; one tipped out at
 // (14, 8), the two weigh 3 and go.
+#test
 fn test_a_full_cart_is_heavier() {
   lf = place("the_cave_in");
   w = lf.level;
@@ -115,6 +119,7 @@ fn test_a_full_cart_is_heavier() {
 // Beams (B2b): the loose one in the gallery is taken as any item; the standing one across the side
 // tunnel on (8, 5), taken out with the pick, leaves a beam on its cell and brings the tunnel beyond
 // down — rubble on (8, 4) and (8, 3); (8, 2), where a beam lies, stays as it is.
+#test
 fn test_a_standing_beam_taken_out_brings_the_tunnel_down() {
   lf = place("the_cave_in");
   w = lf.level;
@@ -131,6 +136,7 @@ fn test_a_standing_beam_taken_out_brings_the_tunnel_down() {
 
 // The barricade taken apart (B2b): the tar barrel pushed aside first; the pick on the barricade
 // leaves two beams — one on its cell, one where the hero stands (no room beside it in the tunnel).
+#test
 fn test_a_barricade_comes_apart_into_two_beams() {
   lf = place("the_cave_in");
   w = lf.level;
@@ -144,6 +150,7 @@ fn test_a_barricade_comes_apart_into_two_beams() {
 // The barricade burned (B2b): the burning torch taken at the far end lights the tar barrel; the
 // torch put down, the lit barrel pushed against the barricade from the rails sets it burning — gone
 // at 3000, no beams.  The barrel's flame goes with it when pushed on: it burns out where it is.
+#test
 fn test_a_lit_barrel_burns_the_barricade() {
   lf = place("the_cave_in");
   w = lf.level;
@@ -170,6 +177,7 @@ fn test_a_lit_barrel_burns_the_barricade() {
 // mushrooms taken go into it — whatever the hand holds, here the pick — up to its 6; the rope,
 // with the sack worn, stays where it lies.  The put-down key with empty hands puts
 // the sack down, and it keeps what it holds.
+#test
 fn test_the_sack_holds_what_is_foraged() {
   lf = place("the_herb_patch");
   w = lf.level;
@@ -199,6 +207,7 @@ fn test_the_sack_holds_what_is_foraged() {
 
 // Through a door the shoulders go along: the sack worn, two herbs in it, carried into another
 // place — still worn, still holding two.
+#test
 fn test_the_sack_goes_through_a_door() {
   w = place("the_herb_patch").level;
   w.shoulder = rules::th(w, "sack");
@@ -211,6 +220,7 @@ fn test_the_sack_goes_through_a_door() {
 // The night street (C2b): covered, so no daylight — only flames light it.  At the house's door
 // (8, 3) in the dark the neighbour, standing about (8, 7), 3 to 5 cells off, does not see the hero;
 // with a burning torch in hand it does: light gives the hero away.  The door is someone's home.
+#test
 fn test_a_torch_at_night_gives_the_hero_away() {
   lf = place("the_night_street");
   w = lf.level;
@@ -227,6 +237,7 @@ fn test_a_torch_at_night_gives_the_hero_away() {
 // Sable's gallery (C3b): his day — the clock puts him at his dig (17, 3) from 0 and home (2, 3)
 // from 30000, a cycle of 60000; he walks there at his pace (a cell every 500 ms) by the gallery.
 // By 15000 he stands at the dig; by 45000 at home; at 60000 he sets off for the dig again.
+#test
 fn test_sable_keeps_to_his_day() {
   lf = place("the_rival_gallery");
   w = lf.level;
@@ -250,6 +261,7 @@ fn test_sable_keeps_to_his_day() {
 
 // His walkway (C3b): two rocks in a row in the short corridor from the door; the first will not
 // go on — the second is behind it — and is too high to climb: the long way round it is.
+#test
 fn test_sable_blocks_the_short_way() {
   lf = place("the_rival_gallery");
   w = lf.level;
@@ -263,6 +275,7 @@ fn test_sable_blocks_the_short_way() {
 // the cart starts down a cell every 600 ms (speed 1).  Standing there, the hero is struck; stepping
 // back off at once (a step is quicker than 600 ms), the cart rolls past, down the ramp to the
 // gallery's end (13, 6), harmless.
+#test
 fn test_sables_cart_waits_for_whoever_clears_its_rock() {
   lf = place("the_rival_gallery");
   w = lf.level;
@@ -287,6 +300,7 @@ fn test_sables_cart_waits_for_whoever_clears_its_rock() {
 // the layer above covering it: its middle cells (2, 2), (2, 3), (2, 4) have no wall among their
 // eight neighbours; the middle's two end cells touch the end walls and hold, and so does every
 // cell beside a side wall.  A one-wide tunnel under the same ceiling holds.
+#test
 fn test_what_holds() {
   assert(len(rules::unsupported(place("the_dome").level)) == 0, "the dome holds");
   w = rules::level(rules::kinds());
@@ -303,6 +317,7 @@ fn test_what_holds() {
 
 // The dome's bridge: up the stairs by the way in (layer 0 to 1 to 2), along the tunnel on layer 2
 // and across the bridge high over the cave, to the chest beyond it.
+#test
 fn test_a_bridge_crosses_the_dome() {
   w = place("the_dome").level;
   _ = rules::play(w, "w a a a a a a a a a a a a a a a a w w w w w w w w w w w w w");
@@ -321,6 +336,7 @@ fn clear_chamber(w: rules::Level) {
   for y in 5..=10 { for x in 3..=13 { while tile_world::top(w.w, x, y, 0) != 0 { _ = tile_world::take(w.w, x, y, 0); } } }
 }
 
+#test
 fn test_the_blasting_house() {
   lf = place("the_blasting");
   w = lf.level;
@@ -350,6 +366,7 @@ fn test_the_blasting_house() {
 // The pump room (B4): the pump holds its spent crystal — taken out with an empty hand; the spare
 // put in: four cells drained, the nearest first, the pool still mostly there (one charge is not
 // enough, owner).  The spent crystal on the rod: charged by the room's first strike, at 20000.
+#test
 fn test_the_pump_room() {
   lf = place("the_pump_room");
   w = lf.level;
@@ -372,6 +389,7 @@ fn test_the_pump_room() {
 // The lift house (B3): the cart brought onto the platform (10, 7), the hero standing on it; the
 // lever beside it (9, 7) thrown: up to layer 1 together.  There the hero steps off north onto the
 // gallery's track and pulls the cart off the platform after it.
+#test
 fn test_the_lift_house() {
   lf = place("the_lift");
   w = lf.level;
@@ -394,6 +412,7 @@ fn top_name_at(w: const rules::Level, x: integer, y: integer, z: integer) -> tex
 // (10, 8), (11, 8), (12, 8) — fastened with the rope, stood on, pushed off east: the raft drifts
 // until its head meets the island (15, 8), two cells on — the hero, at the raft's east end, with it;
 // it steps across onto the island, to the chest.
+#test
 fn test_the_lake_house() {
   lf = place("the_lake");
   w = lf.level;
@@ -415,6 +434,7 @@ fn test_the_lake_house() {
 
 // The creatures house (B8): each where its habits keep it — the grey rat off for a herb by day,
 // the crab on its row by the pool, bigfoot inside his moat; by night the ghost is there.
+#test
 fn test_the_creatures_house() {
   lf = place("the_creatures");
   w = lf.level;
@@ -432,6 +452,7 @@ fn test_the_creatures_house() {
 // The raid house (C4, C5): one hand at the gap builds its three cells by 18 s (a cell each 6 s);
 // the prey (4, one eaten each 20 s) runs out at 80 s and the Kharn come — to a barricade: turned
 // back, and by 2 minutes gone.
+#test
 fn test_the_raid_house() {
   lf = place("the_raid");
   w = lf.level;

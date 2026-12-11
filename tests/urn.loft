@@ -57,6 +57,7 @@ fn line_id(t: const talk::Talk, l: const rules::Level, i: integer) -> text {
   t.lines[n].id ?? "?"
 }
 
+#test
 fn test_the_urn_takes_the_hands_and_floats() {
   km = kit();
   l = rules::level(km.0);
@@ -81,6 +82,7 @@ fn test_the_urn_takes_the_hands_and_floats() {
 
 // By night the ghost tells his story and gives the urn; brought back, he keeps it a while, and
 // gives it again.
+#test
 fn test_the_ghost_gives_the_urn_by_night() {
   lf = orbury();
   l = lf.level;
@@ -105,6 +107,7 @@ fn test_the_ghost_gives_the_urn_by_night() {
 
 // Brought into Sibil's cellar, the ghost comes to it, is at rest there by day, and his talk starts
 // at it: the urn taken, the pick told.  Anywhere else nothing happens.
+#test
 fn test_the_urn_brings_him_to_rest_in_sibils_cellar() {
   km = kit();
   lf = orbury();
@@ -163,6 +166,7 @@ fn test_the_urn_brings_him_to_rest_in_sibils_cellar() {
 
 // Left behind (the haunting's ground): not before he gave it; then held or left anywhere but his
 // graveyard (within his roam of his home) or his own hands; never once he is at rest.
+#test
 fn test_the_urn_left_behind() {
   lf = orbury();
   l = lf.level;
@@ -188,6 +192,7 @@ fn test_the_urn_left_behind() {
 
 // The haunting: by night, the urn left behind, the ghost leaves his graveyard and keeps beside
 // the hero; without it he stays round his home.
+#test
 fn test_the_ghost_haunts_by_night() {
   lf = orbury();
   l = lf.level;
@@ -206,6 +211,7 @@ fn test_the_ghost_haunts_by_night() {
 }
 
 // The haunted dream's toll: a top health 1 lower, which a potion heals up to and no further.
+#test
 fn test_a_lower_top_health() {
   lf = orbury();
   l = lf.level;

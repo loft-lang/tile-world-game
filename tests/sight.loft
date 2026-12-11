@@ -23,6 +23,7 @@ fn main() {
 
 // Along the row: a wall cell on x 4 hides x 5 and beyond, not x 4 itself (the wall is seen); a
 // door, a tree, a rock there hide nothing.
+#test
 fn test_only_a_wall_cell_stops_the_view() {
   w = room();
   tile_world::set_terrain(w.w, 4, 2, 0, rules::tr(w, "wall"));
@@ -38,6 +39,7 @@ fn test_only_a_wall_cell_stops_the_view() {
 }
 
 // A wall edge stops it, a door edge does not: the edge between x 3 and x 4 on row 2.
+#test
 fn test_a_wall_edge_stops_the_view() {
   w = room();
   tile_world::set_edge(w.w, 4, 2, 0, tile_world::WEST, rules::ed(w, "wall"));
@@ -49,6 +51,7 @@ fn test_a_wall_edge_stops_the_view() {
 
 // Past a corner: from (1, 2) to (2, 1), a diagonal step — seen while either way round is open
 // (one wall, on (2, 2)), not when both are walls ((2, 2) and (1, 1)).
+#test
 fn test_past_a_corner() {
   w = room();
   tile_world::set_terrain(w.w, 2, 2, 0, rules::tr(w, "wall"));

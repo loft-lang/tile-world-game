@@ -36,6 +36,7 @@ fn main() {
 
 // A blow at 0 lands; pressed again at 100 and 200 it does not, then; at 400 one more lands — one,
 // however often it was pressed.  At 900, recovered, a press lands at once.
+#test
 fn test_a_blow_takes_its_time() {
   w = ring(6);
   assert(rules::walk(w, 1, 0) == rules::Step.Attacked && hp(w) == 2, "0: a blow");
@@ -53,6 +54,7 @@ fn test_a_blow_takes_its_time() {
 
 // Another action before the time is over lets the remembered blow go: pressed at 100, the hero
 // steps away at 200 — at 400 nothing lands.  Putting down what it holds does the same.
+#test
 fn test_another_action_lets_the_blow_go() {
   w = ring(6);
   _ = rules::walk(w, 1, 0);
@@ -75,6 +77,7 @@ fn test_another_action_lets_the_blow_go() {
 // A swing is a blow too: the sword swung at 0 (2: the rat to 1), swung again at 50 — it lands at
 // 400 (the rat bested).  Played as moves: `d d d` at once is two blows by 400; `d d s` one (the
 // press south, even into the wall, is another action).
+#test
 fn test_a_swing_waits_too_and_moves_play_the_same() {
   w = ring(6);
   w.hero_item = rules::th(w, "sword");
@@ -97,6 +100,7 @@ fn test_a_swing_waits_too_and_moves_play_the_same() {
 // then one tick to 700 with nothing else happening — it landed at 400, so the hero has recovered
 // by 800 and a press then lands at once.  (Landing at the tick's end, 700, it would not be ready
 // before 1100.)
+#test
 fn test_the_remembered_blow_lands_on_time() {
   w = ring(6);
   _ = rules::walk(w, 1, 0);

@@ -39,6 +39,7 @@ fn main() {
 // Loose beams do not carry the hero; fastened with the rope (used up) they are a raft, stood on;
 // pushed off south from (4, 3) at 0 it drifts — y 4 at 500 .. y 7 at 2000 — and stops there, the
 // south shore beside it; the hero steps off onto it.
+#test
 fn test_a_raft_carries_the_hero_across() {
   w = channel();
   three_beams(w);
@@ -61,6 +62,7 @@ fn test_a_raft_carries_the_hero_across() {
 
 // A beam is not lost in water (owner): a bomb going off beside it on the shore flings it in, and
 // it floats.  A raft of two is too small to carry the hero.
+#test
 fn test_a_beam_floats_and_two_are_too_few() {
   w = channel();
   tile_world::place(w.w, 7, 1, 0, rules::th(w, "bomb"));

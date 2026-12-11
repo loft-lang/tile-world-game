@@ -54,6 +54,7 @@ fn main() {
 // The striker (phase 0) comes to the standoff and rushes in: from (6, 2) a step at 400 to (5, 2),
 // three away; at 700 he draws his swing and steps in with it drawn, (4, 2) at 700 and (3, 2) at 900,
 // 200 each, and at 1100 the blow lands, for 1.
+#test
 fn test_the_striker_rushes_in_from_the_standoff() {
   w = duel(6, 0);
   until(w, 400);
@@ -71,6 +72,7 @@ fn test_the_striker_rushes_in_from_the_standoff() {
 // Against the guard his light blows come through at half (1 at 1100 kept over, paid with the next at
 // 2000), so beside a guarding hero at 2500 he draws the heavy one, 700: at 3200 it lands for 2, the
 // guard no help.
+#test
 fn test_the_striker_breaks_a_guard_with_a_heavy_blow() {
   w = duel(6, 0);
   w.blocking = true;
@@ -87,6 +89,7 @@ fn test_the_striker_breaks_a_guard_with_a_heavy_blow() {
 // The patient fencer (phase 1) holds the standoff against a hero whose point is ready: he steps in
 // once, to (5, 2), three away, and then keeps there, his guard up and a feint now and then, never
 // striking.
+#test
 fn test_the_patient_fencer_holds_the_standoff() {
   w = duel(6, 1);
   _ = rules::lock_next(w);
@@ -105,6 +108,7 @@ fn test_the_patient_fencer_holds_the_standoff() {
 
 // A hero who draws back its swing has its point out of line: at 700, three away, the fencer lunges —
 // a thrust in flight for 100 — and at 800 it lands, for 1; he settles back on his own cell.
+#test
 fn test_the_patient_fencer_lunges_into_a_drawn_swing() {
   w = duel(6, 1);
   _ = rules::lock_next(w);
@@ -120,6 +124,7 @@ fn test_the_patient_fencer_lunges_into_a_drawn_swing() {
 // The dodger (phase 2) goes round the point: from (6, 2) he circles to a cell beside the hero that is
 // not before it, a step every 250 — (6, 3) at 400 on to (2, 3) at 1400, the hero's south side — and
 // from the side, where its guard does not face, his blow at 2090 costs the full 1.
+#test
 fn test_the_dodger_comes_round_to_the_side() {
   w = duel(6, 2);
   w.blocking = true;
@@ -135,6 +140,7 @@ fn test_the_dodger_comes_round_to_the_side() {
 
 // His guard takes the hero's light blow from the front at half (the sword's 2 to 1); a heavy swing
 // breaks it and costs the full 3.
+#test
 fn test_his_guard_halves_a_light_blow() {
   w = duel(3, 1);
   w.enemies[0].face_x = -1;
@@ -149,6 +155,7 @@ fn test_his_guard_halves_a_light_blow() {
 
 // His phase follows the health he has lost, a third each: at full health the striker; 5 lost, the
 // patient fencer; 10 lost, the dodger.  Each change is heard (a cry) at his next act.
+#test
 fn test_his_style_changes_with_his_health() {
   w = duel(6, 0);
   until(w, 500);
@@ -163,6 +170,7 @@ fn test_his_style_changes_with_his_health() {
 
 // Beaten to 2 or less he gives up the fight: he backs away, turned to the hero with his guard up, and
 // strikes no more.  One blow never does it: from full health a sword's 3 leaves him fighting.
+#test
 fn test_he_gives_up_but_not_after_one_blow() {
   w = duel(3, 0);
   w.now = 0;
@@ -181,6 +189,7 @@ fn test_he_gives_up_but_not_after_one_blow() {
 
 // Tab with a sword locks the nearest within 4, then the next; past the last it lets go.  A rat on
 // (3, 2) is 1 away, one on (5, 2) 3, one on (8, 2) 6 — too far to lock.
+#test
 fn test_tab_locks_the_nearest_then_the_next() {
   w = room(12, 5);
   rules::put_hero(w, 2, 2, 0);
@@ -195,6 +204,7 @@ fn test_tab_locks_the_nearest_then_the_next() {
 
 // Locked, the point turns to its target at the sword's speed: the target gone round to the hero's
 // south, the hero still faces east 199 ms on and south at 200, its point not ready meanwhile.
+#test
 fn test_the_point_turns_at_the_swords_speed() {
   w = duel(5, 1);
   _ = rules::lock_next(w);
@@ -212,6 +222,7 @@ fn test_the_point_turns_at_the_swords_speed() {
 
 // W from the standoff into a ready point is a step in: the fencer at 900 has his guard up, three
 // away; the hero runs onto his point — 1, open until 1300 — and stays where it was.
+#test
 fn test_a_lunge_into_a_ready_point() {
   w = duel(6, 1);
   _ = rules::lock_next(w);
@@ -222,6 +233,7 @@ fn test_a_lunge_into_a_ready_point() {
 
 // W into a swing being wound up lunges home: the striker at 710 is rushing in, drawn, two away; the
 // point reaches him for the sword's 2 + 1, breaking his rush, and the hero recovers 400.
+#test
 fn test_a_lunge_into_a_wind_up() {
   w = duel(6, 0);
   _ = rules::lock_next(w);
@@ -233,6 +245,7 @@ fn test_a_lunge_into_a_wind_up() {
 }
 
 // No lunge beside an enemy: the sword is stuck there.
+#test
 fn test_no_lunge_beside_the_target() {
   w = duel(3, 1);
   _ = rules::lock_next(w);
@@ -240,6 +253,7 @@ fn test_no_lunge_beside_the_target() {
 }
 
 // S steps back, still facing the target, the guard up.
+#test
 fn test_a_step_back_with_the_guard_up() {
   w = duel(4, 1);
   _ = rules::lock_next(w);
@@ -251,6 +265,7 @@ fn test_a_step_back_with_the_guard_up() {
 // the hero lets go of a swing drawn 100.  Both stop: the hero ready at 900 + 100 + 200 = 1200, he at
 // 900 + 400 + 200 = 1500, and open until then — so the hero's next blow, at 1200, is a riposte:
 // the sword's 2 doubled.
+#test
 fn test_a_clash_and_the_riposte() {
   w = duel(6, 0);
   _ = rules::lock_next(w);
@@ -267,6 +282,7 @@ fn test_a_clash_and_the_riposte() {
 // A heavy swing met late, incoming, goes through: the striker draws his heavy one from 2500 to 3200;
 // at 3100 the hero's swing meets it — the guard's damage, half of 2, and the hero staggered until
 // 3500.  Met early, outgoing, at 2600, it is turned aside like any other.
+#test
 fn test_a_heavy_swing_met_late_goes_through() {
   w = duel(6, 0);
   w.blocking = true;
@@ -284,6 +300,7 @@ fn test_a_heavy_swing_met_late_goes_through() {
 
 // A dodge (A or D) leaves the cell a blow was aimed at and the hero out of balance for 500; out of
 // balance, a second step aside is no dodge: the blow follows it to its new cell.
+#test
 fn test_a_dodge_and_the_balance() {
   w = duel(3, 1);
   _ = rules::lock_next(w);
@@ -310,6 +327,7 @@ fn test_a_dodge_and_the_balance() {
 
 // A ready point fills the tile before the hero: a rat coming at it straight runs onto it — 1, flung
 // back out, open — where a hero with no lock is simply bitten at.
+#test
 fn test_a_rat_runs_onto_the_point() {
   w = room(12, 5);
   rules::put_hero(w, 2, 2, 0);
@@ -326,6 +344,7 @@ fn test_a_rat_runs_onto_the_point() {
 
 // The heavy swing is wider (owner): it sweeps the cells beside the hero too, where a light one does
 // not reach.  A rat at the hero's south side, the hero facing east.
+#test
 fn test_the_heavy_swing_is_wider() {
   w = room(12, 5);
   rules::put_hero(w, 2, 2, 0);
@@ -340,6 +359,7 @@ fn test_the_heavy_swing_is_wider() {
 
 // The arena loads, its swordsman inside and a sword by the door, and a door joins it to the demo
 // village both ways.
+#test
 fn test_the_arena_is_a_house_of_the_village() {
   raw = read("the_arena");
   m = levels::load(raw, rules::kinds());

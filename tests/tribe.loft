@@ -44,6 +44,7 @@ fn main() {
 // More hands, faster: the first work at 2000.  One hand — units 1, 2, 3 at 2000, 4000, 6000: a
 // cell at 6000, and at 8000 still one.  Two hands — 2, 4 (a cell, 1 left), 3 (a cell) at 2000, 4000,
 // 6000; at 8000 two built.  The beams come off the pile: one left of three.
+#test
 fn test_more_hands_build_faster() {
   one = site(1);
   rules::tick(one, 5999);
@@ -73,6 +74,7 @@ fn kharn() -> rules::Level {
   w
 }
 
+#test
 fn test_the_attack_comes_when_the_prey_runs_out() {
   w = kharn();
   rules::tick(w, 19999);
@@ -93,6 +95,7 @@ fn test_the_attack_comes_when_the_prey_runs_out() {
 }
 
 // A barricade on (17, 2): come up to it, they turn back, home, and leave — and do not come back.
+#test
 fn test_a_defended_place_turns_them_back() {
   w = kharn();
   tile_world::place(w.w, 17, 2, 0, rules::th(w, "barricade"));

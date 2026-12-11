@@ -21,6 +21,7 @@ fn frame(u: ui::Ui, s: integer, x: integer, y: integer, buttons: integer, typed:
   ui::begin(u, s, 1.0, x, y, buttons, typed);
 }
 
+#test
 fn test_a_button_is_clicked_by_a_press_and_release_over_it() {
   s = tiles::surface(100, 60) ?? 0;
   u = ui::new_ui(font(), ui::plain_style());
@@ -42,6 +43,7 @@ fn test_a_button_is_clicked_by_a_press_and_release_over_it() {
   assert(!ui::button(u, "ok", 10.0, 10.0, 30.0, 12.0, "OK"), "pressed elsewhere");
 }
 
+#test
 fn test_a_field_edits_the_callers_text() {
   s = tiles::surface(100, 60) ?? 0;
   u = ui::new_ui(font(), ui::plain_style());
@@ -63,6 +65,7 @@ fn test_a_field_edits_the_callers_text() {
   assert(name == "cave_3x", "after Enter the keys are not the field's: {name}");
 }
 
+#test
 fn test_a_press_elsewhere_ends_the_typing() {
   s = tiles::surface(100, 60) ?? 0;
   u = ui::new_ui(font(), ui::plain_style());
@@ -76,6 +79,7 @@ fn test_a_press_elsewhere_ends_the_typing() {
   assert(!ui::typing(u) && name == "", "pressed away: the keyboard is let go: '{name}'");
 }
 
+#test
 fn test_a_list_picks_the_row_clicked() {
   s = tiles::surface(100, 80) ?? 0;
   u = ui::new_ui(font(), ui::plain_style());
@@ -92,6 +96,7 @@ fn test_a_list_picks_the_row_clicked() {
   assert(!ui::list(u, "l", 10.0, 10.0, 60.0, 50.0, items, picked), "the same row again is no change");
 }
 
+#test
 fn test_the_pointer_over_a_panel_is_taken() {
   s = tiles::surface(100, 60) ?? 0;
   u = ui::new_ui(font(), ui::plain_style());
@@ -104,6 +109,7 @@ fn test_the_pointer_over_a_panel_is_taken() {
 }
 
 // Drawn: a pressed button's face is the style's `down`, at the screen's scale.
+#test
 fn test_widgets_draw_through_their_own_camera() {
   s = tiles::surface(40, 20) ?? 0;
   st = ui::plain_style();

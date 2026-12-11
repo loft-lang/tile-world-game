@@ -47,6 +47,7 @@ fn main() {
 // never comes within 2, so never sees it, in 20 s.  With a torch the hero is seen from x 6 at 800:
 // it shouts and comes, x 5 .. 1 by 2600, winds up its blow at 3050 (700 ms, @GM-Combat), which
 // lands at 3750 and costs 2.  In daylight the same.
+#test
 fn test_a_cyclops_sees_the_hero_only_in_light() {
   w = hall(10, 1, true);
   rules::put_hero(w, 0, 0, 0);
@@ -70,6 +71,7 @@ fn test_a_cyclops_sees_the_hero_only_in_light() {
 
 // Within 2 the dark does not hide the hero: the cyclops on x 2 sees it at 800, steps to x 1, winds
 // up at 1250 and strikes at 1950.
+#test
 fn test_close_by_the_dark_does_not_hide() {
   w = hall(10, 1, true);
   rules::put_hero(w, 0, 0, 0);
@@ -84,6 +86,7 @@ fn test_close_by_the_dark_does_not_hide() {
 // y 4.  Seen with a torch on (0, 0) at 800, the hero snuffs it and slips down to (0, 4): out of the
 // cyclops's sight (dark, more than 2 away).  It goes on to (0, 0) — x 4 at 1250 .. x 0 at 3050 —
 // and stands looking there, 4 from the hero, till its search ends (6800); at 7500 it heads home.
+#test
 fn test_a_cyclops_searches_where_it_last_saw_the_hero() {
   w = hall(10, 5, true);
   tile_world::fill(w.w, 1, 1, 9, 4, 0, rules::tr(w, "wall"));
@@ -109,6 +112,7 @@ fn test_a_cyclops_searches_where_it_last_saw_the_hero() {
 // cannot (the wall) but is called: it searches (0, 0) and takes the long way round, east first.
 // Called from 8 away (corridors y 0 and y 8) it is not.  (In a corridor one cell wide the first
 // would block the way: the called one stands and waits.)
+#test
 fn test_a_cyclops_calls_the_others() {
   w = hall(10, 4, true);
   tile_world::fill(w.w, 0, 2, 8, 2, 0, rules::tr(w, "wall"));
@@ -137,6 +141,7 @@ fn test_a_cyclops_calls_the_others() {
 // one, on x 7, follows — waiting where the first blocks the corridor — and from 4200 stands on
 // x 3: the place is taken (at 5000 it is still there, the search lasting till 6100).  A rat there flees it
 // instead, east.
+#test
 fn test_a_blast_draws_a_cyclops() {
   w = hall(10, 1, true);
   rules::put_hero(w, 0, 0, 2);
@@ -170,6 +175,7 @@ fn test_a_blast_draws_a_cyclops() {
 // rat would step away).  The hero gone (up on layer 2), it searches (0, 0) — there at 2700 — till
 // 6800, walks home to x 1 at 7150, settles at 7950 and heals a point at 11950 and at 15950 (traced
 // to the millisecond on the build with wind-ups, @GM-Combat).
+#test
 fn test_a_hurt_cyclops_fights_on_and_heals_at_home() {
   w = hall(10, 1, true);
   rules::put_hero(w, 0, 0, 0);
@@ -196,6 +202,7 @@ fn test_a_hurt_cyclops_fights_on_and_heals_at_home() {
 // with nothing in hand: seen at 800 it comes (x 1 at 2600) and grabs at 3050 — no blow.  Every
 // 800 from 3850 it steps home, the hero pulled into the cell it leaves: x 1 at 3850 .. x 5 at
 // 7050, the cyclops then on its nest, holding on.
+#test
 fn test_an_unarmed_cyclops_pulls_the_hero_home() {
   w = hall(10, 1, true);
   rules::put_hero(w, 0, 0, 0);
@@ -218,6 +225,7 @@ fn test_an_unarmed_cyclops_pulls_the_hero_home() {
 // Three presses away break free: held on x 1 (the cyclops on x 2, at 3850), the hero presses west
 // twice — Struggled, still on x 1 — and the third time is free and on x 0; the cyclops acts again
 // a blow's time later (5050), not at its pull's (4650).  Walking into it instead strikes it.
+#test
 fn test_the_hero_breaks_free() {
   w = hall(10, 1, true);
   rules::put_hero(w, 0, 0, 0);
@@ -244,6 +252,7 @@ fn test_the_hero_breaks_free() {
 // from x 7 at speed 4 — x 6 at 950 .. x 3 at 1400 (slowing to 3), x 2 at 1600, x 1 at 1800 — and
 // at 2000 meets the hero: it goes off on x 1, a blast of 3 to the hero beside it, none to the
 // cyclops 7 away.  It has 2 left.  Its last one thrown, its hands are empty.
+#test
 fn test_a_cyclops_throws_a_bomb() {
   w = hall(12, 1, true);
   rules::put_hero(w, 0, 0, 0);
@@ -271,6 +280,7 @@ fn test_a_cyclops_throws_a_bomb() {
 // It does not throw at a hero nearer than 5 (the blast would reach it): 4 away it comes — x 3 at
 // 800, x 2 at 1250, x 1 at 1700 — and, beside the hero with bombs in hand, grabs at 2150.  Nor
 // with something in the way: a stick on x 4, it comes.
+#test
 fn test_a_cyclops_does_not_throw_near_or_blocked() {
   w = hall(12, 1, true);
   rules::put_hero(w, 0, 0, 0);
@@ -301,6 +311,7 @@ fn top_is(w: const rules::Level, x: integer, y: integer, name: text) -> boolean 
 // Bested on (1, 0): a cyclops leaves its axe, a bomber one bomb (lying, not lit), an unarmed one
 // nothing, a hunter its bow, a rat its meat (B7: what is hunted leaves meat — the animal itself,
 // not hidden loot; proposed).
+#test
 fn test_a_bested_enemy_leaves_what_it_held() {
   for c in [("cyclops", "", "axe"), ("cyclops", "bomb", "bomb"), ("cyclops", "none", ""), ("hunter", "", "bow"), ("rat", "", "meat")] {
     w = hall(6, 1, true);
@@ -316,6 +327,7 @@ fn test_a_bested_enemy_leaves_what_it_held() {
 
 // Bested standing on a stick, its axe goes beside it: the side its place prefers across the way it
 // faces (south), then the other.
+#test
 fn test_what_it_held_goes_aside_from_an_item() {
   w = hall(6, 3, true);
   rules::put_hero(w, 0, 0, 2);
@@ -329,6 +341,7 @@ fn test_what_it_held_goes_aside_from_an_item() {
 // A blast that bests a bomber sets off the bomb it drops: the bomber (hurt to 2) on x 3, a bomb on
 // x 2 going off at 100 — 3 to it, bested; its bomb falls 1 from the blast and goes off a ripple
 // later, at 250.
+#test
 fn test_a_blast_besting_a_bomber_sets_its_bomb_off() {
   w = hall(10, 1, true);
   rules::put_hero(w, 0, 0, 2);
@@ -345,6 +358,7 @@ fn test_a_blast_besting_a_bomber_sets_its_bomb_off() {
 
 // Among others, the bested one's own: an unarmed cyclops (x 1) bested beside a hunter (x 3) leaves
 // nothing — not the hunter's bow; the hunter bested then leaves its bow on x 3.
+#test
 fn test_each_leaves_its_own() {
   w = hall(6, 1, true);
   rules::put_hero(w, 0, 0, 2);
@@ -365,6 +379,7 @@ fn test_each_leaves_its_own() {
 // (4, 5) — so it sees the hero at 800; the line traced from the cyclops ran into the pillar on
 // (4, 6) and it did not.  The control: on (6, 9) with no pillars it sees the hero at 800.  (Each is
 // within its sight of 8, counted in steps: 6 and 3.)
+#test
 fn test_a_cyclops_sees_the_hero_along_the_heros_own_line() {
   for c in [(6, 9, true, 0), (5, 5, true, 1), (6, 9, false, 1)] {
     w = hall(13, 13, false);

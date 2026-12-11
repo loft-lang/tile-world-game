@@ -44,6 +44,7 @@ fn first_side(x: integer) -> integer {
 // gives it away: over 32 x 32 cells each side has 40..60 %, and no rule (all right, by column,
 // by row, a checkerboard, every third column) agrees with it on more than 65 % or less than 35 %
 // of them.  Another layer has its own pattern.
+#test
 fn test_the_side_preference_is_fixed_and_unguessable() {
   right = 0;
   agree: vector<integer> = [0, 0, 0, 0, 0];
@@ -67,6 +68,7 @@ fn test_the_side_preference_is_fixed_and_unguessable() {
 }
 
 // A rock pushed onto a potion: the potion goes one cell on.
+#test
 fn test_an_item_slides_out_of_the_way() {
   w = room();
   put(w, 2, 1, "rock");
@@ -77,6 +79,7 @@ fn test_an_item_slides_out_of_the_way() {
 }
 
 // No room for the potion (a wall behind it): the rock does not move either.
+#test
 fn test_no_room_no_push() {
   w = room();
   tile_world::set_terrain(w.w, 6, 1, 0, rules::tr(w, "wall"));
@@ -88,6 +91,7 @@ fn test_no_room_no_push() {
 }
 
 // A string of two: the far item goes to the side its place prefers, the near one into its cell.
+#test
 fn test_a_string_of_two_sends_the_far_one_aside() {
   w = room();
   put(w, 2, 1, "rock");
@@ -102,6 +106,7 @@ fn test_a_string_of_two_sends_the_far_one_aside() {
 
 // Both preferences in play: in a longer room, a push whose far item lies on a place that
 // prefers the left sends it north (y 0), one that prefers the right south (y 2).
+#test
 fn test_each_place_sends_aside_its_own_way() {
   seen_left = false;
   seen_right = false;
@@ -126,6 +131,7 @@ fn test_each_place_sends_aside_its_own_way() {
 }
 
 // The preferred side taken (a chair): the far item goes to the other.  Both taken: nothing moves.
+#test
 fn test_aside_the_other_way_and_no_room_at_all() {
   s = first_side(4);
   o = 2 - s;
@@ -150,6 +156,7 @@ fn test_aside_the_other_way_and_no_room_at_all() {
 }
 
 // Only two are looked at: a third item past the string stays where it is.
+#test
 fn test_a_third_item_stays() {
   w = room();
   put(w, 2, 1, "rock");
@@ -164,6 +171,7 @@ fn test_a_third_item_stays() {
 
 // A burning torch pushed along keeps its time: low from 9:00, a stick at 10:00 where it went —
 // straight on, and aside.
+#test
 fn test_a_pushed_flame_keeps_its_time() {
   w = room();
   put(w, 2, 1, "rock");
@@ -205,6 +213,7 @@ fn low(w: const rules::Level, x: integer, y: integer) -> text {
   t
 }
 
+#test
 fn test_an_item_shoved_over_a_ledge_falls() {
   w = ledge_room();
   put(w, 3, 1, "rock");
@@ -227,6 +236,7 @@ fn test_an_item_shoved_over_a_ledge_falls() {
 // and the hero takes it standing there); a chair or another item does not — it rolls off beside,
 // the side that place prefers for a fall going east, then the other, then on; with no room
 // around it is gone, and the chair stays.
+#test
 fn test_where_a_falling_item_comes_to_rest() {
   w = ledge_room();
   put(w, 3, 1, "rock");
@@ -257,6 +267,7 @@ fn test_where_a_falling_item_comes_to_rest() {
 }
 
 // A burning torch shoved over the ledge keeps its time down there: a stick at 10:00.
+#test
 fn test_a_fallen_flame_keeps_its_time() {
   w = ledge_room();
   put(w, 3, 1, "rock");
@@ -270,6 +281,7 @@ fn test_a_fallen_flame_keeps_its_time() {
 
 // A cart carries what rests on it: pushed or pulled, the train takes the item along; a cart
 // that cannot move is climbed, one step up.  A falling item comes to rest on a cart.
+#test
 fn test_a_cart_carries_and_is_climbed() {
   w = room();
   tile_world::fill(w.w, 0, 1, 6, 1, 0, rules::tr(w, "rail"));
@@ -297,6 +309,7 @@ fn test_a_cart_carries_and_is_climbed() {
 
 // A tar barrel is pushed like a stone and carries what rests on it; a stick in the hand is still
 // dipped first.
+#test
 fn test_a_barrel_moves_like_a_stone() {
   w = room();
   put(w, 3, 1, "tar_barrel");
@@ -308,6 +321,7 @@ fn test_a_barrel_moves_like_a_stone() {
 }
 
 // A chair pulled onto the axe the hero just put down: the axe goes on, under the hero.
+#test
 fn test_a_pull_clears_the_cell_the_hero_leaves() {
   w = room();
   put(w, 0, 1, "chair");
@@ -320,6 +334,7 @@ fn test_a_pull_clears_the_cell_the_hero_leaves() {
 }
 
 // Nothing is put down on an item: two burning torches never share a cell, and each burns out.
+#test
 fn test_no_drop_on_an_item() {
   w = room();
   put(w, 2, 1, "burning_torch");
@@ -333,6 +348,7 @@ fn test_no_drop_on_an_item() {
 
 // A train pushed onto an item on the rails sends it on; pulled, the item where the hero stood
 // goes on with the hero.
+#test
 fn test_trains_clear_the_way() {
   w = room();
   tile_world::fill(w.w, 0, 1, 6, 1, 0, rules::tr(w, "rail"));

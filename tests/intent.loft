@@ -32,6 +32,7 @@ fn picture(fills: const vector<intent::Fill>, x0: integer, y0: integer, w: integ
   rows
 }
 
+#test
 fn test_a_room_is_its_outline_and_floor() {
   it = intent::Intent { seed: 1, rooms: [room(0, 0, 4, 3, [])], corridors: [] };
   got = picture(intent::derive(it, rubble(0)), 0, 0, 4, 3);
@@ -40,6 +41,7 @@ fn test_a_room_is_its_outline_and_floor() {
 
 // Two rooms joined by a corridor from (3, 1) to (6, 1): the walls it crosses, (3, 1) and (6, 1),
 // are doorways; walls are put beside the corridor where there was nothing.
+#test
 fn test_a_corridor_opens_doorways_in_both_rooms() {
   it = intent::Intent { seed: 1, rooms: [room(0, 0, 4, 3, []), room(6, 0, 4, 3, [])],
                         corridors: [intent::Corridor { x0: 3, y0: 1, x1: 6, y1: 1, z: 0 }] };
@@ -48,6 +50,7 @@ fn test_a_corridor_opens_doorways_in_both_rooms() {
 }
 
 // (area * per + 50) / 100 things: a 7x6 room has 5 x 4 = 20 floor cells, so 25 per hundred is 5.
+#test
 fn test_a_word_scatters_its_share() {
   it = intent::Intent { seed: 3, rooms: [room(0, 0, 7, 6, ["rubble"])], corridors: [] };
   n = 0;
@@ -77,6 +80,7 @@ fn free_floor_is_one_piece(fills: const vector<intent::Fill>, x0: integer, y0: i
   len(seen) == len(free)
 }
 
+#test
 fn test_scattering_never_blocks_a_way() {
   for seed in 1..12 {
     it = intent::Intent { seed: seed, rooms: [room(0, 0, 6, 6, ["rubble", "furnished"]), room(9, 0, 5, 6, ["rubble"])],
@@ -97,6 +101,7 @@ fn test_scattering_never_blocks_a_way() {
   }
 }
 
+#test
 fn test_the_same_intent_gives_the_same_cells() {
   it = intent::Intent { seed: 42, rooms: [room(0, 0, 9, 7, ["rubble", "furnished"])], corridors: [] };
   a = picture(intent::derive(it, rubble(30)), 0, 0, 9, 7);
@@ -114,6 +119,7 @@ fn test_the_same_intent_gives_the_same_cells() {
 // wall above it is on the layer of its distance from outside the floor — counted over the eight
 // neighbours, as the walls step in — and nothing above is floor.  Computed here from the floor
 // alone, apart from the kit.  The intent saves and loads back the same.
+#test
 fn test_a_crag_steps_its_walls_in_a_cell_a_layer() {
   it = intent::Intent { seed: 47, rooms: [], corridors: [], domes: [intent::Dome { x: 2, y: 1, w: 13, h: 11, z: 0, shape: "crag" }] };
   fills = intent::derive(it, []);
@@ -151,6 +157,7 @@ fn test_a_crag_steps_its_walls_in_a_cell_a_layer() {
 // same crag, its north side rising straight for 2 layers.  No cell's ceiling is lower for it, none
 // more than 2 higher; along the north edge some cell's is the full 2 higher, along the south edge
 // none is; and above the outside cell north of each such cell the wall stands on layers 1 and 2.
+#test
 fn test_a_straight_wall_rises_before_it_steps_in() {
   plain = intent::Dome { x: 2, y: 1, w: 13, h: 11, z: 0, shape: "crag" };
   tall = intent::Dome { x: 2, y: 1, w: 13, h: 11, z: 0, straight: 2, sides: "N", shape: "crag" };
@@ -198,6 +205,7 @@ fn drop_of(r: integer) -> integer {
 // a layer, then 2, then 4, and the top closes over a middle no wider than 8 steps across (9 cells).
 // A chosen height: taller, every ceiling raised by the difference (straight walls first); lower,
 // flattened but still rising to the middle.
+#test
 fn test_a_dome_flattens_towards_its_top() {
   crag = intent::dome_heights(intent::Dome { x: 0, y: 0, w: 41, h: 31, z: 0, shape: "crag" }, 61);
   dome = intent::dome_heights(intent::Dome { x: 0, y: 0, w: 41, h: 31, z: 0 }, 61);
@@ -228,6 +236,7 @@ fn test_a_dome_flattens_towards_its_top() {
 // Two caves on one floor that overlap are one cave: each shaped within the whole (its distances to
 // the edge of the joined floor, so the seam does not dip), every cell's ceiling the higher of the
 // two — read from what the kit draws (the first wall above each floor cell) — and it holds.
+#test
 fn test_caves_combine_into_one() {
   a = intent::Dome { x: 0, y: 0, w: 13, h: 11, z: 0 };
   b = intent::Dome { x: 8, y: 4, w: 15, h: 9, z: 0, shape: "crag" };
@@ -255,6 +264,7 @@ fn edge_list(it: const intent::Intent) -> text {
 
 // A yard (owner, 2026-11-14): an edge of its kind along every side but the one against its house
 // and but its gate, each as the north or west edge of a cell.
+#test
 fn test_a_yard_is_edged_but_for_its_open_side_and_its_gate() {
   it = intent::no_intent();
   it.yards += [intent::Yard { x: 2, y: 3, w: 2, h: 2, z: 0, what: "low_hedge", open: "W",
@@ -273,6 +283,7 @@ fn terrain_of(fills: const vector<intent::Fill>, x: integer, y: integer, z: inte
 // A house round a court (owner, 2026-11-14: a cloister): the court paved and open to the sky on
 // every floor, pillars on every other cell of its rim, a low wall along it upstairs; and no thin
 // walls parting the house.  What is laid `over` comes after the houses: a bush on the roof.
+#test
 fn test_a_court_is_open_to_the_sky_with_pillars_round_it() {
   it = intent::no_intent();
   it.houses += [intent::House { x: 0, y: 0, w: 11, h: 9, z: 0, roof: "house_roof", wall: "stone_wall", door: "stone_door",
@@ -294,6 +305,7 @@ fn test_a_court_is_open_to_the_sky_with_pillars_round_it() {
 // More kinds of houses (owner, 2026-11-14).  A wing: walls on its three free sides, none against
 // the house, a doorway through the house's wall; lower, with a roof terrace: paved, a low wall
 // round it but along the house, a door onto it from the house's upper floor.
+#test
 fn test_a_wing_joins_its_house_and_carries_a_roof_terrace() {
   it = intent::no_intent();
   it.houses += [intent::House { x: 0, y: 0, w: 6, h: 6, z: 0, roof: "house_roof", wall: "stone_wall", door: "stone_door",
@@ -315,6 +327,7 @@ fn test_a_wing_joins_its_house_and_carries_a_roof_terrace() {
 // An attic: a floor within the eaves on the roof's layer, stairs up to it, the roof over it a layer
 // up, a wall under the slopes and a window in each gable end.  A flat roof is paved.  An out-house
 // is as small as three by three.
+#test
 fn test_an_attic_a_flat_roof_and_an_out_house() {
   it = intent::no_intent();
   it.houses += [intent::House { x: 0, y: 0, w: 7, h: 5, z: 0, roof: "house_roof", wall: "wood_wall", door: "house_door",
@@ -356,6 +369,7 @@ fn plan_rows(h: const intent::House, z: integer) -> text {
 // them — along each side of a corridor the floor is cut into rooms that run back to the wall —
 // every room walled off, with one door, onto the corridor.  A floor with no corridor planned is
 // parted by the seed as before.
+#test
 fn test_rooms_are_laid_out_from_the_planned_corridors() {
   it = intent::no_intent();
   // inside 11 by 7 (x 1..11, y 1..7): a corridor along the middle row, on the ground floor only
@@ -411,6 +425,7 @@ fn test_rooms_are_laid_out_from_the_planned_corridors() {
 
 // A corridor that stops short leaves the floor past its end a room of its own, with its door onto
 // the corridor's end; two corridors that cross are one, and rooms fill the four corners.
+#test
 fn test_corridors_that_end_and_cross() {
   it = intent::no_intent();
   it.houses += [intent::House { x: 0, y: 0, w: 11, h: 11, z: 0, roof: "house_roof", wall: "wood_wall", door: "house_door",

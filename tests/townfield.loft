@@ -27,6 +27,7 @@ fn town() -> game::Game? {
   g
 }
 
+#test
 fn test_orbury_starts_out_on_its_ground() {
   g = town() ?? return;
   assert(g.on_field && game::on_town(g), "the hero out on the town's ground");
@@ -55,6 +56,7 @@ fn test_orbury_starts_out_on_its_ground() {
 // Into a house by its door and out again: for every door with open ground before it, the
 // hero set on the hex before the door walks in and is on the door's tile of the town's own map,
 // on the house's layer; a step back out and it is on the ground again, on that hex.
+#test
 fn test_in_at_every_door_and_out_again() {
   g = town() ?? return;
   tried = 0;
@@ -88,6 +90,7 @@ fn test_in_at_every_door_and_out_again() {
 // The town's river (water.loft).  As the town starts nothing comes down it: its bed is dry but for
 // the pools that stand in it, stale.  Given water at its head it runs its bed — the bed as it is —
 // from the west end out at the east, and where it runs fast enough it takes the hero with it.
+#test
 fn test_the_river_stale_as_it_starts_and_running_when_fed() {
   g = town() ?? return;
   gr = g.fplay.ground;
@@ -153,6 +156,7 @@ fn test_the_river_stale_as_it_starts_and_running_when_fed() {
 // every part of every house with its tiles; and a house's own grid laid over the ground — the
 // middle of each of its tiles, where the ground has it at the house's angle, comes back as that
 // tile of the town's map.  A wing lies in its house's frame, to within a tile.
+#test
 fn test_a_house_s_frame_lays_the_ground_on_its_tiles() {
   g = town() ?? return;
   parts = game::town_parts(g);
@@ -194,6 +198,7 @@ fn test_a_house_s_frame_lays_the_ground_on_its_tiles() {
 // Out on the ground the town goes on round the hero (game.loft `update_play`): its clock runs,
 // standing there costs the hero nothing, and one who stands out of doors is not walked through —
 // the body stops before its tile.
+#test
 fn test_the_town_goes_on_while_the_hero_is_out_on_its_ground() {
   g = town() ?? return;
   assert(g.on_field, "out on the ground");
@@ -233,6 +238,7 @@ fn test_the_town_goes_on_while_the_hero_is_out_on_its_ground() {
 // the house's four that lies nearest the key's way on the screen (game::town_way): never more
 // than 30 degrees off, and the four keys four different ways.  Without `town_keys`, and out on
 // the ground, a key's way is its own.
+#test
 fn test_in_a_turned_house_a_key_steps_the_nearest_of_its_ways() {
   g = town() ?? return;
   parts = game::town_parts(g);

@@ -45,6 +45,7 @@ fn terrace(turn: integer) -> gridroom::Room {
 
 // The hero comes over the ground to the room's door, in, round the rock and behind it, and walks
 // it out through the door and on over the ground; then back in and out of the room.
+#test
 fn test_the_hero_walks_in_and_out_and_pushes_a_rock_out() {
   for turn in 0..12 {
     p = fieldplay::play(-40, -40, 81, 81);
@@ -95,6 +96,7 @@ fn test_the_hero_walks_in_and_out_and_pushes_a_rock_out() {
 
 // What refuses the body: a room's wall from outside and from inside, a tree, a fence; it stays
 // where it was, the clock runs on.
+#test
 fn test_walls_trees_and_fences_refuse_the_body() {
   for turn in 0..12 {
     p = fieldplay::play(-40, -40, 81, 81);
@@ -138,6 +140,7 @@ fn test_walls_trees_and_fences_refuse_the_body() {
 
 // Two rooms at their own angles on one field: out of the one's door, over the ground, in at the
 // other's gate — the body never leaves the one space, and the clock is one.
+#test
 fn test_from_one_room_to_another_over_the_ground() {
   for turn in 0..12 {
     p = fieldplay::play(-50, -50, 101, 101);
@@ -173,6 +176,7 @@ fn test_from_one_room_to_another_over_the_ground() {
 
 // A terrace is left at any place (owner): the hero steps out over its low wall on every side and
 // in again; a rock is not pushed over it.
+#test
 fn test_a_terrace_is_left_at_any_place() {
   for turn in 0..12 {
     p = fieldplay::play(-40, -40, 81, 81);

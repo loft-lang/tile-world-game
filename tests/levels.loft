@@ -26,6 +26,7 @@ fn main() {
 }
 
 // Saving a loaded file writes it again, character for character.
+#test
 fn test_a_file_saves_to_itself() {
   for name in ["first_climb", "the_cellar"] {
     raw = read(name);
@@ -36,6 +37,7 @@ fn test_a_file_saves_to_itself() {
   }
 }
 
+#test
 fn test_the_first_climb_plays_to_its_goal() {
   lf = level("first_climb");
   l = lf.level;
@@ -44,6 +46,7 @@ fn test_the_first_climb_plays_to_its_goal() {
   assert(levels::solved(lf, l), "on the ledge\n{rules::view(l, 0, 0, 12, 8, 0)}");
 }
 
+#test
 fn test_the_cellar_plays_to_its_goal() {
   lf = level("the_cellar");
   l = lf.level;
@@ -60,6 +63,7 @@ fn test_the_cellar_plays_to_its_goal() {
 
 // The torch room: the stick, dipped in the tar, lit at the socket by the start, hung in the
 // empty socket past the middle, and the chest opened at the far end.
+#test
 fn test_the_torch_room_plays_to_its_goal() {
   lf = level("the_torch_room");
   l = lf.level;
@@ -79,6 +83,7 @@ fn test_the_torch_room_plays_to_its_goal() {
 
 // Chunks at -1 (x -32 .. -1) and 1, layers -1 and 2, a three-thing stack, a tile number on one
 // cell, a name with a quote, and a cell goal.
+#test
 fn test_a_world_survives_a_round_trip() {
   k = rules::kinds();
   l = rules::level(k);
@@ -115,6 +120,7 @@ fn test_a_world_survives_a_round_trip() {
 }
 
 // A "chests" goal is solved when no chest is left closed: one chest beside the hero, opened.
+#test
 fn test_a_chests_goal() {
   l = rules::level(rules::kinds());
   tile_world::fill(l.w, 0, 0, 2, 0, 0, rules::tr(l, "floor"));
@@ -132,6 +138,7 @@ fn test_a_chests_goal() {
 // Materials in a level file (theme.json's grass and path): a row of grass over a 2x2 patch of
 // path writes the rows `,,,` `::` `::` with a legend of the two materials and no tile
 // overrides — each tile is worked out again when it loads — and loads back to the same tiles.
+#test
 fn test_materials_survive_a_round_trip() {
   k = rules::kinds();
   mats = materials::load(file("../theme.json").content() ?? "", k);
@@ -162,6 +169,7 @@ fn test_materials_survive_a_round_trip() {
 
 // A level's enemies load at their nests and save back the same: the first climb with a rat on
 // (3, 1, 0) and one on (6, 2, 0) written in; it loads two rats there, and saves to the same text.
+#test
 fn test_enemies_load_and_save() {
   raw = read("first_climb");
   with = raw.replace("  \"doors\":", "  \"enemies\": [ [\"rat\", 3, 1, 0], [\"rat\", 6, 2, 0] ],\n  \"doors\":");
@@ -178,6 +186,7 @@ fn test_enemies_load_and_save() {
 // the torch's light, while the bat, drawn to it, flies out over the water and meets the hero on the
 // rails at (10, 3): it winds up a bite (250 ms, @GM-Combat), and the next step into it is a blow
 // that ends it before the bite lands — and opens the chest, unhurt.
+#test
 fn test_the_old_mine_plays_to_its_goal() {
   lf = level("the_old_mine");
   l = lf.level;
@@ -194,6 +203,7 @@ fn test_the_old_mine_plays_to_its_goal() {
 
 // What a cyclops holds rides on its entry: a fifth word when not its kind's axe — "bomb" (its 3),
 // "none" — and saves back the same; one holding the axe writes no fifth.
+#test
 fn test_what_a_cyclops_holds_loads_and_saves() {
   raw = read("first_climb");
   with = raw.replace("  \"start\":",
@@ -214,6 +224,7 @@ fn test_what_a_cyclops_holds_loads_and_saves() {
 // hero is seen and struck.  The way: the bow from the west room, an arrow along the bottom row into
 // the bomb in the far corner — the blast draws them both to it (they search it for 6 s) — and, in
 // the dark, up the east room's west side to the chest, unseen.
+#test
 fn test_the_cyclops_hall_plays_to_its_goal() {
   lf = level("the_cyclops_hall");
   l = lf.level;
@@ -233,6 +244,7 @@ fn test_the_cyclops_hall_plays_to_its_goal() {
 
 // Doors and text on the map load and save; a door's name is its place unless set, and the side
 // the hero comes out on is derived from the ground beside it unless set by hand.
+#test
 fn test_doors_and_labels_load_and_save() {
   raw = "{{ \"legend\": {{ \".\": \"floor\", \"#\": \"wall\", \"d\": \"open_door\" }},"
       + " \"chunks\": [ {{ \"cx\": 0, \"cy\": 0, \"z\": 0, \"rows\": [\"#####\", \"#...#\", \"#d#d#\"] }} ],"
@@ -259,6 +271,7 @@ fn test_doors_and_labels_load_and_save() {
 }
 
 // What a place serves (story parts, mechanics) loads and saves with it, right under its name.
+#test
 fn test_what_a_place_serves_loads_and_saves() {
   raw = read("first_climb").replace("\"name\": \"the first climb\",", "\"name\": \"the first climb\",\n  \"serves\": [ \"@ST-Mine\", \"@GM-CartLift\" ],");
   m = levels::load(raw, rules::kinds());

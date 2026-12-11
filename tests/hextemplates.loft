@@ -14,6 +14,7 @@ fn named(ts: const vector<hextemplate::HexTemplate>, name: text) -> integer {
   -1
 }
 
+#test
 fn test_every_hex_template_may_be_used() {
   ts = hextemplate::all("../levels/hextemplates");
   assert(len(ts) >= 3, "the templates under levels/hextemplates: {len(ts)}");
@@ -27,6 +28,7 @@ fn test_every_hex_template_may_be_used() {
 // What each is, at every angle: the cottage two rooms, four walls, one inner wall with a door in
 // it; the hall three rooms, its inner walls with two doors; the house with a wing six walls and
 // two rooms.
+#test
 fn test_the_templates_are_what_they_were_drawn_as() {
   ts = hextemplate::all("../levels/hextemplates");
   cottage = ts[named(ts, "cottage_two_rooms")]!;
@@ -49,6 +51,7 @@ fn test_the_templates_are_what_they_were_drawn_as() {
 // A six-sided tower — a hexagon of cells — is a template the format holds and the walls cannot
 // draw yet: they are solved along two directions at a right angle, and the tower comes out
 // square.  It is told so, not used.  (HEX_LIBRARIES.md § What the merge is for: round and eight-sided structures.)
+#test
 fn test_a_six_sided_tower_is_told_it_cannot_be_drawn_yet() {
   rows = "\"        .   .   .   .\", \"\", \"      .   .   .   .   .\", \"\", \"    .   .   .   .   .   .\", \"\", \"  .   .   .   .   .   .   .\", \"\", "
        + "\"    .   .   .   .   .   .\", \"\", \"      .   .   .   .   .\", \"\", \"        .   .   .   .\", \"           D D\"";
@@ -68,6 +71,7 @@ fn has(f: const vector<text>, part: text) -> boolean {
 
 // A template that may not be used is told why: no door, a room behind a wall with no door, a wall
 // that closes nothing, two pieces, a character that is nothing.
+#test
 fn test_a_template_that_may_not_be_used_is_told_why() {
   top = "\"  .   .   .   .   .\", \"\", \"    .   .   .   .\", \"\", ";
   good = template(top + "\"  .   .   .   .   .\", \"   D\"");

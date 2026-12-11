@@ -54,6 +54,7 @@ fn main() {
 // torch, walking into the stone (5, 6): lit over it, the bomb goes off at once.  The hero, behind,
 // is not struck; the five stones hold; a rock two ahead (5, 3) — struck as one ahead, it slides
 // 3 - 1 = 2 — goes to (5, 1); and the first wall straight ahead (5, 0) cracks: floor, a stone on it.
+#test
 fn test_a_full_dyke_directs_the_blast() {
   w = room();
   dyke_north(w, 5, 5, 0);
@@ -68,6 +69,7 @@ fn test_a_full_dyke_directs_the_blast() {
 
 // The same blast with the dyke one stone short (the one behind on the right, (6, 6), left out): an
 // ordinary blast.  The hero, 2 away, is struck 4 - 2 = 2; the stones are moved; no wall cracks.
+#test
 fn test_a_partial_dyke_is_an_ordinary_blast() {
   w = room();
   dyke_north(w, 5, 5, 5);
@@ -83,6 +85,7 @@ fn test_a_partial_dyke_is_an_ordinary_blast() {
 // A door held shut by a beam on its south side (`bars`: S) in the north wall (5, 0): from inside, the
 // beam's side, it lifts — a closed door, the beam in the hand; from outside, north of it, it does
 // not give.  One held shut from the far side (N) a directed blast blows open.
+#test
 fn test_a_door_held_shut_by_a_beam() {
   w = room();
   tile_world::fill(w.w, 4, -3, 6, -1, 0, rules::tr(w, "floor"));
@@ -109,6 +112,7 @@ fn test_a_door_held_shut_by_a_beam() {
 // at (4, 6), (5, 6), (6, 6) in turn; after the first two every cell still has a wall beside it;
 // after the third, (5, 6) has none — and it keeps gathering stones: its own rubble cleared, a stone
 // falls on it 1000 ms later, and again after that one is cleared.
+#test
 fn test_a_widened_tunnel_keeps_caving_in() {
   w = rules::level(rules::kinds());
   tile_world::fill(w.w, 0, 0, 10, 8, 0, rules::tr(w, "wall"));

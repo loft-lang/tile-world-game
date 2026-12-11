@@ -51,6 +51,7 @@ fn main() {
 // Standing still trades blows: the rat winds up at 0; the hero's sword lands at once (2 of its 3),
 // but a light blow does not break the wind-up, so the bite lands at 300 as well.  A pure attacker is
 // not left unscratched.
+#test
 fn test_standing_still_trades_blows() {
   w = room("sword");
   r = foe(w, "rat", 3, 2, 0);
@@ -66,6 +67,7 @@ fn test_standing_still_trades_blows() {
 // at 100, still facing east (the stance).  Then, at 150, a step east to (3, 3) puts the hero at the
 // rat's side (it faces west, at the cell it aimed at); walking north into it at 200 is a blow on its
 // side while it winds up: the sword's 2 + 1 = 3, its 3 health gone.
+#test
 fn test_a_dodge_and_a_blow_on_its_side() {
   w = room("sword");
   r = foe(w, "rat", 3, 2, 0);
@@ -80,6 +82,7 @@ fn test_a_dodge_and_a_blow_on_its_side() {
 }
 
 // A missed dodge: still on the cell aimed at when the wind-up ends, the hero is bitten.
+#test
 fn test_staying_on_the_aimed_cell_is_a_bite() {
   w = room("");
   _ = foe(w, "rat", 3, 2, 0);
@@ -89,6 +92,7 @@ fn test_staying_on_the_aimed_cell_is_a_bite() {
 
 // A block halves: a cyclops's sweep of 2 costs 1; a rat's bite of 1 costs nothing the first time
 // and 1 the second (half a point carried).
+#test
 fn test_a_block_halves() {
   w = room("sword");
   _ = foe(w, "cyclops", 3, 2, 0);
@@ -112,6 +116,7 @@ fn test_a_block_halves() {
 // A parry: pressed at 200, inside the last 150 ms of the rat's wind-up (150 .. 300), the bite is
 // turned aside and the rat is open till 1200; a blow on it then is a riposte, the sword's 2 doubled.
 // Pressed at 100 — too early — the bite lands.
+#test
 fn test_a_parry_and_a_riposte() {
   w = room("sword");
   r = foe(w, "rat", 3, 2, 0);
@@ -133,6 +138,7 @@ fn test_a_parry_and_a_riposte() {
 
 // A sweep cannot be parried, only dodged: the cyclops's axe aims at (2, 2) and the cells beside it
 // across the blow, (2, 1) and (2, 3) — a side-step is still hit, a step back out of the three is not.
+#test
 fn test_a_sweep_is_dodged_not_parried() {
   w = room("sword");
   _ = foe(w, "cyclops", 3, 2, 0);
@@ -156,6 +162,7 @@ fn test_a_sweep_is_dodged_not_parried() {
 
 // Poise: a light blow does not break a cyclops's wind-up (its sweep lands at 700); a heavy swing does
 // — +1, knocked back a cell to (4, 2) — and the hero is ready again only at 800.
+#test
 fn test_poise_and_the_heavy_swing() {
   w = room("sword");
   c = foe(w, "cyclops", 3, 2, 0);
@@ -179,6 +186,7 @@ fn test_poise_and_the_heavy_swing() {
 
 // A lunge: a step east at 0 and a swing within 150 ms is a thrust at the cell faced, +1 — the sword's
 // 2 + 1 against a sleeping rat on (3, 2).
+#test
 fn test_a_lunge() {
   w = room("sword");
   rules::put_hero(w, 1, 2, 0);
@@ -197,6 +205,7 @@ fn test_a_lunge() {
 
 // The light chain: blows striking at 0 and 400 follow each other; the third, at 800, leaves the hero
 // open till 1600 — a swing at 1200 waits.
+#test
 fn test_the_light_chain_ends_open() {
   w = room("sword");
   c = foe(w, "cyclops", 3, 2, 1000000);
@@ -213,6 +222,7 @@ fn test_the_light_chain_ends_open() {
 
 // Swung too early: with nothing in reach, a rat coming on two cells ahead (4, 2) backs away from the
 // blade, to (5, 2).
+#test
 fn test_an_early_swing_makes_it_back_away() {
   w = room("sword");
   r = foe(w, "rat", 4, 2, 1000000);
@@ -223,6 +233,7 @@ fn test_an_early_swing_makes_it_back_away() {
 
 // A riposte's reach: two rats side by side in front, (3, 2) and (3, 3); the one in front parried,
 // the hero's riposte strikes it for 4 and its neighbour, not open, for 2.
+#test
 fn test_a_riposte_reaches_the_neighbour() {
   w = room("sword");
   a = foe(w, "rat", 3, 2, 0);
@@ -240,6 +251,7 @@ fn test_a_riposte_reaches_the_neighbour() {
 // and (3, 2) — its left; neither in front.  A parry at 200 turns to the right one first (rules::
 // acts_before: in front, then right, then left) and turns its bite aside; the left one bites.  The
 // rats added in either order, the same.
+#test
 fn test_a_parry_between_two_turns_to_the_right() {
   for order in [0, 1] {
     w = room("sword");
@@ -258,6 +270,7 @@ fn test_a_parry_between_two_turns_to_the_right() {
 // Two rats due at one moment want the one cell beside the hero: the hero in a niche on (2, 0),
 // facing south, open only to (2, 1); rats on (1, 1) — its right — and (3, 1) — its left — both acting
 // at 0.  The right one acts first and takes the cell; added in either order, the same.
+#test
 fn test_who_acts_first_follows_the_place_not_the_list() {
   for order in [0, 1] {
     w = rules::level(rules::kinds());
@@ -284,6 +297,7 @@ fn test_who_acts_first_follows_the_place_not_the_list() {
 // A parry pressed with no blow coming keeps the hero's facing: the rat beside it (3, 2) not yet
 // winding up, a cyclops far off (2, 4) last in the list.  Before, the -1 of "none" read the last
 // enemy and turned the hero to (0, 2) — no way at all — and no blow after counted as faced.
+#test
 fn test_a_parry_with_no_blow_coming_keeps_the_facing() {
   w = room("sword");
   _ = foe(w, "rat", 3, 2, 5000);

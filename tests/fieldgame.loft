@@ -25,6 +25,7 @@ fn to(g: game::Game, x: float, y: float, ms: integer) {
   }
 }
 
+#test
 fn test_the_hero_walks_the_common_into_its_rooms_and_out() {
   m = game::new_game("..");
   if !m { assert(false, "the game opens"); return; }

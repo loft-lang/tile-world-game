@@ -21,6 +21,7 @@ fn main() {
 
 // By day the open sky lights the hero; by night not, and the light is gone from it; a burning torch
 // in hand lights it by night too.
+#test
 fn test_night_has_no_daylight() {
   w = field();
   assert(rules::hero_lit(w) && rules::in_daylight(w), "by day: lit");
@@ -32,6 +33,7 @@ fn test_night_has_no_daylight() {
 }
 
 // A bed: walked into, the hero sleeps (the game moves its clock on) — the temporary health gone.
+#test
 fn test_a_bed_is_slept_in() {
   w = field();
   tile_world::place(w.w, 4, 2, 0, rules::th(w, "bed"));

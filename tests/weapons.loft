@@ -47,6 +47,7 @@ fn main() {
 }
 
 // A sword costs a rat (health 3) 2; bare hands 1.
+#test
 fn test_a_sword_costs_two_bare_hands_one() {
   w = room("sword");
   r = foe(w, "rat", 3, 2);
@@ -58,6 +59,7 @@ fn test_a_sword_costs_two_bare_hands_one() {
 
 // The axe does the sword's 2, but is ready again only after 600 ms: a swing pressed at 400 waits
 // (the sword would land then), and lands at 600.
+#test
 fn test_the_axe_is_slower_to_ready() {
   w = room("axe");
   r = foe(w, "rat", 3, 2);
@@ -76,6 +78,7 @@ fn test_the_axe_is_slower_to_ready() {
 }
 
 // A burning torch costs a bat 2 (given health 3 here, so the 2 shows) and a rat 1.
+#test
 fn test_a_torch_costs_a_bat_two_and_a_rat_one() {
   w = room("burning_torch");
   b = foe(w, "bat", 3, 2);
@@ -88,6 +91,7 @@ fn test_a_torch_costs_a_bat_two_and_a_rat_one() {
 
 // Reach: holding a sword, one blow east strikes the rats on (3, 1), (3, 2) and (3, 3); bare-handed,
 // only the one on (3, 2).
+#test
 fn test_a_held_item_reaches_three_cells() {
   w = room("sword");
   a = foe(w, "rat", 3, 1);
@@ -104,6 +108,7 @@ fn test_a_held_item_reaches_three_cells() {
 }
 
 // Not past a wall: with a wall in the cell faced, the rats beside it are out of reach.
+#test
 fn test_no_reach_past_a_wall() {
   w = room("sword");
   tile_world::set_terrain(w.w, 3, 2, 0, rules::tr(w, "wall"));

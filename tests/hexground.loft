@@ -23,6 +23,7 @@ fn two_terraces() -> hex_ground::GroundSteps {
 }
 
 // @FR-HG-Terrace: half a hillside or more from an edge, the ground is flat at its storey
+#test
 fn test_terraces_are_flat_away_from_their_edges() {
   m = measures();
   s = two_terraces();
@@ -35,6 +36,7 @@ fn test_terraces_are_flat_away_from_their_edges() {
 }
 
 // @FR-HG-Terrace: across an edge the ground climbs a storey without a step, half way at the edge
+#test
 fn test_a_terrace_edge_is_a_smooth_slope() {
   m = measures();
   s = two_terraces();
@@ -60,6 +62,7 @@ fn test_a_terrace_edge_is_a_smooth_slope() {
 }
 
 // @FR-HG-Hill: a hill's full height at its top, nothing at its foot and beyond
+#test
 fn test_a_hill_is_level_at_its_top_and_its_foot() {
   g = hexterrain::ground_new(-30, -30, 60, 60);
   hexterrain::hill(g, 0.0, 0.0, 30.0, 8.0);
@@ -72,6 +75,7 @@ fn test_a_hill_is_level_at_its_top_and_its_foot() {
 }
 
 // @FR-HG-Seat: the footprint at the floor's height, the ground blending back round it
+#test
 fn test_a_seated_house_is_level_and_blends_in() {
   m = measures();
   g = hexterrain::ground_new(-30, -30, 60, 60);
@@ -117,6 +121,7 @@ fn test_a_seated_house_is_level_and_blends_in() {
 
 // @FR-HG-Dig: the bed's depth by the distance to its straight sides, full half a bank inside,
 // untouched half a bank outside
+#test
 fn test_a_dug_bed_follows_its_sides() {
   m = measures();
   g = hexterrain::ground_new(-30, -14, 61, 29);
@@ -169,6 +174,7 @@ fn test_a_dug_bed_follows_its_sides() {
 
 // @FR-HG-Cliff: cliffs only inside their area, along the level's straight sides; the ground there
 // at its level's storey, untouched beyond the blend
+#test
 fn test_cliffs_only_in_their_areas_and_sharp() {
   m = measures();
   g = hexterrain::ground_new(-20, -20, 41, 41);

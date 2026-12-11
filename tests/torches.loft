@@ -47,6 +47,7 @@ fn main() {
 
 // Walking into the tar barrel with a stick dips it: a torch, the hero staying put.  The barrel
 // never moves, and with anything else (a torch, empty hands) it is just in the way.
+#test
 fn test_tar_turns_a_stick_into_a_torch() {
   w = corridor();
   tile_world::place(w.w, 1, 0, 0, rules::th(w, "stick"));
@@ -70,6 +71,7 @@ fn test_tar_turns_a_stick_into_a_torch() {
 
 // A torch hangs only in a socket: a bare wall takes nothing; the socket takes it, and gives it
 // back to an empty hand.
+#test
 fn test_a_torch_hangs_only_in_a_socket() {
   w = corridor();
   socket(w, -1, "");
@@ -84,6 +86,7 @@ fn test_a_torch_hangs_only_in_a_socket() {
 // A flame lights a torch both ways: the burning torch in the west socket lights the one the
 // hero holds; that one lights the torch in the east socket.  Each keeps burning, the hero
 // stays put.  Light: the west wall (0), the hero at x 6 (0) and the east wall (0).
+#test
 fn test_a_flame_lights_a_torch_both_ways() {
   w = corridor();
   socket(w, -1, "burning_torch");
@@ -102,6 +105,7 @@ fn test_a_flame_lights_a_torch_both_ways() {
 
 // Lighting needs a flame on one side and a torch on the other: a torch to a torch, a stick to a
 // flame and the staff (a light, not a flame) to a torch all leave things as they were.
+#test
 fn test_lighting_needs_a_flame_and_a_torch() {
   w = corridor();
   socket(w, -1, "torch");
@@ -119,6 +123,7 @@ fn test_lighting_needs_a_flame_and_a_torch() {
 // A torch lit at 0 burns until 10:00 whoever has it: held 4 minutes, on the floor 3, picked up
 // and hung in the east socket — low from 9:00, a stick in the socket at 10:00.  The burning
 // torch it was lit from, there when the clock started, burns out at 10:00 too.
+#test
 fn test_a_torch_burns_ten_minutes_wherever_it_is() {
   w = corridor();
   socket(w, -1, "burning_torch");
@@ -149,6 +154,7 @@ fn test_a_torch_burns_ten_minutes_wherever_it_is() {
 
 // The warning: a flame's light fades by `fade` (4) shades over its ten minutes — a shade every
 // 2:30 — so it reaches less far as it burns down, and never goes out until it does.
+#test
 fn test_a_flame_fades_as_it_burns() {
   w = corridor();
   socket(w, -1, "burning_torch");
@@ -173,6 +179,7 @@ fn test_a_flame_fades_as_it_burns() {
 // more, never brighter, steady through each 500 ms step, about one step in four, and not in step
 // with a torch lit at the same moment elsewhere.  The staff is steady.  Sampled every 100 ms for
 // a minute, then a minute at 5:00 (faded two shades).
+#test
 fn test_a_flame_flickers() {
   w = corridor();
   w.k.flicker_odds = 4;
@@ -209,6 +216,7 @@ fn test_a_flame_flickers() {
 }
 
 // The torch the hero holds burns out in the hand: a stick, and the light goes with it.
+#test
 fn test_a_held_torch_burns_out_in_the_hand() {
   w = corridor();
   w.hero_item = rules::th(w, "burning_torch");
@@ -224,6 +232,7 @@ fn test_a_held_torch_burns_out_in_the_hand() {
 }
 
 // A flame under something else burns out where it lies: the stack keeps its order.
+#test
 fn test_a_flame_burns_out_under_what_stands_on_it() {
   w = corridor();
   tile_world::place(w.w, 2, 0, 0, rules::th(w, "burning_torch"));
@@ -233,6 +242,7 @@ fn test_a_flame_burns_out_under_what_stands_on_it() {
 }
 
 // The situation a well saves is a copy: its flames keep their own time.
+#test
 fn test_a_saved_situation_keeps_its_flames() {
   w = corridor();
   w.hero_item = rules::th(w, "burning_torch");
@@ -249,6 +259,7 @@ fn test_a_saved_situation_keeps_its_flames() {
 }
 
 // The staff hangs in a socket like a torch, and never burns out.
+#test
 fn test_the_staff_hangs_and_never_burns_out() {
   w = corridor();
   socket(w, -1, "");
@@ -260,6 +271,7 @@ fn test_the_staff_hangs_and_never_burns_out() {
 }
 
 // A burning torch on the floor is an item: before the hero, Q swaps it with the torch it holds.
+#test
 fn test_a_burning_torch_on_the_floor_swaps() {
   w = corridor();
   tile_world::place(w.w, 2, 0, 0, rules::th(w, "burning_torch"));

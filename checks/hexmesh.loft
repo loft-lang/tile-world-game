@@ -57,6 +57,7 @@ fn same(a: float, b: float) -> boolean { a - b < 0.000001 && b - a < 0.000001 }
 // What lets a kept mesh be lit for the night without building it again (render3d::hex_build): the
 // night's faces are the day's — as many, in the same order, the same picture and corners — and
 // every light of them, a face's and a corner's, NIGHT_LIGHT of the day's.
+#test
 fn test_the_night_is_the_day_dimmed() {
   g = orbury();
   dk: vector<integer> = [];
@@ -84,6 +85,7 @@ fn test_the_night_is_the_day_dimmed() {
 
 // A chunk built on its own, as one marked dirty is, gives the faces it gave when the whole place
 // was built: nothing a chunk's faces hold comes from what was built before it.
+#test
 fn test_a_chunk_alone_is_the_chunk_of_the_whole() {
   g = orbury();
   keys: vector<integer> = [];
@@ -109,6 +111,7 @@ fn test_a_chunk_alone_is_the_chunk_of_the_whole() {
 // shows.  The ground's triangles are the faces of three corners lit corner by corner; a piece
 // beside a cliff is lit as a whole and lies on its own side's surface (two surfaces on purpose),
 // and is not among them.
+#test
 fn test_the_ground_is_whole() {
   g = orbury();
   keys: vector<integer> = [];
@@ -163,6 +166,7 @@ fn whole(chunks: const vector<vector<faces3d::Face>>, least: integer) {
 // build; the night is the day dimmed; a chunk built alone is the chunk of the whole build; the
 // ground is whole; and every house's faces stand between its walls' foot and its roof, with no
 // face across the middle of any of its doors and windows.
+#test
 fn test_a_large_place() {
   g = orbury();
   sz = hexwalls::sizes_file("../hexsizes.json");
@@ -265,6 +269,7 @@ struct Spot {
 // pieces says what `hex_pieces` makes, in its order; a piece made alone is the piece made with
 // them all; and every corner of a piece lies near the middle the list gives for it — so a piece
 // asked for by how near its middle is cannot reach into view unmade.
+#test
 fn test_a_piece_made_alone_is_the_piece_of_the_whole() {
   g = orbury();
   kinds: vector<integer> = [];

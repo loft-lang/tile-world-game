@@ -36,6 +36,7 @@ fn main() {
 
 // The same scene in one tick of 690 and in 69 ticks of 10: the arrow lands at 690 either way; then
 // to 2000 in one tick and in ticks of 7: the bomb too.
+#test
 fn test_the_cut_of_the_ticks_does_not_matter() {
   a = scene();
   rules::tick(a, 690);

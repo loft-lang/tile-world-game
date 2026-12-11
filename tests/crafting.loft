@@ -39,6 +39,7 @@ fn main() {
 
 // The forge cold, the anvil does nothing; lit (a burning torch walked into it), the blunt sword
 // struck at the anvil is a sword.
+#test
 fn test_the_blunt_sword_made_whole() {
   w = smithy();
   w.hero_item = rules::th(w, "blunt_sword");
@@ -50,6 +51,7 @@ fn test_the_blunt_sword_made_whole() {
 
 // The artefact: the lake's essence at the anvil, the forge hot — 3 pieces, not enough; 4 without the
 // lore, not; 4 and the lore known, the artefact, the pieces used.  A relic chest opened adds one.
+#test
 fn test_the_artefact() {
   w = smithy();
   light_forge(w);
