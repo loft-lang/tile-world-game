@@ -231,3 +231,25 @@ url = "https://github.com/loft-lang/loft-libs-graphics/releases/download/gpu_pai
 sha256 = "c6e2eb973afa9ed8813e1c82c128623e6073cde93ff315e3d18ff536403c59b4"
 source = "registry"
 deps = ["gpu"]
+
+[[package]]
+name = "replay"
+version = "0.1.0"
+url = "https://github.com/loft-lang/loft-libs-game/releases/download/replay-v0.1.0/replay-0.1.0.tar.gz"
+sha256 = "a7644782e6531f2f0d2153e1f5297d5ffe49dc957a83ac2c5f4e1721e9f0db82"
+source = "registry"
+
+[[package]]
+name = "hex_body"
+version = "0.3.8"
+url = "https://github.com/loft-lang/loft-libs-world/releases/download/hex_body-v0.3.8/hex_body-0.3.8.tar.gz"
+sha256 = "b176ddc00b995dc850889e1cfa81533489895902e8bb84dc3d7f3b6ee3bc3705"
+source = "registry"
+
+[[package]]
+name = "hex_walk"
+version = "0.1.2"
+url = "https://github.com/loft-lang/loft-libs-world/releases/download/hex_walk-v0.1.2/hex_walk-0.1.2.tar.gz"
+sha256 = "42cfc29137bf72ec2c9124422c71ae8cb2b815d88a12489d5491050c06e46eb7"
+source = "registry"
+deps = ["hex_body", "hex_edge"]
