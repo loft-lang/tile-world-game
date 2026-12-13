@@ -15,6 +15,7 @@
 // in metres.
 use hex_field;
 use hex_ground;
+use hex_form;
 
 /// Surface kinds.
 pub const GRASS = 0;
@@ -44,6 +45,13 @@ pub fn centre(q: integer, r: integer) -> (float, float) { hex_ground::ground_cen
 /// The cell whose centre is nearest (x, y) metres.
 pub fn cell_near(x: float, y: float) -> (integer, integer) { hex_ground::ground_cell_near(STEP, x, y) }
 
+/// The hex a step of heading `h` from (q, r) comes to: a neighbour (even), or the next full hex
+/// between two neighbours (odd).
+pub fn hex_step(q: integer, r: integer, h: integer) -> (integer, integer) {
+  (dk, dm) = hex_form::head_step(h);
+  hex_field::lattice_to_cell(hex_field::lattice_k(q, r) + dk, hex_field::lattice_m(q, r) + dm)
+}
+
 // ── the measurements ────────────────────────────────────────────────────────
 
 /// The ground's measurements, in metres: a storey (a layer of the square world), how wide a
@@ -64,12 +72,8 @@ pub fn measures_file(path: text) -> Measures {
   text = file(path).content() ?? "";
   if text == "" { return d; }
   t = json_parse(text).field("terrain");
-  Measures { storey: num(t.field("storey"), d.storey), hillside: num(t.field("hill_falloff"), d.hillside),
-             bank: num(t.field("bank_falloff"), d.bank), blend: num(t.field("seat_blend"), d.blend) }
-}
-
-fn num(v: const JsonValue, default: float) -> float {
-  if v.kind() == "JInteger" || v.kind() == "JNumber" { v.as_number() } else { default }
+  Measures { storey: t.field("storey").as_number() ?? d.storey, hillside: t.field("hill_falloff").as_number() ?? d.hillside,
+             bank: t.field("bank_falloff").as_number() ?? d.bank, blend: t.field("seat_blend").as_number() ?? d.blend }
 }
 
 /// The measurements as `hex_ground` takes them.

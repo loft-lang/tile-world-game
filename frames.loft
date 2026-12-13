@@ -1,0 +1,37 @@
+// Copyright (c) 2026 Jurjen Stellingwerff
+// SPDX-License-Identifier: LGPL-3.0-or-later
+//
+// A frame written to a PNG: the game's own RGB565 frames (`tiles::pixels`, the CPU view's, a map's)
+// and what a device's window holds (`gpu::Device::capture`, 0xAARRGGBB words).  One writer each,
+// for the game's snapshot, the fixed view's shot, the tools and the house review.  No library
+// writes either yet (LIBRARY_MOVE.md § Candidates: an RGB565 frame and a capture as an image).
+use imaging;
+
+/// Writes `px`, `w` by `h` RGB565 values row by row, to `path` as a PNG, every pixel `scale` by
+/// `scale`: each channel stretched to 8 bits, so white stays white.  Whether it was written.
+pub fn save565(px: const vector<i32>, w: integer, h: integer, scale: integer, path: text) -> boolean {
+  img = imaging::Image { name: "frame", width: w * scale, height: h * scale, data: [] };
+  for y in 0..h * scale {
+    for x in 0..w * scale {
+      c = (px[((y / scale) ?? 0) * w + ((x / scale) ?? 0)] ?? 0) as integer;
+      img.data += [imaging::Pixel {
+        r: ((((c >> 11) & 31) * 255 / 31) ?? 0) & 255,
+        g: ((((c >> 5) & 63) * 255 / 63) ?? 0) & 255,
+        b: (((c & 31) * 255 / 31) ?? 0) & 255,
+        a: 255
+      }];
+    }
+  }
+  img.save_png(path)
+}
+
+/// Writes `caps`, a device window's 0xAARRGGBB words `w` by `h` (`gpu::Device::capture`), to
+/// `path` as a PNG.  Whether it was written.
+pub fn save_capture(caps: const vector<u32>, w: integer, h: integer, path: text) -> boolean {
+  img = imaging::Image { name: "frame", width: w, height: h, data: [] };
+  for c in caps {
+    p = c as i64;
+    img.data += [imaging::Pixel { r: (p >> 16) & 255, g: (p >> 8) & 255, b: p & 255, a: 255 }];
+  }
+  img.save_png(path)
+}

@@ -10,11 +10,12 @@
 // Measures are metres, north up (x east, y north), a square tile i at x = 1.5 i, y = -1.5 j.
 use hex_field;
 use hex_ground;
+use hexterrain;
 use hex_draw;
 use hexwalls;
 
-/// A hex step, in metres: the scene's ground is `hex_ground`'s at this step.
-pub const STEP = 1.5;
+/// A hex step, in metres: the scene's ground is `hex_ground`'s at the terrain's step.
+pub const STEP = hexterrain::STEP;
 
 /// A door or a window: its kind (1 a door, 2 a window, 3 a bay window), the wall it is in, its span
 /// from a to b.
@@ -95,7 +96,7 @@ pub struct Canopy {
 
 /// The ground's structures with sides of no height (owner, 2026-11-09: a road's sides are walls
 /// with no height): a road (the path cells), a rail, a stream (its bed and its pools).  Each is
-/// cells inside and out like a house, its sides the straight walls `hexwalls::outlines` draws
+/// cells inside and out like a house, its sides the straight walls `hex_draw::cells_outlines` draws
 /// from them, every loop of them (the blocks a road goes round too).
 pub const ROAD = 1;
 pub const RAIL = 2;
@@ -142,10 +143,6 @@ pub struct Scene {
   pub canopies: vector<Canopy> = []
 }
 
-fn num(v: const JsonValue) -> float {
-  if v.kind() == "JInteger" || v.kind() == "JNumber" { v.as_number() } else { 0.0 }
-}
-
 fn corner_key(k: integer, m: integer) -> integer { (k + 100000) * 200000 + m + 100000 }
 
 /// The hex version in `text`, or none when there is none.
@@ -155,10 +152,10 @@ pub fn load(text: text) -> Scene? {
   s = v.field("scene");
   g = s.field("ground");
   if g.kind() != "JObject" { return null; }
-  q0 = num(g.field("q0")) as integer;
-  r0 = num(g.field("r0")) as integer;
-  gw = num(g.field("w")) as integer;
-  gh_cells = num(g.field("h")) as integer;
+  q0 = (g.field("q0").as_number() ?? 0.0) as integer;
+  r0 = (g.field("r0").as_number() ?? 0.0) as integer;
+  gw = (g.field("w").as_number() ?? 0.0) as integer;
+  gh_cells = (g.field("h").as_number() ?? 0.0) as integer;
   ground = hex_ground::ground_new(q0, r0, gw, gh_cells, STEP, 0);
   levels = hex_field::labels_new(q0, r0, gw, gh_cells);
   gh = g.field("heights");
@@ -167,9 +164,9 @@ pub fn load(text: text) -> Scene? {
   for i in 0..gw * gh_cells {
     q = q0 + (i % gw ?? 0);
     r = r0 + (i / gw ?? 0);
-    hex_field::height_set(ground.gr_heights, q, r, if i < gh.len() { num(gh.item(i)) } else { 0.0 });
-    hex_field::label_set(ground.gr_kinds, q, r, if i < gk.len() { num(gk.item(i)) as integer } else { 0 });
-    hex_field::label_set(levels, q, r, if i < gl.len() { num(gl.item(i)) as integer } else { 0 });
+    hex_field::height_set(ground.gr_heights, q, r, if i < gh.len() { gh.item(i).as_number() ?? 0.0 } else { 0.0 });
+    hex_field::label_set(ground.gr_kinds, q, r, if i < gk.len() { (gk.item(i).as_number() ?? 0.0) as integer } else { 0 });
+    hex_field::label_set(levels, q, r, if i < gl.len() { (gl.item(i).as_number() ?? 0.0) as integer } else { 0 });
   }
   houses: vector<House> = [];
   hv = s.field("houses");
@@ -179,23 +176,23 @@ pub fn load(text: text) -> Scene? {
     xs: vector<float> = [];
     ys: vector<float> = [];
     for j in 0..cs.len() {
-      xs += [num(cs.item(j).item(0))];
-      ys += [num(cs.item(j).item(1))];
+      xs += [cs.item(j).item(0).as_number() ?? 0.0];
+      ys += [cs.item(j).item(1).as_number() ?? 0.0];
     }
     gaps: vector<Gap> = [];
     os = h.field("openings");
     for j in 0..os.len() {
       o = os.item(j);
-      gaps += [Gap { kind: num(o.field("kind")) as integer, wall: num(o.field("wall")) as integer,
-                     ax: num(o.field("a").item(0)), ay: num(o.field("a").item(1)),
-                     bx: num(o.field("b").item(0)), by: num(o.field("b").item(1)) }];
+      gaps += [Gap { kind: (o.field("kind").as_number() ?? 0.0) as integer, wall: (o.field("wall").as_number() ?? 0.0) as integer,
+                     ax: (o.field("a").item(0).as_number() ?? 0.0), ay: (o.field("a").item(1).as_number() ?? 0.0),
+                     bx: (o.field("b").item(0).as_number() ?? 0.0), by: (o.field("b").item(1).as_number() ?? 0.0) }];
     }
     cxs: vector<float> = [];
     cys: vector<float> = [];
     ct = h.field("court");
     for j in 0..ct.len() {
-      cxs += [num(ct.item(j).item(0))];
-      cys += [num(ct.item(j).item(1))];
+      cxs += [ct.item(j).item(0).as_number() ?? 0.0];
+      cys += [ct.item(j).item(1).as_number() ?? 0.0];
     }
     parts: vector<Part> = [];
     pv = h.field("parts");
@@ -205,72 +202,72 @@ pub fn load(text: text) -> Scene? {
       pys: vector<float> = [];
       pc = pt.field("corners");
       for c in 0..pc.len() {
-        pxs += [num(pc.item(c).item(0))];
-        pys += [num(pc.item(c).item(1))];
+        pxs += [pc.item(c).item(0).as_number() ?? 0.0];
+        pys += [pc.item(c).item(1).as_number() ?? 0.0];
       }
       ds: vector<float> = [];
       dv = pt.field("dormers");
-      for c in 0..dv.len() { ds += [num(dv.item(c))]; }
-      parts += [Part { xs: pxs, ys: pys, top: num(pt.field("top")), roof: num(pt.field("roof")) as integer, dormers: ds }];
+      for c in 0..dv.len() { ds += [dv.item(c).as_number() ?? 0.0]; }
+      parts += [Part { xs: pxs, ys: pys, top: pt.field("top").as_number() ?? 0.0, roof: (pt.field("roof").as_number() ?? 0.0) as integer, dormers: ds }];
     }
     tops: vector<float> = [];
     rims: vector<float> = [];
     tv2 = h.field("tops");
     rv2 = h.field("rims");
     for j in 0..tv2.len() {
-      tops += [num(tv2.item(j))];
-      rims += [num(rv2.item(j))];
+      tops += [tv2.item(j).as_number() ?? 0.0];
+      rims += [rv2.item(j).as_number() ?? 0.0];
     }
     rises: vector<Rise> = [];
     rs = h.field("rises");
     for j in 0..rs.len() {
       r = rs.item(j);
-      rises += [Rise { ax: num(r.field("a").item(0)), ay: num(r.field("a").item(1)), bx: num(r.field("b").item(0)),
-                       by: num(r.field("b").item(1)), z0: num(r.field("z0")), z1: num(r.field("z1")) }];
+      rises += [Rise { ax: (r.field("a").item(0).as_number() ?? 0.0), ay: (r.field("a").item(1).as_number() ?? 0.0), bx: (r.field("b").item(0).as_number() ?? 0.0),
+                       by: (r.field("b").item(1).as_number() ?? 0.0), z0: r.field("z0").as_number() ?? 0.0, z1: r.field("z1").as_number() ?? 0.0 }];
     }
     inner: vector<Rise> = [];
     iv = h.field("inner");
     for j in 0..iv.len() {
       r = iv.item(j);
-      inner += [Rise { ax: num(r.field("a").item(0)), ay: num(r.field("a").item(1)), bx: num(r.field("b").item(0)),
-                       by: num(r.field("b").item(1)), z0: num(r.field("z")), z1: num(r.field("door")) }];
+      inner += [Rise { ax: (r.field("a").item(0).as_number() ?? 0.0), ay: (r.field("a").item(1).as_number() ?? 0.0), bx: (r.field("b").item(0).as_number() ?? 0.0),
+                       by: (r.field("b").item(1).as_number() ?? 0.0), z0: r.field("z").as_number() ?? 0.0, z1: r.field("door").as_number() ?? 0.0 }];
     }
-    houses += [House { base: num(h.field("base")), floor: num(h.field("floor")), top: num(h.field("top")),
-                       xs: xs, ys: ys, gaps: gaps, roof: num(h.field("roof")) as integer, court_xs: cxs, court_ys: cys,
+    houses += [House { base: h.field("base").as_number() ?? 0.0, floor: h.field("floor").as_number() ?? 0.0, top: h.field("top").as_number() ?? 0.0,
+                       xs: xs, ys: ys, gaps: gaps, roof: (h.field("roof").as_number() ?? 0.0) as integer, court_xs: cxs, court_ys: cys,
                        parts: parts, tops: tops, rims: rims, rises: rises, inner: inner }];
   }
   sc = Scene { q0: q0, r0: r0, w: gw, h: gh_cells, ground: ground,
-               storey: num(v.field("storey")), wall: num(v.field("wall")), houses: houses, levels: levels };
-  if num(v.field("inner")) > 0.0 { sc.inner_wall = num(v.field("inner")); }
+               storey: v.field("storey").as_number() ?? 0.0, wall: v.field("wall").as_number() ?? 0.0, houses: houses, levels: levels };
+  if (v.field("inner").as_number() ?? 0.0) > 0.0 { sc.inner_wall = v.field("inner").as_number() ?? 0.0; }
   fv = s.field("fences");
   for i in 0..fv.len() {
     f = fv.item(i);
-    sc.fences += [Fence { kind: num(f.field("kind")) as integer, ax: num(f.field("a").item(0)), ay: num(f.field("a").item(1)),
-                          bx: num(f.field("b").item(0)), by: num(f.field("b").item(1)), height: num(f.field("height")),
-                          thick: num(f.field("thick")) }];
+    sc.fences += [Fence { kind: (f.field("kind").as_number() ?? 0.0) as integer, ax: (f.field("a").item(0).as_number() ?? 0.0), ay: (f.field("a").item(1).as_number() ?? 0.0),
+                          bx: (f.field("b").item(0).as_number() ?? 0.0), by: (f.field("b").item(1).as_number() ?? 0.0), height: f.field("height").as_number() ?? 0.0,
+                          thick: f.field("thick").as_number() ?? 0.0 }];
   }
   tv = s.field("things");
   for i in 0..tv.len() {
     th = tv.item(i);
     if th.field("kind").as_text() != "gazebo_roof" { continue; }
-    sc.canopies += [Canopy { x: num(th.field("x")), y: num(th.field("y")), z: num(th.field("z")), size: num(th.field("size")) }];
+    sc.canopies += [Canopy { x: th.field("x").as_number() ?? 0.0, y: th.field("y").as_number() ?? 0.0, z: th.field("z").as_number() ?? 0.0, size: th.field("size").as_number() ?? 0.0 }];
   }
   // The cliffs, each cut in stretches of 1.5 m at most: a stretch is drawn with the cell its
   // middle lies in.
   cv = s.field("cliffs");
   for i in 0..cv.len() {
     c = cv.item(i);
-    ax = num(c.field("a").item(0));
-    ay = num(c.field("a").item(1));
-    bx = num(c.field("b").item(0));
-    by = num(c.field("b").item(1));
+    ax = c.field("a").item(0).as_number() ?? 0.0;
+    ay = c.field("a").item(1).as_number() ?? 0.0;
+    bx = c.field("b").item(0).as_number() ?? 0.0;
+    by = c.field("b").item(1).as_number() ?? 0.0;
     l = sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
     n = ceil(l / 1.5 ?? 1.0) as integer;
     if n < 1 { n = 1; }
     for j in 0..n {
       t0 = ((j as float) / (n as float)) ?? 0.0;
       t1 = (((j + 1) as float) / (n as float)) ?? 1.0;
-      sc.sides += [Side { area: CLIFF, level: num(c.field("level")) as integer, x1: ax + (bx - ax) * t0, y1: ay + (by - ay) * t0,
+      sc.sides += [Side { area: CLIFF, level: (c.field("level").as_number() ?? 0.0) as integer, x1: ax + (bx - ax) * t0, y1: ay + (by - ay) * t0,
                           x2: ax + (bx - ax) * t1, y2: ay + (by - ay) * t1 }];
     }
   }
@@ -286,7 +283,7 @@ fn of_area(area: integer, kind: integer) -> boolean {
 }
 
 // @FR-HR-Sides: a road's sides are straight walls with no height, from its cells
-/// Each structure's sides, from its cells (`hexwalls::outlines`), and which cells each may cross.
+/// Each structure's sides, from its cells (`hex_draw::cells_outlines`), and which cells each may cross.
 fn outline_areas(sc: Scene) {
   m = 0.8660254037844386;
   for area in [ROAD, RAIL, STREAM] {
@@ -318,7 +315,7 @@ fn outline_areas(sc: Scene) {
     q1 = ceil(hi_x / 1.5 ?? 0.0) as integer + 1;
     for r in r0..r1 + 1 {
       for q in q0..q1 + 1 {
-        (cx, cy) = centre(q, r);
+        (cx, cy) = hexterrain::centre(q, r);
         if cx < lo_x || cx > hi_x || cy < lo_y || cy > hi_y { continue; }
         key = corner_key(q, r);
         if sc.near[key] == null { sc.near += [Near { key: key, ids: [id] }]; } else { e = &sc.near[key]!; e.ids += [id]; }
@@ -332,23 +329,6 @@ pub fn sides_near(s: const Scene, q: integer, r: integer) -> vector<integer> {
   e = s.near[corner_key(q, r)];
   if e == null { return []; }
   e.ids
-}
-
-/// The structure the point (x, y) metres lies in (ROAD, RAIL or STREAM), 0 for none: inside its
-/// sides, counted over all its loops.
-pub fn area_at(s: const Scene, x: float, y: float) -> integer {
-  for area in [ROAD, RAIL, STREAM] {
-    inside = false;
-    for sd in s.sides {
-      if sd.area != area { continue; }
-      if (sd.y1 > y) != (sd.y2 > y) {
-        cx = sd.x1 + (y - sd.y1) * (sd.x2 - sd.x1) / (sd.y2 - sd.y1) ?? sd.x1;
-        if x < cx { inside = !inside; }
-      }
-    }
-    if inside { return area; }
-  }
-  0
 }
 
 /// The height of cell (q, r), 0 beyond the scene.
@@ -365,17 +345,12 @@ pub fn cell_kind(s: const Scene, q: integer, r: integer) -> integer {
 /// (`hex_ground::ground_corner_height`).
 pub fn corner_height(s: const Scene, k: integer, m: integer) -> float { hex_ground::ground_corner_height(s.ground, k, m) }
 
-/// A cell's centre, in metres.
-pub fn centre(q: integer, r: integer) -> (float, float) { hex_ground::ground_centre(STEP, q, r) }
-
-/// The cell whose centre is nearest (x, y) metres.
-pub fn cell_near(x: float, y: float) -> (integer, integer) { hex_ground::ground_cell_near(STEP, x, y) }
 
 /// The ground's height at (x, y) metres, as it is drawn: by a cliff, the surface of the side the
 /// point lies on; elsewhere within the triangle of its cell's fan that holds the point
 /// (`hex_ground::ground_height_at`).
 pub fn height_at(s: const Scene, x: float, y: float) -> float {
-  (q, r) = cell_near(x, y);
+  (q, r) = hexterrain::cell_near(x, y);
   id = cliff_near(s, q, r, x, y);
   if id >= 0 {
     sd = s.sides[id];
@@ -415,12 +390,6 @@ pub fn in_court(s: const Scene, i: integer, x: float, y: float) -> boolean {
 }
 
 // ── cliffs ──────────────────────────────────────────────────────────────────
-
-/// A cell's terrace level (0 where the place gives none, and beyond the scene).
-pub fn cell_level(s: const Scene, q: integer, r: integer) -> integer {
-  if q < s.q0 || q >= s.q0 + s.w || r < s.r0 || r >= s.r0 + s.h { return 0; }
-  hex_field::label_get(s.levels, q, r)
-}
 
 /// The cliff nearest (x, y) among those that may cross cell (q, r)'s fan, -1 for none.
 pub fn cliff_near(s: const Scene, q: integer, r: integer, x: float, y: float) -> integer {
@@ -462,7 +431,7 @@ pub fn height_on(s: const Scene, x: float, y: float, level: integer, high: boole
 /// The ground's height at (x, y) for one standing on layer `z`: by a cliff, the surface of the
 /// side that layer is on; elsewhere the ground's.
 pub fn height_at_layer(s: const Scene, x: float, y: float, z: integer) -> float {
-  (q, r) = cell_near(x, y);
+  (q, r) = hexterrain::cell_near(x, y);
   id = cliff_near(s, q, r, x, y);
   if id < 0 { return height_at(s, x, y); }
   sd = s.sides[id];

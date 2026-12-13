@@ -521,17 +521,8 @@ pub fn solved(lf: const LevelFile, l: const rules::Level) -> boolean {
   false
 }
 
-// A JSON string literal of `s`.
-pub fn quoted(s: text) -> text {
-  out = "\"";
-  for c in s {
-    if c == '"' { out += "\\\""; }
-    else if c == '\\' { out += "\\\\"; }
-    else if c == '\n' { out += "\\n"; }
-    else { out += "{c}"; }
-  }
-  out + "\""
-}
+// A JSON string literal of `s` (the stdlib's: `json_string`, `to_json`).
+pub fn quoted(s: text) -> text { json_string(s).to_json() }
 
 // `g` when it can be a legend character not yet taken, else the first free spare one; "" when
 // none is left.

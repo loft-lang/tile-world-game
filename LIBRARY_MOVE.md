@@ -43,10 +43,8 @@ owner's review of its pictures and face lists (§ How a move is locked in, and r
 through the same three stages.
 
 **In the game before this rule.**  The village's block houses are drawn from `hex_edge` and
-`hex_roof` by default since 2026-11-17 (§ The first house), with the game's own builder still
-beside them (`TW_HOUSES=hand`).  ◇ They are among the review's first houses, and the game's own
-builder is not deleted until the owner has verified them.  Whether the game's default goes back
-to its own builder until then is the owner's.
+`hex_roof` (§ The first house).  The game's own builder beside them (`TW_HOUSES=hand`) is gone
+since 2026-12-05, on the owner's word that the game use the libraries wherever it can.
 
 ## What a library takes and answers
 
@@ -667,12 +665,32 @@ with parts that move (later, and not waited for); the ground itself (Move 6).
 - **1d — the hex town calls them (S, stage 3).**  Only once the owner has committed review houses
   with every kind of roof and wall the town has (Orbury's houses by reference, § The definitions):
   `house_faces`, `part_faces`, `fence_faces` and `canopy_faces` in `render3d.loft` become
-  descriptions handed to 1b and 1c; their geometry goes.  Goes red when: a capture of Orbury, or a
+  descriptions handed to 1b and 1c; their geometry goes.  Done of it: the hipped roofs, a part's
+  roofs and the canopies are `hex_roof::roof_hip_faces` (`hip_patches`); a house's outer walls are
+  `hex_draw`'s shell on its outline, which Orbury draws down the walls' middle (`shell_of_middle`),
+  its doors and windows `hex_edge` features cut from them (`quads_patches` lays the pictures).
+  The inner walls (a doorway a door feature), the walls over a lower wing, the roof garden's and
+  the court's low walls and the bay windows' boxes are `hex_edge::wall_quads` too, on the line
+  each runs along (`line_wall`), and so are the fences' pieces and the canopies' beams: the game's
+  own wall box (`wall_piece`) is gone.  The floors, a roof garden's lawn and a flat roof are
+  `hex_roof::roof_plane_faces` at their height (`plane_patches`), a court a hole in its floors.
+  A part's floors and flat tops are planes too, an attic's roof `hex_roof::roof_ridge_faces` on its
+  ridge, its gables the end walls carried up (`wall_quads`' tops).  Left: the court's ring roof, the
+  attics' dormers (flat-lidded; the libraries' gable detail is another dormer).  The hex ground's
+  cells stand on `hex_ground::ground_cell_corner`; their cuts along roads and cliffs, pictures and
+  light stay the game's.  Goes red when: a capture of Orbury, or a
   house's face list, differs.
 - **1e — the square places call them (S, stage 3).**  Only once the owner has committed the block
   houses and a walk-in house in the review: `faces3d.loft`'s pitched roof, the village's block
-  houses and the fence panels write the same descriptions from their cells; their geometry goes,
-  and `TW_HOUSES=hand` with it.  Goes red when: a capture of the demo village, the garden or the
+  houses and the fence panels write the same descriptions from their cells; their geometry goes.
+  Done of it: `TW_HOUSES=hand` is gone, and the walk-in roof and the block houses' roof are one
+  routine over a `hex_roof` ridge (`ridge_fit`, `ridge_cell`); a block house's chimney is
+  `hex_edge::prism_add`'s prism on that roof (the faces, round every house of the demo, the garden
+  and the night street, byte for byte).  Left, and the owner's to call: the thin walls, the fence
+  panels and the door's gable are the tile set's pictures on flat faces — the window and the door
+  painted in, the gable over a roof drawn cell by cell — where the libraries' walls are thick with
+  their openings cut and their gable cuts its gap in a `hex_roof` roof; moving them changes the
+  village's look and what the Tanmatsu's view draws.  Goes red when: a capture of the demo village, the garden or the
   night street differs; the CPU's picture of a spot (the Tanmatsu's) no longer shows what the
   GPU's does.
 - **Done when:** the three roofs and the two fences of § In the game are one of each, in
@@ -817,13 +835,21 @@ whole roof from them.
   `hex_edge` stays free of `hex_roof`.  A wall rises to the roof over it: along the eaves that is the
   eaves; at the ends the roof's line (the gable ends); over a door with a gable, the gable's roof —
   one smooth wall from the door to the peak (owner).  By hand: a gable end's top through the ridge.
-- **1h — `hex_draw`: a building's faces (S, stage 1).**  One call composing what is there:
+- **1h — `hex_draw`: a building's faces (S, stage 1) — built as routines (loft-libs-world#71, `hex_draw/src/shell.loft`).**
+  `shell_of_cells` stands the outer walls on the cells' outline, `shell_wall_quads` / `shell_roof_tops`
+  draw them up to the roof with the details' openings, `slab_quads` lays the floors less their holes;
+  the rooms stay the caller's lines (the review keeps its 2.0 m hall, which hex edges would not give).
+  As planned: one call composing what is there:
   `cells_outlines`, `cells_openings` and `cells_inner_walls` read the building; `wall_quads` (with
   1g) and 1f answer its faces; the walls' outer faces on the outline, their thickness inside it.
   `hex_draw` depends on `hex_roof` already; `hex_edge` adds no cycle.  By hand: a box house drawn
   into the field (`draw_walls`, `place_opening`, `draw_roof`), read back, its faces: the corners
   closed, the door's opening, the gable ends at the ridge.
-- **1i — the review on 1h (stage 2).**  The review builds its house as hex data — the cells inside its
+- **1i — the review on 1h (stage 2) — built (house-review 8301a5f).**  Its first check held: for
+  Orbury's houses 0–8 the outline of the cells whose middles lie inside the port's outline is that
+  outline, corner for corner; the review builds its house from those cells and draws the same views
+  byte for byte.  Its doors, windows and rooms still come from the port's gaps and its own plan.
+  As planned: the review builds its house as hex data — the cells inside its
   outline, wall and door edges, room labels, a track with a branch over each door — and draws what 1h
   answers; its own roof, gable, gap and chimney code goes.  Assumed, and 1i's first check: a house's
   cells and edges can be made from its outline in `levels/<place>.hex.json` (the port has the cells,
@@ -957,8 +983,7 @@ review verifies it before the game's own builder goes (§ The rule the plan runs
 The demo village's first house — the one its first door is in — is built from the primitives
 (`faces3d.loft`, `lib_house`): four `hex_edge` surfaces, a wall material whose height is the
 walls', the door a feature on the south surface, and one `hex_roof::RoofFit`, a ridge that runs
-on past both ends, every height `roof_eval`'s.  `TW_HOUSES=lib` builds them all from the
-primitives, `TW_HOUSES=hand` none.
+on past both ends, every height `roof_eval`'s.  Every block house is built so.
 
 - **The same faces.**  With the roof flush (`TW_OVERHANG=0`) the faces `tools/scene3d.loft`
   writes are the same as the hand-built ones, face for face: the demo village (831 faces), the
@@ -972,8 +997,7 @@ primitives, `TW_HOUSES=hand` none.
   sides, lower there as its slope goes on (`TW_OVERHANG`).  Looked at from the front, a corner
   and on the CPU's fixed view (the Tanmatsu's).
 - **Every block house, as the tile set draws its own** (owner; Kenney's Tiny Town sample
-  picture): all of them are built from the primitives now (`TW_HOUSES=hand` for the plain
-  hand-built ones, `TW_HOUSES=first` for the first alone), and each has
+  picture): all of them are built from the primitives, and each has
   - **a door's leaf** in its doorway, a little behind the wall's face;
   - **a window** in each cell of its front wall that is neither a door nor the wall's end: a
     `hex_edge` feature with a sill and a head, drawn with the tile set's wall-with-a-window;
@@ -999,6 +1023,21 @@ is the distance to a segment.  **Not run:** any of it.  (A window can be said: �
 widgets and cut-out movement.  Each to the library whose subject it is (`tiles` for the first
 three, a small one for motion), unchanged, the game importing it once the owner has seen its
 pictures.  Goes red when: a 2D picture (`TW_SHOT`) differs.
+
+And a routine of the game's that a library already has goes the same way, its callers kept: a
+heading's direction (`gridroom::way`) is `hex_shape`'s exact table (`box_cos`, `box_sin`); a quoted
+JSON string (`levels::quoted`, `talk`'s) is the standard library's `json_string`; the hex town's
+point in an outline, its paving and the hill a house faces are `hex_ground`'s `sides_inside`,
+`ground_lay` and `ground_height_at`; the house review's is `sides_inside` too; a level's box of
+cells (`camera::bounds`) is `tile_world::stamp_box`; a hex template's middle cell is
+`hex_place::cells_middle`'s; a template's cells are laid by `tile_world::lay_cell` and
+`lay_stack` (new), the shape the deal lists and stretches staying the game's; a fence on the field
+and on the marble hill is a surface on the edge layer (`hex_edge::edges_surface`), where a fence
+whose line runs through hex centres now stands on the same side of them every time (13 of the
+field's 343 edges moved over a cell; the count of each fence and the hill's 91 edges are as
+they were).  Goes red when: `tools/hextown.loft level` no longer writes
+`levels/orbury.hex.json` byte for byte, the town's face list differs, or Orbury dealt by a seed
+is another place.
 
 ### Move 3 — the square world as faces, beside `tile_world` (M)
 

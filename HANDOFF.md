@@ -1,5 +1,98 @@
 # Handoff — the tile_world game, its libraries, and the loft work around them
 
+## State on 2026-12-05 (the hoverbike, with its driver)
+
+**Start here:** `./house.sh vehicle` shows house 8 of Orbury with dryopea's hoverbike parked in
+front.  The owner alternates the GPU per start; the next owner start is **OpenGL** (`TW_GPU=gl`; the
+driver's start was Metal).  VEHICLE.md describes the vehicle: its parts, the 30° system, its scale, the
+walk round and onto it, and what is still owed.
+
+**Where the work is:**
+- **The game:** branch `house-review`, pushed to the owner's local clone and to GitHub.
+- **The libraries:** `~/workspace/loft-libs-world-house`, branch `vehicle`.  The branch is pushed
+  at 8fbf9c1 (hex_edge 0.2.12, hex_walk 0.1.2).  On top of it, UNCOMMITTED because the owner said
+  to wait before committing library changes:
+  - hex_roof 0.1.13: `roof_plane_faces` subtracts holes side by side; a non-convex outline is cut
+    into convex pieces; ROOF_FLAT/NONE/NEAR are relative; `roof_level(z)` and `roof_faces_none()`,
+    the constructors the game, hex_draw and hex_ground each wrote out (both floor hex_roof 0.1.13);
+    `roof_ridge_faces` takes a convex outline whole, so a slope nothing crosses is one face (it was
+    cut into ear triangles first).
+  - hex_ground 0.1.6: uses those constructors; `ground_cell_corner` and `ground_cell_triangles`,
+    a cell's corner and its six triangles, which `ground_triangles` and Orbury's ground draw from;
+    `sides_inside` (and `outline_sides`, now public) and `ground_lay`, a surface laid on the cells
+    inside an outline — the hex town's paving and its points in an outline, the review's too.
+  - tile_world 0.14.4: `lay_cell` and `lay_stack`, `lay`'s rule a cell at a time, which `lay` is
+    now built on and the game's templates are laid by (`stamp::apply_shape`).
+  - hex_edge 0.2.13: `quads_compose` free of float noise; `quads_place` (tests/12-place.loft is
+    new).
+  - hex_walk 0.1.3: `floor_heights` seams.
+  - hex_draw 0.1.13: round walls (`src/rings.loft`, tests/11-rings.loft is new; @FR-HD-Rings):
+    `Ring`, `ring_corners`, `ring_seam`, `ring_run` — a straight wall on a lattice heading (30°, or
+    15° asked for) run on along it into a ring — and `shell_of_rings`, a `Shell` with arc walls, so
+    walls between rings take openings and materials as any shell wall; `shell_outline`.  The castle
+    and the hoverbike draw through them (faces identical to before, all 33,121 compared).  Owed:
+    the hex library's other walls (cells, outlines) run on into a round structure the same way.
+    `shell_of_middle`, a shell whose outline runs down its walls' middle (Orbury's houses); a corner
+    where two walls run on in one line keeps its sides (it lay half a wall out).
+
+  All eight libraries pass the four modes.  The game's `libs/` is git-ignored and holds copies
+  identical to that worktree.  **A fresh clone of the game does not build the hoverbike** until
+  those versions are committed, or copied into its `libs/`.  Commit them only on the owner's word.
+- **The replay library** (new, loft-libs-game `replay/`, branch `replay`): a session's input on a
+  tape with each frame's time, played back exactly.  The game and the house review read their
+  input through it (`TW_RECORD`, `TW_REPLAY`, `TW_REPLAY_END=quit`; `TW_HOLD` is a tape now).  Not
+  published yet: `libs/replay` holds a copy, as it does the other unpublished libraries.
+- **Open library PRs** (loft-libs-world, no auto-merge, waiting for the owner): #71
+  `roof-thickness`, #72 `details-at-scale`.  The branches `castle` and `vehicle` have no PR yet.
+
+**The hoverbike, as it stands:**
+- the sides between the rotors are straight and set in, so the rotor shields stand out;
+- a hull the cap stands on, a bevelled rim, a dark skirt, duct lips, white headlights and red tail
+  lights;
+- the cap rises from 0.24 m at the nose (about 20°) to 0.92 m just behind the seat, where the
+  driver's head is.
+
+Owner: "when it moves right it could already be part of the game"; on the flatter cap, "now it
+looks much more like a vehicle that can go fast".
+
+**The driver sits in the cockpit** (owner: "add a person in it"); VEHICLE.md § The driver.
+- **How:** `glb` reads the skinned `RiggedFigure.glb` (`assets/figures/`, Cesium, CC BY 4.0, its
+  licence beside it: credit it if the game ships it) with its joints and poses it by the turns in
+  `vehicle.json`'s `driver`; `vehicle.loft` `driver_add` sits it on the seat against its back, at
+  any scale.
+- **glb 0.1.10** carries `load_rig_glb`, `pose_glb` and `joint_glb` (loft-libs-assets PR #26,
+  merged as 2446d20; the four targets agree).  It is NOT published: the registry signing is the
+  owner's (`scripts/registry_maintain.sh --only glb` in loft).  Until it is published and the game's `loft.lock` moves to it, the game's
+  `libs/` holds copies of `glb` and `mesh3d`, which the installed loft does NOT see: the pinned glb
+  0.1.9 hides them (loft#2755, fixed on loft's `firewall02-work`, not on main yet).  So run
+  the review with that loft, e.g. `LOFT=~/workspace/loft/target/release/loft ./house.sh vehicle`.
+- **Size:** the figure sits 0.9 m tall at its own size, as an adult does (long body, short legs),
+  and its crown comes within millimetres of the cap's glass.  At the walker's height it would pass
+  0.2 m through the cap.
+
+**loft defects met** (each fixed on loft's `firewall02-work`, with a suite cell; not on main
+until that branch is joined):
+- loft#2757 (silent wrong answer): a `vector<u16>` read from a file answered 0 from 32768 up.
+- loft#2758: a JSON lookup that missed inside a library's hosted C unit left a store at exit.
+- loft#2759 (interpreter only): a variable filled by a file read in two sibling branches was freed
+  at exit.
+- loft#2768: a bare variant written to a local of another enum, or to `f#format`, was refused in a
+  function returning an enum (`glb` qualifies `Format.LittleEndian` for the released loft).
+- loft#2754's new error (`coalesce-of-a-test`) found two `??` defaults that never ran in the game
+  (`house.loft` `inside`, `deal.loft`); both are parenthesised, with no change in what they answer.
+- Earlier this week: loft#2749, #2755, #2756 (LIBRARY_MOVE.md and CASTLE.md say where each is
+  worked around).
+
+**Working rules that bit this week:**
+- Load `aside.dylib` for test windows, so they open on the monitor the owner is not using.
+- Run at most 4 jobs at once.
+- Run width-32 checks with `LOFT_DENY_WARNINGS=1`.
+- Never run two library test runs at once in one package: the `glb` tests write fixed temp paths
+  and fail each other.
+- Check scale-freeness at 0.1, not 0.5 (a power of two is exact in float and hides noise).
+- `origin` in this clone is the owner's local clone; GitHub is
+  `git@github.com:loft-lang/tile-world-game.git`.  Push `house-review` to both.
+
 ## State on 2026-11-29 (loft 2026-12 upgrade)
 
 - **Root `loft.toml` and `loft.lock` replace `fetch-libs.sh`:** all upstream libraries (`tile_world 0.14.1`, `gpu 0.4.3`, `gpu_gl 0.3.6`, `gpu_metal 0.2.3`, `gpu_vulkan 0.2.4`, `gpu_record 0.3.1`, `gpu_host 0.1.1`, `scene3d 0.6.2`, `screen 0.2.2`, `tiles 0.7.2`, `audio 0.2.8`, `input 0.3.1`, `graphics 0.14.4`, `imaging 0.5.6`, `gridmesh 0.2.8`, `mesh3d 0.1.5`, `glb 0.1.8`, `web 0.5.0`, `server 0.8.0`, and the `hex_*` suite) resolve from the loft registry via `loft install`; `lib/raster3d` lives under `lib/` where `loft` discovers project-local packages automatically.  `play-log.sh`, `play-web.sh`, `checks/playlog.sh`, and `bench/run.sh` default `LOFT` to `loft` and drop `--lib libs` and redundant `--native-c` flags.
@@ -316,7 +409,7 @@ Everything is committed and pushed (`main` @ the commit adding this section).  3
 (`loft --native --lib libs checks/view3d.loft`) and the sheet check
 (`cd tools && loft --lib ../libs sheet.loft check`) pass.
 
-**On the new machine.**  Clone, `./fetch-libs.sh`, build loft (`~/workspace/loft`, `make components`
+**On the new machine.**  Clone, `loft install`, copy the newer libraries into `libs/` (§ Where the work is), build loft (`~/workspace/loft`, `make components`
 for the play server's `net`), then `./play-web.sh` and play at http://localhost:8080/orbury.  The
 session's own notes (Claude's memory) live on the old machine under `~/.claude/projects/` and do
 not come along; what they held is here.  **Push** with gh's credentials (plain `git push` has none):
@@ -385,7 +478,7 @@ then the rat's leap.  Tests: `loft --lib libs --tests tests`, `checks/game.loft`
 | What | Where | State |
 |---|---|---|
 | The game | `~/workspace/tile-world-game`, hosted at [loft-lang/tile-world-game](https://github.com/loft-lang/tile-world-game) (public, `origin`) | `main` is the game; push there |
-| Game libraries | `./fetch-libs.sh` → `libs/` (git-ignored) | every library from `main` |
+| Game libraries | `loft.toml` / `loft.lock` → the registry (`loft install`); `libs/` (git-ignored) the copies newer than it, read with `--lib libs` | the registry's releases, `libs/` as listed under § Where the work is |
 | loft branch | `~/workspace/loft2`, branch `tuxedo-pln204-int32` @ `72602f4b6` | = `main` (ec098768e) + one commit, the loft#2222 fix; force-pushed, no PR yet.  Use its RELEASE build (`target/release/loft`) for the game: an older loft stalls in `parse` on `input` → `graphics` → `mesh3d` |
 
 **2026-11-07: the toolchain moved.**  `~/workspace/loft2` is gone; the game builds with
@@ -399,8 +492,8 @@ pair was renamed (`each_*`, `loop_*` and the like) — keep new loop names uniqu
 **2026-11-07: the play log over a WebSocket** (`playlog.loft`, `tools/playserver.loft`,
 `./play-web.sh`, `checks/playlog.sh`) uses `web` and `server` from loft-libs-net `main` (0.5.0,
 0.7.6).  Their natives are loft's `net` component: run `make components` in `~/workspace/loft`
-first (it writes `target/components/libloft_net.dylib`), and re-run `./fetch-libs.sh` if a
-`libs/web/native-auto` from before that is left — a stale one fails to link the WebSocket client.
+first (it writes `target/components/libloft_net.dylib`), and remove a
+`libs/web/native-auto` from before that if one is left — a stale one fails to link the WebSocket client.
 Found on the way: a WebSocket server and a `web` client in ONE process never connect (the server
 sees the client connect, the client never sees it open, and retries) — across two processes they
 do at once; so the check runs the server and the client as two.  The `Server` side of `run` has no

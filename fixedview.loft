@@ -1412,7 +1412,7 @@ pub fn grab(v: FixedView) -> vector<i32> {
   v.gs!.draw(v.dev!);
   for c in v.dev!.capture() {
     p = (c as i64 & 16777215l) as integer;
-    out += [((((p >> 19) & 31) << 11) | (((p >> 10) & 63) << 5) | ((p >> 3) & 31)) as i32];
+    out += [tiles::rgb(p >> 16, p >> 8, p) as i32];
   }
   out
 }
@@ -1449,7 +1449,7 @@ pub fn gpu_frame(v: const FixedView, g: const game::Game, table: i64) -> vector<
   for c in f.dev!.capture() {
     // 0xAARRGGBB is above 2^31: read as an i64, its top bits left behind.
     p = (c as i64 & 16777215l) as integer;
-    out += [((((p >> 19) & 31) << 11) | (((p >> 10) & 63) << 5) | ((p >> 3) & 31)) as i32];
+    out += [tiles::rgb(p >> 16, p >> 8, p) as i32];
   }
   out
 }
