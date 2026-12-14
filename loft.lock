@@ -134,9 +134,9 @@ source = "registry"
 
 [[package]]
 name = "gpu_gl"
-version = "0.3.9"
-url = "https://github.com/loft-lang/loft-libs-graphics/releases/download/gpu_gl-v0.3.9/gpu_gl-0.3.9.tar.gz"
-sha256 = "12e6bc300e12d3a89396cae8448c6ff4463ae4c53b1696595eb18393aa2ba84f"
+version = "0.3.10"
+url = "https://github.com/loft-lang/loft-libs-graphics/releases/download/gpu_gl-v0.3.10/gpu_gl-0.3.10.tar.gz"
+sha256 = "9020c72c0f0e117e209e8a3985ceb02c110fc0f3fa7c199f33840d3652398fad"
 source = "registry"
 deps = ["gpu"]
 
@@ -150,9 +150,9 @@ deps = ["gpu", "gpu_gl", "gpu_metal", "gpu_vulkan"]
 
 [[package]]
 name = "gpu_metal"
-version = "0.2.5"
-url = "https://github.com/loft-lang/loft-libs-graphics/releases/download/gpu_metal-v0.2.5/gpu_metal-0.2.5.tar.gz"
-sha256 = "632565a0af01cec89ca8e529c640040a529a753bba6d5791adc0e07e1ce3af7c"
+version = "0.2.6"
+url = "https://github.com/loft-lang/loft-libs-graphics/releases/download/gpu_metal-v0.2.6/gpu_metal-0.2.6.tar.gz"
+sha256 = "b14ba0c11e224e1501d77717f9fe090cef102ae97dd6830deba38ecf6b81c7b8"
 source = "registry"
 deps = ["gpu"]
 
@@ -195,17 +195,17 @@ source = "registry"
 
 [[package]]
 name = "gpu_record"
-version = "0.3.3"
-url = "https://github.com/loft-lang/loft-libs-graphics/releases/download/gpu_record-v0.3.3/gpu_record-0.3.3.tar.gz"
-sha256 = "4df20108b89947aa4ecbc2d2abad94943c178f5928c270df41c7e5492525d377"
+version = "0.3.4"
+url = "https://github.com/loft-lang/loft-libs-graphics/releases/download/gpu_record-v0.3.4/gpu_record-0.3.4.tar.gz"
+sha256 = "e4d7bce818bc9e8c0812777fbba36e609e7d7d30b2fbf26926344284e3f6ded3"
 source = "registry"
 deps = ["gpu"]
 
 [[package]]
 name = "scene3d"
-version = "0.6.3"
-url = "https://github.com/loft-lang/loft-libs-graphics/releases/download/scene3d-v0.6.3/scene3d-0.6.3.tar.gz"
-sha256 = "296dff0728ebba87bb9d73c1c1eea299b6857d95fce862ea518c07a5d66d8be0"
+version = "0.7.0"
+url = "https://github.com/loft-lang/loft-libs-graphics/releases/download/scene3d-v0.7.0/scene3d-0.7.0.tar.gz"
+sha256 = "172e0d4131fc6a972f784e99a07c525f1f061a43568531f7e37948e0c8c1eb1e"
 source = "registry"
 deps = ["gpu"]
 
@@ -226,9 +226,9 @@ deps = ["web"]
 
 [[package]]
 name = "gpu_paint"
-version = "0.2.4"
-url = "https://github.com/loft-lang/loft-libs-graphics/releases/download/gpu_paint-v0.2.4/gpu_paint-0.2.4.tar.gz"
-sha256 = "c6e2eb973afa9ed8813e1c82c128623e6073cde93ff315e3d18ff536403c59b4"
+version = "0.2.5"
+url = "https://github.com/loft-lang/loft-libs-graphics/releases/download/gpu_paint-v0.2.5/gpu_paint-0.2.5.tar.gz"
+sha256 = "88d91a5691c8ba84b8847d51a66e5acdb0665d79e8d9b74af93ebd1e64404da8"
 source = "registry"
 deps = ["gpu"]
 

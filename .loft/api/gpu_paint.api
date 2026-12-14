@@ -1,5 +1,5 @@
-# gpu_paint 0.2.4 — public API surface
-# generated from /Users/Jurjen/.loft/registry/gpu_paint-0.2.4
+# gpu_paint 0.2.5 — public API surface
+# generated from /Users/Jurjen/.loft/registry/gpu_paint-0.2.5
 # use it with: use gpu_paint::*;
 
 ## src/gpu_paint.loft

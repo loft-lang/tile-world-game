@@ -1,5 +1,5 @@
-# scene3d 0.6.3 — public API surface
-# generated from /Users/Jurjen/.loft/registry/scene3d-0.6.3
+# scene3d 0.7.0 — public API surface
+# generated from /Users/Jurjen/.loft/registry/scene3d-0.7.0
 # use it with: use scene3d::*;
 
 ## src/scene3d.loft
@@ -33,6 +33,9 @@ pub struct Scene {
   glows: vector<float>,
   colours: vector<float>,
   pictures: integer,
+  places: vector<integer>,  // Each picture's corner in the atlas and its size, in texels: four numbers a picture.
+  taken: vector<boolean>,  // The atlas's slots a picture covers, row by row, and the first that may be free.
+  first_free: integer,
   slots: hash<Slot[key]>,
   faces: vector<vector<single>>,  // A tile's faces as they were given, its vertices on the GPU and how many it has; a dropped tile keeps its place, empty.
   buffers: vector<gpu::Buffer>,
@@ -83,8 +86,15 @@ pub fn placed(self: const Scene, wide: integer, high: integer) -> (integer, inte
 pub fn screen_point(self: const Scene, wide: integer, high: integer, x: integer, y: integer) -> (integer, integer)
 
 // A picture, 16 x 16 RGB565 texels row by row (NONE where it is clear): its number, for a
-// face or an actor; -1 when the texels are too few or the scene holds no more.
+// face or an actor; -1 when the texels are too few or the scene holds no more.  The form a
+// small machine's pictures ship in; `add_image` takes the picture as it was drawn.
 pub fn add_picture(self: Scene, texels: const vector<i32>) -> integer
+
+// A picture of any size up to the atlas's 1024 each way, `width` texels a row, row by row as
+// 0xAARRGGBB (imaging's `rgba()`): its number, for a face or an actor.  A face's u and v run
+// 0 .. 1 over it whatever its size, and a texel under half opacity is clear.  -1 when it has
+// no texels, is larger than the atlas, or the atlas has no room left for it.
+pub fn add_image(self: Scene, texels: const vector<u32>, width: integer) -> integer
 
 // Tile `key`'s faces, in place of the ones it had (none: it is empty).  Faces follow one
 // another in `d`: the picture, the group it is hidden with (-1: none), its corners n, where

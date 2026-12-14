@@ -10,14 +10,14 @@ hex_grid = ">=0.1.4"
 hex_field = ">=0.1.13"
 hex_form = ">=0.1.9"
 hex_place = ">=0.1.7"
-# hex_ground comes through tile_world.  Declared here it hides the house review's newer copy
-# (`--lib libs`, house.sh): loft compiles the pinned one.  Declare it again once
-# hex_ground 0.1.5 is in the registry.
+hex_ground = ">=0.1.7"
 hex_shape = ">=0.1.10"
 hex_draw = ">=0.1.10"
 hex_way = ">=0.1.7"
 hex_edge = ">=0.2.7"
 hex_roof = ">=0.1.10"
+hex_body = ">=0.3.8"
+hex_walk = ">=0.1.2"
 audio = ">=0.2.8"
 input = ">=0.3.1"
 screen = ">=0.2.2"
@@ -32,10 +32,11 @@ gpu_vulkan = ">=0.2.4"
 gpu_record = ">=0.3.1"
 gpu_host = ">=0.1.1"
 gpu_paint = ">=0.2.1"
-scene3d = ">=0.6.2"
+scene3d = ">=0.7.0, <0.8.0"   # add_image; 0.8.0 and 0.9.0 declare API breaks (u32 sky, gpu 0.6)
 mesh3d = ">=0.1.5"
-glb = ">=0.1.8"
+glb = ">=0.1.10"   # load_rig_glb, pose_glb, joint_glb (the driver)
 web = ">=0.5.0"
 server = ">=0.8.0"
+replay = ">=0.1.0"
 # `lib/raster3d/` is the game's unpublished local library, discovered automatically from `lib/`
 # (PACKAGES.md § Resolution order).

@@ -1,5 +1,5 @@
-# gpu_metal 0.2.5 — public API surface
-# generated from /Users/Jurjen/.loft/registry/gpu_metal-0.2.5
+# gpu_metal 0.2.6 — public API surface
+# generated from /Users/Jurjen/.loft/registry/gpu_metal-0.2.6
 # use it with: use gpu_metal::*;
 
 ## src/gpu_metal.loft
