@@ -736,6 +736,46 @@ fn load_town(g: Game) -> boolean {
   true
 }
 
+/// The town being played with house `house` alone on bare ground (the house review, house.loft):
+/// its parts the only rooms, nothing else standing on the ground, no fence and no spot that leads
+/// off, the hero's body on the ground at (x, y) metres facing (face_x, face_y).  The house's
+/// inside stays the town's own map, played by the rules as ever.  False (and nothing changed)
+/// when the place is no town on the new rules or has no such house.
+pub fn town_only(g: Game, house: integer, x: float, y: float, face_x: float, face_y: float) -> boolean {
+  if !on_town(g) || house < 0 || house >= len(g.file.intent.houses) { return false; }
+  k = 0;
+  for i in 0..house { k += 1 + len(g.file.intent.houses[i]!.wings); }
+  n = 1 + len(g.file.intent.houses[house]!.wings);
+  if k + n > len(g.fplay.rooms) { return false; }
+  q0 = hex_field::hexset_q0(g.fplay.ground.fixed);
+  r0 = hex_field::hexset_r0(g.fplay.ground.fixed);
+  p = fieldplay::play(q0, r0, hex_field::hexset_w(g.fplay.ground.fixed), hex_field::hexset_h(g.fplay.ground.fixed));
+  rooms: vector<text> = [];
+  for j in 0..n {
+    rm = g.fplay.rooms[k + j]!;
+    ops: vector<gridroom::Opening> = [];
+    for o in rm.openings { ops += [o]; }
+    gridroom::set_window(p.ground, rm, j, rm.ox, rm.oy, ops);
+    p.rooms += [rm];
+    rooms += [g.place];
+  }
+  fieldplay::put_hero(p, x, y);
+  p.face_x = face_x;
+  p.face_y = face_y;
+  g.fplay = p;
+  g.field_rooms = rooms;
+  g.field_exits = [];
+  (q, r) = fieldplay::hero_hex(g.fplay);
+  g.field_q = q;
+  g.field_r = r;
+  g.field_met = -1;
+  g.on_field = true;
+  g.motion = motion::still();
+  g.movers = [];
+  field_to_world(g);
+  true
+}
+
 // @FR-UW-Start, @FR-UW-Kept: the river's bed as it is; worked out when its supply changes
 // The river worked out anew (water.loft): its bed is the ground's bed and the pools in it, kept
 // as it is; water comes in at the bed's west end at `g.river` and leaves at its east end.
@@ -2412,7 +2452,7 @@ fn aim_editor(g: Game) {
 
 /// One editor action by word, as a key would do it: `w` `a` `s` `d` move the cursor, `up` and
 /// `down` change layer, `tab` and `back` walk the palette, `paint`, `erase`, `start`, `goal`,
-/// `light`, `undo` and `redo`.  For scripts and pictures (main.loft's TW_EDIT); an unknown word
+/// `light`, `undo` and `redo`; `choose=<name>` picks the palette's entry of that name.  For scripts and pictures (main.loft's TW_EDIT); an unknown word
 /// does nothing.
 pub fn edit(g: Game, word: text) {
   if word == "w" { editor::move(g.ed, 0, -1); }
@@ -2443,6 +2483,8 @@ pub fn edit(g: Game, word: text) {
   // A figure picked (A1), a door or text set on the cursor's cell (A2; `_` a space), a tag
   // served (A3): `figure=rat`, `door=the_farm`, `text=TO_THE_FARM`, `serve=@ST-Hints`.
   else if word.starts_with("figure=") { pick_figure(g, word[7..]); }
+  // the palette's entry of that name picked: `choose=urn`, `choose=wall`
+  else if word.starts_with("choose=") { pick_named(g, word[7..]); }
   else if word.starts_with("door=") { _ = editor::set_door(g.ed, g.file, word[5..], here(g)); }
   else if word.starts_with("text=") { _ = editor::set_label(g.ed, g.file, word[5..].replace("_", " ")); }
   else if word.starts_with("serve=") { _ = editor::serve(g.file, word[6..]); }
@@ -2458,6 +2500,16 @@ fn here(g: const Game) -> text {
 // Pick the palette's figure of `kind` (A1).
 fn pick_figure(g: Game, kind: text) {
   for i in 0..len(g.ed.palette) { if g.ed.palette[i]!.figure == kind { g.ed.pick = i; } }
+}
+
+// Pick the palette's first entry named `name`: a thing, a terrain, a material, a figure.
+fn pick_named(g: Game, name: text) {
+  for i in 0..len(g.ed.palette) {
+    if editor::name(g.kinds, g.ed.palette[i]!) == name {
+      g.ed.pick = i;
+      return;
+    }
+  }
 }
 
 /// Write the level being edited to its file.  False when it could not be written.

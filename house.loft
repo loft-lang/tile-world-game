@@ -46,6 +46,13 @@ use hex_draw;
 use hex_field;
 use hex_ground;
 use playlog;
+use gridroom;
+use fieldplay;
+use faces3d;
+use tile_world;
+use rules;
+use motion;
+use hexterrain;
 
 /// A picture spans this much of a face each way, in metres (as the game's 3D view lays them).
 const TILE = 1.5;
@@ -872,7 +879,9 @@ fn details_into(q: hex_edge::Quads, tex: vector<Tex>, ds: const vector<hex_draw:
   }
 }
 
-fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) -> Built {
+// `own_rooms`: the review's own plan of rooms inside; without it the inside is left to the game,
+// whose rooms are the town's map (`inside_faces`).
+fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text, own_rooms: boolean) -> Built {
   q = hex_edge::quads_new();
   sf = hex_edge::surfaces_new();
   n = len(h.xs);
@@ -956,7 +965,8 @@ fn build(s: const hexscene::Scene, h: const hexscene::House, ground_name: text) 
     }
   }
   // the rooms: the plan's walls, a storey high on every floor, each door on them a detail too
-  plans = plan(h, ns, inner, door_wall, door_mid, INNER_WALL);
+  plans: vector<Partition> = [];
+  if own_rooms { plans = plan(h, ns, inner, door_wall, door_mid, INNER_WALL); }
   inner_walls: vector<(integer, float, float, float)> = [];
   for st in 0..storeys {
     z0 = h.floor + (st as float) * s.storey;
@@ -1633,6 +1643,372 @@ fn save_frame(dev: const gpu::Device, path: text) -> boolean {
   img.save_png(path)
 }
 
+// --- The game in the house (game.loft's town on the new rules, this house alone on its ground) ---
+//
+// The place is played as the game plays it (WORLD.md § One game, square or hex): the hero's body
+// walks the ground out of doors and the town's own map inside the house, in at its door and out
+// of it; the rules move what stands there, the people of the house keep to their own ways, and F2
+// opens the game's editor on the place.  What this file adds is the looking: the inside as the
+// town's map has it (floors, inner walls, stairs — `faces3d`), what stands and who walks there as
+// cards, each set where the house stands on the ground, at its angle, on its floor's height.
+
+// A tile set's picture given to the scene: a sprite's number in the theme, the scene's number for it.
+struct SpritePic {
+  const sprite: integer,
+  index: integer
+}
+
+// Where a person was last drawn, in tiles: it glides to its cell as the game's views ease it.
+struct Glide {
+  const id: integer,
+  x: float,
+  y: float
+}
+
+// A part of the house on the town's map: its tiles, the walls round it among them.
+struct Rect {
+  x0: integer,
+  y0: integer,
+  w: integer,
+  h: integer
+}
+
+// How the house's tiles lie on the ground (gridroom.loft: a room at one of twelve angles): tile
+// (x0, y0)'s middle at (ox, oy) metres, a tile east of it (ex, ey) on, a tile south (sx, sy); its
+// ground floor the map's layer z, the layers shown z0 ..= z1.
+struct Frame {
+  x0: integer,
+  y0: integer,
+  z: integer,
+  ox: float,
+  oy: float,
+  ex: float,
+  ey: float,
+  sx: float,
+  sy: float,
+  z0: integer,
+  z1: integer,
+  parts: vector<Rect>,
+  // the ground's window of hexes: q0 .. qn, r0 .. rn
+  q0: integer,
+  r0: integer,
+  qn: integer,
+  rn: integer
+}
+
+// What the game's looking keeps between frames.
+struct Playing {
+  spics: hash<SpritePic[sprite]> = [],
+  glides: hash<Glide[id]> = [],
+  scratch: integer = 0,
+  over: integer = 0,
+  // what the inside was last built from: the map's count of changes, and whether it was edited
+  built: integer = -1,
+  // where the hero was when the editor opened: on the ground (metres), or on a tile
+  kept_field: boolean = true,
+  kept_x: float = 0.0,
+  kept_y: float = 0.0,
+  kept_cx: integer = 0,
+  kept_cy: integer = 0,
+  kept_cz: integer = 0
+}
+
+fn frame_of(g: game::Game, basement: boolean, storeys: integer) -> Frame {
+  q0 = hex_field::hexset_q0(g.fplay.ground.fixed);
+  r0 = hex_field::hexset_r0(g.fplay.ground.fixed);
+  body = g.fplay.rooms[0]!;
+  e = gridroom::way(body.turn);
+  s = gridroom::way(body.turn + 9);
+  parts: vector<Rect> = [];
+  for rm in g.fplay.rooms { parts += [Rect { x0: rm.x0, y0: rm.y0, w: rm.w, h: rm.h }]; }
+  Frame { x0: body.x0, y0: body.y0, z: body.z, ox: body.ox, oy: body.oy, ex: e.0, ey: e.1, sx: s.0, sy: s.1,
+          z0: body.z - (if basement { 1 } else { 0 }), z1: body.z + storeys - 1, parts: parts,
+          q0: q0, r0: r0, qn: q0 + hex_field::hexset_w(g.fplay.ground.fixed), rn: r0 + hex_field::hexset_h(g.fplay.ground.fixed) }
+}
+
+// Where the middle of tile (x, y) of the town's map lies on the ground, in metres (a tile's
+// middle a whole number): gridroom::tile_centre, by the frame's numbers.
+fn tile_m(fr: const Frame, x: float, y: float) -> (float, float) {
+  u = x - (fr.x0 as float);
+  v = y - (fr.y0 as float);
+  (fr.ox + (u * fr.ex + v * fr.sx) * TILE, fr.oy + (u * fr.ey + v * fr.sy) * TILE)
+}
+
+// The tile of the town's map a point of the ground lies on.
+fn tile_under(fr: const Frame, x: float, y: float) -> (integer, integer) {
+  u = ((x - fr.ox) * fr.ex + (y - fr.oy) * fr.ey) / TILE;
+  v = ((x - fr.ox) * fr.sx + (y - fr.oy) * fr.sy) / TILE;
+  (fr.x0 + (round(u) as integer), fr.y0 + (round(v) as integer))
+}
+
+// The height of the map's height y (in layers, the house's ground floor on layer fr.z): a layer a storey.
+fn layer_m(b: const Built, fr: const Frame, y: float) -> float { b.floor + (y - (fr.z as float)) * b.storey }
+
+// Is the point (x, z) of the map (a tile from x to x + 1) on the house's tiles, `rim` in from the
+// edge of a part: 1 leaves out the walls round it, which the libraries draw.
+fn on_parts(fr: const Frame, x: float, z: float, rim: float) -> boolean {
+  for r in fr.parts {
+    if x > (r.x0 as float) + rim && z > (r.y0 as float) + rim && x < ((r.x0 + r.w) as float) - rim && z < ((r.y0 + r.h) as float) - rim { return true; }
+  }
+  false
+}
+
+// The scene's picture of a sprite, given to it the first time it is met.
+fn spic(st: Playing, g: const game::Game, gs: scene3d::Scene, sprite: integer) -> integer {
+  p = st.spics[sprite];
+  if p { return p.index; }
+  if st.scratch == 0 { st.scratch = tiles::surface(g.look.tile_size, g.look.tile_size) ?? 0; }
+  n = picture_of(g, gs, st.scratch, sprite);
+  k = if n < 0 { 0 } else { n };
+  st.spics += [SpritePic { sprite: sprite, index: k }];
+  k
+}
+
+fn fa(f: const faces3d::Face, i: integer) -> float { (f.at[i] ?? 0.0f) as float }
+
+// The least light a face of the inside is seen in: the review is to look at the house, and the
+// rules' dark (a house with no torch at night) would hide it.
+const DIM = 0.45;
+
+fn lit_of(f: const faces3d::Face, c: integer) -> single {
+  l = (f.lights[c] ?? f.light) as float;
+  (if l < DIM { DIM } else { l }) as single
+}
+
+// The inside of the house as the town's map has it: every face of its tiles within the walls —
+// floors, inner walls and their doors, stairs, ceilings — set where the house stands.  The walls
+// round each part are left out: those are the libraries' (the shell).
+fn inside_faces(st: Playing, g: const game::Game, gs: scene3d::Scene, b: const Built, fr: const Frame) -> vector<single> {
+  out: vector<single> = [];
+  for r in fr.parts {
+    reach = (if r.w > r.h { r.w } else { r.h }) / 2 + 1;
+    for f in faces3d::faces_of(g, r.x0 + r.w / 2, r.y0 + r.h / 2, reach, fr.z0, fr.z1) {
+      n = len(f.at) / 5;
+      if n < 3 { continue; }
+      mx = 0.0;
+      mz = 0.0;
+      for c in 0..n {
+        mx += fa(f, c * 5);
+        mz += fa(f, c * 5 + 2);
+      }
+      mx = mx / (n as float) ?? 0.0;
+      mz = mz / (n as float) ?? 0.0;
+      if !on_parts(fr, mx, mz, 1.01) { continue; }
+      out += [spic(st, g, gs, f.sprite) as single, -1.0f, n as single, 0.0f, 0.0f, scene3d::NO_LIGHT as single, 1.0f];
+      for c in 0..n {
+        i = c * 5;
+        m = tile_m(fr, fa(f, i) - 0.5, fa(f, i + 2) - 0.5);
+        // a floor of the map a little over the libraries' own floor, which lies at the same height
+        out += [(m.0 - b.cx) as single, (layer_m(b, fr, fa(f, i + 1)) + 0.02 - b.ground) as single, (b.cy - m.1) as single,
+                fa(f, i + 3) as single, fa(f, i + 4) as single, lit_of(f, c)];
+      }
+    }
+  }
+  out
+}
+
+// A card of the map (a thing, a person, a tree: a picture standing, turned to the eye) set where
+// the house stands: moved as it is, by where its foot's middle goes, a tile's length for a tile.
+fn card_face(out: vector<single>, f: const faces3d::Face, pic: integer, b: const Built, fr: const Frame) {
+  n = len(f.at) / 5;
+  if n < 4 { return; }
+  cx = (fa(f, 10) + fa(f, 15)) * 0.5;
+  cy = (fa(f, 11) + fa(f, 16)) * 0.5;
+  cz = (fa(f, 12) + fa(f, 17)) * 0.5;
+  m = tile_m(fr, cx - 0.5, cz - 0.5);
+  base = layer_m(b, fr, cy) + 0.02;
+  out += [pic as single, -1.0f, n as single, 0.0f, 0.0f, scene3d::NO_LIGHT as single, 1.0f];
+  for c in 0..n {
+    i = c * 5;
+    out += [(m.0 - b.cx + (fa(f, i) - cx) * TILE) as single, (base - b.ground + (fa(f, i + 1) - cy) * TILE) as single,
+            (b.cy - m.1 + (fa(f, i + 2) - cz) * TILE) as single, fa(f, i + 3) as single, fa(f, i + 4) as single, lit_of(f, c)];
+  }
+}
+
+// A card on the ground at (x, y) metres, its foot at height z: `size` metres each way, turned to
+// an eye that looks `yaw`.
+fn card_m(out: vector<single>, pic: integer, b: const Built, x: float, y: float, z: float, size: float, yaw: float) {
+  rx = cos(yaw * PI / 180.0) * size * 0.5;
+  ry = 0.0 - sin(yaw * PI / 180.0) * size * 0.5;
+  out += [pic as single, -1.0f, 4.0f, 0.0f, 0.0f, scene3d::NO_LIGHT as single, 1.0f];
+  for k in 0..4 {
+    side = if k == 0 || k == 3 { -1.0 } else { 1.0 };
+    up = if k < 2 { size } else { 0.0 };
+    out += [(x + rx * side - b.cx) as single, (z + up - b.ground) as single, (b.cy - (y + ry * side)) as single,
+            (if side < 0.0 { 0.0 } else { 1.0 }) as single, (if k < 2 { 0.0 } else { 1.0 }) as single, 1.0f];
+  }
+}
+
+// What stands and who walks in the house this frame, as cards: the things of its tiles and the
+// trees and open doors among them (faces3d::cards_box), the people and creatures gliding to
+// their cells, and out of doors each thing that stands on a hex of the ground.
+fn cards_now(st: Playing, g: const game::Game, gs: scene3d::Scene, b: const Built, fr: const Frame, yaw: float, ms: integer) -> vector<single> {
+  out: vector<single> = [];
+  w = &g.world;
+  k = (ms as float) / 140.0;
+  if k > 1.0 { k = 1.0; }
+  for r in fr.parts {
+    x1 = r.x0 + r.w - 1;
+    y1 = r.y0 + r.h - 1;
+    lt = faces3d::light_box(g, r.x0, r.y0, x1, y1, fr.z0, fr.z1);
+    for f in faces3d::cards_box(g, faces3d::cells(g, r.x0, r.y0, x1, y1, fr.z0, fr.z1), lt, r.x0, r.y0, x1, y1, fr.z0, fr.z1, yaw, true) {
+      card_face(out, f, spic(st, g, gs, f.sprite), b, fr);
+    }
+    figs: vector<faces3d::Face> = [];
+    for e in w.enemies {
+      if e.away || e.z < fr.z0 || e.z > fr.z1 || e.x < r.x0 || e.y < r.y0 || e.x > x1 || e.y > y1 { continue; }
+      if !st.glides[e.id] { st.glides += [Glide { id: e.id, x: e.x as float, y: e.y as float }]; }
+      at = &st.glides[e.id]!;
+      ex = e.x as float;
+      ey = e.y as float;
+      if (at.x - ex) * (at.x - ex) + (at.y - ey) * (at.y - ey) > 4.0 {
+        at.x = ex;
+        at.y = ey;
+      }
+      at.x += (ex - at.x) * k;
+      at.y += (ey - at.y) * k;
+      faces3d::figure_card(figs, theme::enemy_sprite(g.look, e.kind), at.x + 0.5,
+                           (e.z as float) + faces3d::STEP * (tile_world::rise(w.w, e.x, e.y, e.z) as float), at.y + 0.5, yaw,
+                           faces3d::light_in(lt, e.x, e.y, e.z) ?? faces3d::light_of(7), e.x, e.y, e.z, faces3d::FIGURE);
+    }
+    for f in figs { card_face(out, f, spic(st, g, gs, f.sprite), b, fr); }
+  }
+  // out of doors: what was pushed out of a door stands on a hex of the ground
+  (cq, cr) = hexterrain::cell_near(b.cx, b.cy);
+  for r in cr - 20..cr + 21 {
+    for q in cq - 20..cq + 21 {
+      if q < fr.q0 || r < fr.r0 || q >= fr.qn || r >= fr.rn { continue; }
+      t = hex_field::label_get(g.fplay.ground.things, q, r);
+      if t == 0 { continue; }
+      c = hexterrain::centre(q, r);
+      size = if rules::thing_height(w, t) == 0 { 0.5 * TILE } else { 0.8 * TILE };
+      card_m(out, spic(st, g, gs, theme::thing_sprite(g.look, t)), b, c.0, c.1, feet_at(b, c.0, c.1), size, yaw);
+    }
+  }
+  out
+}
+
+// The arrow key that steps the editor's cursor (dx, dy) on the map: east, south.
+fn key_way(dx: integer, dy: integer) -> integer {
+  if dx > 0 { 131 } else if dx < 0 { 130 } else if dy > 0 { 129 } else { 128 }
+}
+
+// The nearest of the map's four ways to a way on the ground (x east, y north).
+fn map_way(fr: const Frame, x: float, y: float) -> (integer, integer) {
+  e = x * fr.ex + y * fr.ey;
+  s = x * fr.sx + y * fr.sy;
+  ae = if e < 0.0 { 0.0 - e } else { e };
+  as_ = if s < 0.0 { 0.0 - s } else { s };
+  if ae >= as_ { (if e > 0.0 { 1 } else { -1 }, 0) } else { (0, if s > 0.0 { 1 } else { -1 }) }
+}
+
+// The way through window pixel (px, py) from an eye at `eye` looking at `at` (metres: x east, y
+// north, z up), FIELD degrees high.
+fn ray_from(eye: (float, float, float), at: (float, float, float), px: integer, py: integer, w: integer, h: integer) -> (float, float, float) {
+  fx = at.0 - eye.0;
+  fy = at.1 - eye.1;
+  fz = at.2 - eye.2;
+  fl = sqrt(fx * fx + fy * fy + fz * fz) ?? 1.0;
+  if fl < 0.000001 { fl = 1.0; }
+  fx = fx / fl ?? 0.0;
+  fy = fy / fl ?? 0.0;
+  fz = fz / fl ?? 0.0;
+  rl = sqrt(fx * fx + fy * fy) ?? 1.0;
+  if rl < 0.000001 { rl = 1.0; }
+  rx = fy / rl ?? 0.0;
+  ry = (0.0 - fx) / rl ?? 0.0;
+  // up = right x forward
+  ux = ry * fz;
+  uy = 0.0 - rx * fz;
+  uz = rx * fy - ry * fx;
+  t = tan(FIELD * PI / 360.0);
+  sx = (2.0 * ((px as float) + 0.5) / (w as float) - 1.0) * t * (w as float) / (h as float) ?? 0.0;
+  sy = (1.0 - 2.0 * ((py as float) + 0.5) / (h as float)) * t ?? 0.0;
+  (fx + rx * sx + ux * sy, fy + ry * sx + uy * sy, fz + ux * 0.0 + uz * sy)
+}
+
+// What lies over the frame: the game's status line and what is said — editing, the editor's
+// palette and status — and the cross in the middle.
+fn overlay_now(st: Playing, g: const game::Game, w: integer, h: integer) -> vector<i32> {
+  if st.over == 0 { st.over = tiles::surface(w, h) ?? 0; }
+  if st.over == 0 { return cross(w, h); }
+  ts = g.look.tile_size;
+  tiles::rect(st.over, 0, 0, w, h, scene3d::NONE);
+  if g.editing {
+    game::draw_editor_on(g, st.over, w, h);
+  } else {
+    game::draw_status_on(g, st.over, h - ts, (w * 2 / ts) ?? 0);
+    for t in game::talking(g) { game::draw_bubble(g, st.over, t, w / 2, h / 3, w); }
+  }
+  px = tiles::pixels(st.over, w, h);
+  mx = w / 2;
+  my = h / 2;
+  for k in -3..4 {
+    if k == 0 { continue; }
+    if my * w + mx + k < len(px) { px[my * w + mx + k] = 0xFFFF as i32 ?? 0; }
+    if (my + k) * w + mx < len(px) { px[(my + k) * w + mx] = 0xFFFF as i32 ?? 0; }
+  }
+  px
+}
+
+// What the game holds of the house, said: where the hero is, what it holds, every thing on the
+// house's tiles and on the ground round it, everyone in it.  A play checked with no hand reads this.
+fn say_game(g: const game::Game, b: const Built, fr: const Frame) {
+  w = &g.world;
+  held = if w.hero_item == 0 { "nothing" } else { rules::thing_name(g.kinds, w.hero_item) };
+  if g.on_field { println("@hero on the ground at ({g.fplay.x:.2}, {g.fplay.y:.2}) holds {held}"); }
+  else { println("@hero on tile ({w.hero_x}, {w.hero_y}, {w.hero_z}) holds {held}"); }
+  for r in fr.parts {
+    for z in fr.z0..=fr.z1 {
+      for y in r.y0..r.y0 + r.h {
+        for x in r.x0..r.x0 + r.w {
+          for t in tile_world::things(w.w, x, y, z) { println("@thing {rules::thing_name(g.kinds, t)} on tile ({x}, {y}, {z})"); }
+        }
+      }
+    }
+    for e in w.enemies {
+      if e.away || e.x < r.x0 || e.y < r.y0 || e.x >= r.x0 + r.w || e.y >= r.y0 + r.h { continue; }
+      println("@figure {e.kind} on tile ({e.x}, {e.y}, {e.z})");
+    }
+  }
+  (cq, cr) = hexterrain::cell_near(b.cx, b.cy);
+  for r in cr - 20..cr + 21 {
+    for q in cq - 20..cq + 21 {
+      if q < fr.q0 || r < fr.r0 || q >= fr.qn || r >= fr.rn { continue; }
+      t = hex_field::label_get(g.fplay.ground.things, q, r);
+      if t != 0 { println("@thing {rules::thing_name(g.kinds, t)} on hex ({q}, {r})"); }
+    }
+  }
+}
+
+// The editor's cursor set on the house: the hero's tile when it is in the house, else the middle
+// of the house's ground floor.
+fn cursor_home(g: game::Game, fr: const Frame, st: const Playing) {
+  if !st.kept_field && on_parts(fr, (st.kept_cx as float) + 0.5, (st.kept_cy as float) + 0.5, 0.0) {
+    g.ed.x = st.kept_cx;
+    g.ed.y = st.kept_cy;
+    g.ed.z = st.kept_cz;
+    return;
+  }
+  r = fr.parts[0]!;
+  g.ed.x = r.x0 + r.w / 2;
+  g.ed.y = r.y0 + r.h / 2;
+  g.ed.z = fr.z;
+}
+
+// The hero back where it was when the editor opened, in the place as edited.
+fn hero_back(g: game::Game, st: const Playing) {
+  if st.kept_field {
+    fieldplay::put_hero(g.fplay, st.kept_x, st.kept_y);
+    g.on_field = true;
+  } else {
+    rules::put_hero(g.world, st.kept_cx, st.kept_cy, st.kept_cz);
+    g.on_field = false;
+  }
+  g.free_x = 0;
+  g.free_y = 0;
+}
+
 fn main(args: vector<text>) {
   which = (args[0] ?? "8") as integer ?? 8;
   place = args[1] ?? "orbury";
@@ -1645,8 +2021,30 @@ fn main(args: vector<text>) {
   h = s.houses[which]!;
   // the ground the house stands in: "hill" (the default) or "flat"
   ground_name = args[2] ?? "hill";
-  b = build(s, h, ground_name);
+  // TW_PLAIN=1: the house alone, with the review's own rooms and nothing of the game in it
+  playing = (env_variable("TW_PLAIN") ?? "") == "";
   storeys = round((h.top - h.floor) / s.storey ?? 1.0) as integer;
+  if playing {
+    // the game: the place as a town on the new rules, without sound unless TW_SOUND=1
+    g.quiet = (env_variable("TW_SOUND") ?? "") != "1";
+    g.town_rules = true;
+    if !game::start_world(g, place) || !game::on_town(g) {
+      println("{place} does not play as a town on the new rules: the house alone (TW_PLAIN=1)");
+      playing = false;
+    }
+  }
+  b = build(s, h, ground_name, !playing);
+  if playing {
+    a0 = b.start.2 * PI / 180.0;
+    if !game::town_only(g, which, b.start.0, b.start.1, sin(a0), cos(a0)) {
+      println("the game has no house {which} in {place}: the house alone (TW_PLAIN=1)");
+      playing = false;
+      b = build(s, h, ground_name, true);
+    }
+  }
+  fr = if playing { frame_of(g, g.file.intent.houses[which]!.basement, storeys) }
+       else { Frame { x0: 0, y0: 0, z: 0, ox: 0.0, oy: 0.0, ex: 1.0, ey: 0.0, sx: 0.0, sy: -1.0, z0: 0, z1: 0, parts: [], q0: 0, r0: 0, qn: 0, rn: 0 } };
+  st = Playing {};
   // the window: through Metal on a Mac (TW_GPU=gl for OpenGL), the whole screen with TW_FULL=1
   on_gpu = env_variable("TW_GPU") ?? "";
   table = if gpu_metal::table() != 0 && on_gpu != "gl" { gpu_metal::table() } else { gpu_gl::table() };
@@ -1674,7 +2072,13 @@ fn main(args: vector<text>) {
   gs.set_tile(dev!, 0, ground);
   gs.set_tile(dev!, 1, faces);
   println("house {which} of {place}: {b.q.qd_n} quads from hex_edge and hex_roof, {len(b.blocks)} stretches that stop the body");
-  println("W/S (or up/down) walk, A/D (or left/right) turn, as in the game's first-person view; Space flies (Q/E up and down), F4 marks, Esc ends");
+  if playing {
+    println("the game plays in it: W/S (or up/down) walk, A/D (or left/right) turn; Q takes and puts down, E swings, walking into a thing pushes it");
+    println("F2 opens the editor (W/A/S/D the cursor, Q/E turn, Tab the palette, Space paints, Backspace erases, a click sets the cursor; F2 or P plays again)");
+    println("Space flies (Q/E up and down), F4 marks, Esc ends");
+  } else {
+    println("W/S (or up/down) walk, A/D (or left/right) turn, as in the game's first-person view; Space flies (Q/E up and down), F4 marks, Esc ends");
+  }
   // where the eye stands: TW_EYE="x y z yaw" (the plan's metres, as a mark gives them), else at the door
   x = b.start.0;
   y = b.start.1;
@@ -1690,6 +2094,27 @@ fn main(args: vector<text>) {
     yaw = eye_asked[3] as float ?? yaw;
     feet = feet_at(b, x, y);
     flying = ez > feet + EYE + 0.5;
+    if playing && !flying {
+      // the body stands there: on the ground, facing that way
+      fieldplay::put_hero(g.fplay, x, y);
+      g.fplay.face_x = sin(yaw * PI / 180.0);
+      g.fplay.face_y = cos(yaw * PI / 180.0);
+    }
+  }
+  // TW_EDIT="choose=urn d paint": the editor opened on the house, those edits made (the words of
+  // game::edit), and the place played as edited — a play checked with no hand
+  edits = env_variable("TW_EDIT") ?? "";
+  if playing && edits != "" {
+    st.kept_field = true;
+    st.kept_x = g.fplay.x;
+    st.kept_y = g.fplay.y;
+    game::toggle_editor(g);
+    cursor_home(g, fr, st);
+    for word in edits.split(' ') { game::edit(g, word); }
+    if (env_variable("TW_EDITING") ?? "") != "1" {
+      game::toggle_editor(g);
+      hero_back(g, st);
+    }
   }
   // the play log, as the game keeps it (playlog.loft): to TW_LOG's file (./house.sh names one in
   // logs/), over the WebSocket to the play server, and to the terminal while F9 has it on
@@ -1705,21 +2130,33 @@ fn main(args: vector<text>) {
   // TW_MARKAT="px py": F4 at that window pixel once the hold below is over (a mark checked with no hand)
   mark_at = (env_variable("TW_MARKAT") ?? "").split(' ');
   // TW_HOLD="w 3000": that key held for that many milliseconds of the game's time, at 60 frames a
-  // second, then where the body stands said and the review left — a walk checked with no hand
-  hold = (env_variable("TW_HOLD") ?? "").split(' ');
-  hold_key = if len(hold) == 2 { hold[0] } else { "" };
-  hold_frames = if len(hold) == 2 { (hold[1] as integer ?? 0) * 60 / 1000 } else { 0 };
+  // second, then where the body stands said and the review left — a walk checked with no hand.
+  // Several, one after another: TW_HOLD="w 1500,d 500,q 100,. 200" — a key by its letter (w a s d
+  // q e), by its code (136: F2, 32: Space), or `.` for none.
+  hold_keys: vector<text> = [];
+  hold_ends: vector<integer> = [];
+  hold_frames = 0;
+  for part in (env_variable("TW_HOLD") ?? "").split(',') {
+    hw = part.split(' ');
+    if len(hw) != 2 { continue; }
+    hold_frames += (hw[1] as integer ?? 0) * 60 / 1000;
+    hold_keys += [hw[0]];
+    hold_ends += [hold_frames];
+  }
+  holding = len(hold_keys) > 0;
   frames = 0;
   marks = 0;
   ended = false;
   was_space = false;
   was_mark = false;
+  was_buttons = 0;
+  gclock = 0;
   last = ticks();
   while dev!.poll() {
     now = ticks();
     dt = ((now - last) as float) / 1000000.0 ?? 0.0;
     if dt > 0.1 { dt = 0.1; }
-    if hold_key != "" { dt = 1.0 / 60.0; }
+    if holding { dt = 1.0 / 60.0; }
     last = now;
     d = &dev!;
     clock = ticks() / 1000 - started;
@@ -1734,17 +2171,27 @@ fn main(args: vector<text>) {
       ended = true;
       break;
     }
+    hold_key = "";
+    for i in 0..len(hold_keys) {
+      if hold_key == "" && frames < (hold_ends[i] ?? 0) { hold_key = hold_keys[i] ?? ""; }
+    }
     // the game's first-person keys: forward and back walk the way the eye looks, left and right turn it
     fwd = d.key_down(119) || d.key_down(128) || hold_key == "w";
     back = d.key_down(115) || d.key_down(129) || hold_key == "s";
     left = d.key_down(97) || d.key_down(130) || hold_key == "a";
     right = d.key_down(100) || d.key_down(131) || hold_key == "d";
-    if left { yaw -= TURN * dt; }
-    if right { yaw += TURN * dt; }
+    key_q = d.key_down(113) || hold_key == "q";
+    key_e = d.key_down(101) || hold_key == "e";
+    editing = playing && g.editing;
+    turn = (if right { 1.0 } else { 0.0 }) - (if left { 1.0 } else { 0.0 });
+    // editing, A and D step the cursor: Q and E turn the eye
+    if editing { turn = (if key_e { 1.0 } else { 0.0 }) - (if key_q { 1.0 } else { 0.0 }); }
+    // the body out on the ground is turned by the game (as its first-person view has it)
+    if !playing || editing || flying || !g.on_field { yaw += TURN * dt * turn; }
     while yaw > 180.0 { yaw -= 360.0; }
     while yaw < -180.0 { yaw += 360.0; }
-    space = d.key_down(32);
-    if space && !was_space { flying = !flying; }
+    space = d.key_down(32) || hold_key == "32";
+    if space && !was_space && !editing { flying = !flying; }
     was_space = space;
     fx = sin(yaw * PI / 180.0);
     fy = cos(yaw * PI / 180.0);
@@ -1755,9 +2202,9 @@ fn main(args: vector<text>) {
     if flying {
       x = nx;
       y = ny;
-      if d.key_down(113) { ez += WALK * 0.3 * dt; }
-      if d.key_down(101) { ez -= WALK * 0.3 * dt; }
-    } else {
+      if key_q { ez += WALK * 0.3 * dt; }
+      if key_e { ez -= WALK * 0.3 * dt; }
+    } else if !playing {
       // the walk swept in steps shorter than SUB, the body pushed out of every wall after each:
       // at the game's pace a frame's move is longer than the body is wide, and a wall would be
       // stepped through between two looks at it
@@ -1772,9 +2219,143 @@ fn main(args: vector<text>) {
       }
       ez = feet + EYE;
     }
-    scripted = hold_key != "" && frames + 1 >= hold_frames && len(mark_at) == 2;
+    // the eye, and what it looks at (level, unless the editor's cursor is looked down on)
+    eye = (x, y, ez);
+    look = (x + fx, y + fy, ez);
+    if playing {
+      // the keys as the game reads them: its own walking keys are steered here, as its
+      // first-person view steers them (render3d::steer); F3 and F4 are this view's, R and B would
+      // take the hero to the town's start
+      keys: vector<boolean> = [];
+      for k in d.keys() { keys += [k]; }
+      while len(keys) < 256 { keys += [false]; }
+      for k in [119, 97, 115, 100, 128, 129, 130, 131, 137, 138, 114, 98] { keys[k] = false; }
+      code = hold_key as integer ?? -1;
+      if code >= 0 && code < 256 && code != 32 { keys[code] = true; }
+      if editing {
+        // the cursor steps the way the eye looks: forward, back, and to either side
+        keys[113] = false;
+        keys[101] = false;
+        if space { keys[32] = true; }
+        ahead = map_way(fr, fx, fy);
+        aside = map_way(fr, fy, 0.0 - fx);
+        if fwd { keys[key_way(ahead.0, ahead.1)] = true; }
+        else if back { keys[key_way(0 - ahead.0, 0 - ahead.1)] = true; }
+        else if right { keys[key_way(aside.0, aside.1)] = true; }
+        else if left { keys[key_way(0 - aside.0, 0 - aside.1)] = true; }
+      } else {
+        keys[32] = false;
+        if hold_key == "q" { keys[113] = true; }
+        if hold_key == "e" { keys[101] = true; }
+        walk = if flying { 0.0 } else { go };
+        if flying {
+          keys[113] = false;
+          keys[101] = false;
+        }
+        if g.on_field {
+          g.field_first = true;
+          g.field_turn = if flying { 0 } else { turn as integer };
+          g.field_go = walk as integer;
+        } else {
+          // on the house's tiles the body roams free between them: the way the eye looks, on the map
+          g.free = true;
+          g.free_first = true;
+          g.free_dx = walk * (fx * fr.ex + fy * fr.ey);
+          g.free_dy = walk * (fx * fr.sx + fy * fr.sy);
+          face = map_way(fr, fx, fy);
+          g.world.face_x = face.0;
+          g.world.face_y = face.1;
+        }
+        // where the hero is, should the editor open on this frame
+        st.kept_field = g.on_field;
+        st.kept_x = g.fplay.x;
+        st.kept_y = g.fplay.y;
+        st.kept_cx = g.world.hero_x;
+        st.kept_cy = g.world.hero_y;
+        st.kept_cz = g.world.hero_z;
+      }
+      btn = d.buttons();
+      g.keys.input_tick_from_state(keys, d.pointer_x() as float, d.pointer_y() as float, btn, 0);
+      ms = round(dt * 1000.0) as integer;
+      gclock += ms;
+      was_field = g.on_field;
+      _ = game::update(g, ms, gclock);
+      if g.place != place {
+        println("the hero left {place} for {g.place}: the review is of this house only");
+        break;
+      }
+      if g.editing && !editing { cursor_home(g, fr, st); }
+      if !g.editing && editing { hero_back(g, st); }
+      editing = g.editing;
+      if editing {
+        // the place as edited, the hero standing as the editor's cursor
+        game::edit_scene(g);
+        c = tile_m(fr, g.ed.x as float, g.ed.y as float);
+        cz = layer_m(b, fr, g.ed.z as float);
+        eye = (c.0 - fx * 2.4, c.1 - fy * 2.4, cz + 2.3);
+        look = (c.0, c.1, cz + 0.4);
+        // a click sets the cursor on the tile under the pointer, on the cursor's layer
+        if (btn & 1) != 0 || (was_buttons & 1) != 0 {
+          dir = ray_from(eye, look, d.pointer_x(), d.pointer_y(), d.width(), d.height());
+          if dir.2 < -0.001 {
+            k = (cz - eye.2) / dir.2 ?? 0.0;
+            at = tile_under(fr, eye.0 + dir.0 * k, eye.1 + dir.1 * k);
+            _ = game::editor_cell_pointer(g, at.0, at.1, (btn & 1) != 0, (was_buttons & 1) != 0);
+            game::edit_scene(g);
+          }
+        }
+      } else if !flying {
+        if g.on_field {
+          // out on the ground the body is where the game has it, facing as the game turned it
+          if !was_field {
+            g.fplay.face_x = fx;
+            g.fplay.face_y = fy;
+          }
+          x = g.fplay.x;
+          y = g.fplay.y;
+          yaw = atan2(g.fplay.face_x, g.fplay.face_y) * 180.0 / PI;
+          feet = feet_at(b, x, y);
+        } else {
+          // in the house: on its tile, between the tiles as far as it roamed, a step as far as it is taken
+          w = &g.world;
+          pose = motion::fine_pose(g.motion, w.face_x, w.face_y, w.now);
+          ts = g.look.tile_size as float;
+          body = tile_m(fr, (w.hero_x as float) + (pose.x / ts ?? 0.0) + (g.free_x as float) / 256.0,
+                        (w.hero_y as float) + (pose.y / ts ?? 0.0) + (g.free_y as float) / 256.0);
+          x = body.0;
+          y = body.1;
+          feet = layer_m(b, fr, (w.hero_z as float) + faces3d::STEP * (w.hero_h as float));
+        }
+        ez = feet + EYE;
+        fx = sin(yaw * PI / 180.0);
+        fy = cos(yaw * PI / 180.0);
+        eye = (x, y, ez);
+        look = (x + fx, y + fy, ez);
+      }
+      was_buttons = btn;
+      // the inside, built again when the map changed (a door opened, an edit); the cards every frame
+      key = tile_world::changes(g.world.w) * 2 + (if editing { 1 } else { 0 });
+      if key != st.built {
+        st.built = key;
+        inner = inside_faces(st, g, gs, b, fr);
+        if len(inner) > 0 { gs.set_tile(d, 3, inner); } else { gs.drop_tile(3); }
+      }
+      cards = cards_now(st, g, gs, b, fr, yaw, ms);
+      if editing {
+        // the cursor: a pin on each corner of its tile
+        cur = hex_edge::quads_new();
+        for k in 0..4 {
+          cn = tile_m(fr, (g.ed.x as float) + (if k % 2 == 0 { -0.5 } else { 0.5 }), (g.ed.y as float) + (if k < 2 { -0.5 } else { 0.5 }));
+          pin(cur, cn.0, cn.1, layer_m(b, fr, g.ed.z as float) + 0.08);
+        }
+        for i in 0..cur.qd_n { faces_of(cards, cur, i, b, p.pin); }
+      }
+      if len(cards) > 0 { gs.set_tile(d, 4, cards); } else { gs.drop_tile(4); }
+      if frames % 6 == 0 { gs.set_overlay(d, overlay_now(st, g, ow, oh), ow, oh, OVER); }
+    }
+    scripted = holding && frames + 1 >= hold_frames && len(mark_at) == 2;
     mark = d.key_down(K_MARK) || scripted;
-    if mark && !was_mark {
+    if mark && !was_mark && !editing {
       marks += 1;
       // where it points: the pointer where it is in the window, else the cross in the middle
       mpx = if scripted { mark_at[0] as integer ?? 0 } else { d.pointer_x() };
@@ -1805,22 +2386,24 @@ fn main(args: vector<text>) {
     }
     was_mark = mark;
     // the eye level, as the game's first-person view holds it
-    gs.free_camera((x - b.cx, ez - b.ground, b.cy - y), (x + fx - b.cx, ez - b.ground, b.cy - y - fy), FIELD);
+    gs.free_camera((eye.0 - b.cx, eye.2 - b.ground, b.cy - eye.1), (look.0 - b.cx, look.2 - b.ground, b.cy - look.1), FIELD);
     gs.draw(d);
     frames += 1;
-    if hold_key != "" && frames >= hold_frames {
+    if holding && frames >= hold_frames {
       println("@walk {x:.2} {y:.2} feet {feet:.2} yaw {yaw:.0}");
+      if playing { say_game(g, b, fr); }
       if shot != "" { println("@houseshot {shot}: written {save_frame(d, shot)}"); }
       break;
     }
-    if shot != "" && hold_key == "" && frames == 20 {
+    if shot != "" && !holding && frames == 20 {
+      if playing { say_game(g, b, fr); }
       println("@houseshot {shot}: written {save_frame(d, shot)}");
       break;
     }
     d.present();
   }
   // the window closed by its own button (no Esc): said too, so a short log says how it ended
-  if !ended && hold_key == "" && shot == "" {
+  if !ended && !holding && shot == "" {
     playlog::write(plog, "clock {ticks() / 1000 - started}  window closed");
     playlog::send(plog);
   }
