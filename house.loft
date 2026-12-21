@@ -2,33 +2,57 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 //
 // The house review (LIBRARY_MOVE.md § The house review): one house of a place's hex version, on
-// flat ground, built by the libraries' code alone and walked through in first person, to judge
-// what the libraries answer.  Its walls, their doors and windows and the reveals through them
-// are `hex_edge`'s (`wall_quads`, `feature_quads`), its roof's heights `hex_roof`'s (a ridge running
-// past both ends, so a gable roof, every height `roof_eval`'s); this file only lays them out from the
-// house's outline and openings, gives them pictures as the demo village's houses have theirs
-// (faces3d.loft lib_house: the roof's caps and shingles, a gable over each door, a chimney, a
-// wall's picture a storey high) and walks among them.  The game's own builder (`render3d::house_faces`) is not
-// used, and nor are the port's rooms: the rooms are a plan of their own (`plan`: a hall from the
-// front door, rooms either side, each with its door on the hall), their walls clear of every
-// door and window (owner, 2026-12-03).  The body walks swept against every wall, frame and leaf.
+// its ground, its shell built by the libraries' code alone and the game played in it, to judge
+// what the libraries answer where the game meets them.  Its walls, their doors and windows and
+// the reveals through them are `hex_edge`'s (`wall_quads`, `feature_quads`), its roof's heights
+// `hex_roof`'s (a ridge running past both ends, so a gable roof, every height `roof_eval`'s); this
+// file only lays them out from the house's outline and openings and gives them pictures as the
+// demo village's houses have theirs (faces3d.loft lib_house: the roof's caps and shingles, a
+// gable over each door, a chimney, a wall's picture a storey high).  The game's own builder
+// (`render3d::house_faces`) is not used.
+//
+// The game in it (§ The game in the house, below): the place played as a town on the new rules
+// with this house alone on bare ground (`game::town_only`).  The hero's body walks the ground out
+// of doors and the town's own map inside, in at the door and out of it; what stands in the house
+// is moved by the rules, its people keep to their ways, and F2 opens the game's editor on the
+// place.  The inside is drawn from the map (`faces3d`: floors, inner walls, stairs) and what
+// stands and walks there as cards, each set where the house stands, the map's tiles in the
+// middle of the shell.  TW_PLAIN=1 leaves the game out: the house alone with rooms of the
+// review's own (`plan`: a hall from the front door, rooms either side, each with its door on the
+// hall, their walls clear of every door and window; owner, 2026-12-03), the body swept against
+// every wall, frame and leaf.
 //
 //   ./house.sh [HOUSE] [PLACE] [GROUND]   # the house's number in the place's hex file (8), the place
 //                                          # (orbury), the ground: hill (the default) or flat
 //
-// The keys and the camera are the game's first-person view's (render3d.loft, roaming free): W or
-// the up arrow walks the way the eye looks and S or the down arrow back, A or the left arrow and D
-// or the right arrow turn it; the eye level, 1.6 m over the feet, 70 degrees high; a turn of 180
-// degrees and a walk of a tile (1.5 m) in 140 ms a second.  The review's own: Space lifts off and
-// lands again (off the ground the eye goes through walls, Q and E take it up and down); F4 marks
-// what is seen (a line in house-marks.txt and on the terminal); Esc ends.
+// The keys are the game's first-person view's (render3d.loft, roaming free): W or the up arrow
+// walks the way the eye looks and S or the down arrow back, A or the left arrow and D or the
+// right arrow turn it; Q takes and puts down, E swings, a thing walked into is pushed.  F2 opens
+// the editor, seen from behind its cursor: W/A/S/D step the cursor as the eye looks, Q/E turn the
+// eye, the editor's own keys do the rest (game.loft `update_editor`), a click sets the cursor; F2
+// or P plays the place as edited, the hero back where it stood.  The review's own: Space lifts
+// off and lands again (off the ground the eye goes through walls, Q and E take it up and down);
+// F4 marks what is seen (a line in house-marks.txt and on the terminal); Esc ends.
 // TW_DETAILS=1 lists what each detail answered: its faces, how high they run, what it stands on.
+// With no hand: TW_EDIT (edits made first), TW_HOLD (keys held, one after another), TW_HOUSESHOT
+// (the frame written); the run then says what the game holds of the house.
+//
+// What the game in it shows of the libraries and the port (findings, not yet settled):
+// - the map's tiles and the shell are not in one place: the game sets a house's tiles round the
+//   hex its middle is nearest to, the hex town its walls on the hexes' edges (house 8 of Orbury:
+//   0.75 m apart).  Here the tiles are moved to the shell's middle, and the run says by how much;
+// - the shell's walls are thinner than the map's (a tile): a strip of floor inside the shell, a
+//   metre wide for house 8, is no tile of the map and is not walked;
+// - a turned house's cards that lie flat (a thing lying on the floor) keep the map's own angle.
 //
 // Not yet (LIBRARY_MOVE.md § Order): the house from its intent's operations (R0 reads the house as
-// the port made it, levels/<place>.hex.json); grounds but a hill behind the house and flat (R1); rooms in a house that
-// is not a rectangle (left one room); an attic's gables and a wing's roof meeting the house's
-// (each part has its own hip); stairs (an upper floor is seen and not reached); people and
-// furniture (R3).
+// the port made it, levels/<place>.hex.json); grounds but a hill behind the house and flat (R1);
+// the review's own rooms in a house that is not a rectangle (left one room); an attic's gables
+// and a wing's roof meeting the house's (each part has its own hip); stairs in the shell (the
+// map's stairs are walked, the upper floor's shell is the libraries'); the tiles where a wing
+// meets the house (the walls round each part are left to the shell); what is held, drawn in the
+// hand; the hero out of doors meeting the town's other houses, people and things (the house
+// stands alone).
 use game;
 use theme;
 use tiles;
@@ -2273,7 +2297,9 @@ fn main(args: vector<text>) {
         if space { keys[32] = true; }
         ahead = map_way(fr, fx, fy);
         aside = map_way(fr, fy, 0.0 - fx);
-        if fwd { keys[key_way(ahead.0, ahead.1)] = true; }
+        // with Ctrl the letters are the editor's own (Ctrl+S saves the place's file)
+        if d.key_down(133) { keys[115] = d.key_down(115); }
+        else if fwd { keys[key_way(ahead.0, ahead.1)] = true; }
         else if back { keys[key_way(0 - ahead.0, 0 - ahead.1)] = true; }
         else if right { keys[key_way(aside.0, aside.1)] = true; }
         else if left { keys[key_way(0 - aside.0, 0 - aside.1)] = true; }

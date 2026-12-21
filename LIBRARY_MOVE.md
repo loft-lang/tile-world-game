@@ -254,6 +254,16 @@ no world.  In a page: `/house/<name>`.
 The rules play in it as everywhere (a door opens, a person talks, a thing is pushed), because a
 house that looks right and cannot be walked into is a finding too.
 
+**Built of this** (`house.loft`, `./house.sh [HOUSE] [PLACE] [GROUND]`; a program of its own, not
+yet a mode of `main.loft`): one house of a place's hex version, its shell the libraries', with the
+game played in it — the place as a town on the new rules, this house alone on bare ground
+(`game::town_only`), its inside the town's own map drawn by `faces3d`, what stands and walks
+there as cards, and the game's editor on F2.  A thing set by the editor is pushed and taken by the
+rules (the push in `tests/townfield.loft`, the house alone; both in runs with no hand, `house.sh`).  It shows the first findings where
+the map meets the shell: the two are not in one place (house 8 of Orbury: 0.75 m apart), and the
+shell's walls are thinner than the map's, which leaves a strip of floor that is no tile.
+`house.loft`'s header lists them and what is not yet built.
+
 ### The definitions: operations, never values
 
 ◇ What the review draws is made by library routines from files that hold operations only.

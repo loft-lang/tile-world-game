@@ -268,3 +268,41 @@ fn test_in_a_turned_house_a_key_steps_the_nearest_of_its_ways() {
   }
   assert(turned >= 4, "houses at their own angles among them: {turned}");
 }
+
+// The house review's town (house.loft; game::town_only): one house alone on bare ground — its
+// tiles the only room, no spot that leads off — walked into by its door, and edited: a barrel the
+// editor sets two tiles in from the door (the palette's entry picked by name) is pushed on by the
+// hero, by the rules as in any place.
+#test
+fn test_a_house_alone_is_played_and_edited() {
+  g = town() ?? return;
+  assert(!game::town_only(g, 99, 0.0, 0.0, 0.0, 1.0), "no such house: refused");
+  assert(len(g.fplay.rooms) == 21 + 3, "and the town left as it was");
+  assert(game::town_only(g, 8, 0.0, 0.0, 0.0, 1.0), "house 8 kept alone");
+  assert(len(g.fplay.rooms) == 1 && len(g.field_exits) == 0 && g.on_field, "its one part the only room, no spot that leads off: {len(g.fplay.rooms)} rooms");
+  rm = g.fplay.rooms[0]!;
+  assert(rm.x0 == 46 && rm.y0 == 35 && rm.w == 8 && rm.h == 6 && len(rm.openings) == 1, "the house's own tiles and its door: ({rm.x0}, {rm.y0}) {rm.w} x {rm.h}");
+  o = rm.openings[0]!;
+  assert(gridroom::before(g.fplay.ground, o), "open ground before the door");
+  // the editor: a barrel two tiles in from the door
+  barrel = rules::thing_id(g.kinds, "tar_barrel");
+  game::toggle_editor(g);
+  g.ed.x = o.x - 2 * o.dx;
+  g.ed.y = o.y - 2 * o.dy;
+  g.ed.z = rm.z;
+  game::edit(g, "choose=tar_barrel");
+  game::edit(g, "paint");
+  game::toggle_editor(g);
+  assert(tile_world::top(g.world.w, o.x - 2 * o.dx, o.y - 2 * o.dy, rm.z) == barrel, "the barrel stands in the place as played");
+  // in at the door from the hex before it
+  at = gridroom::outside(rm, o);
+  fieldplay::put_hero(g.fplay, at.0, at.1);
+  g.on_field = true;
+  (wx, wy) = gridroom::way(o.heading);
+  for _ in 0..40 { if g.on_field { _ = game::field_walk(g, 0.0 - wx, 0.0 - wy, 50); } }
+  assert(!g.on_field && g.world.hero_x == o.x && g.world.hero_y == o.y && g.world.hero_z == rm.z, "in at the door, on its tile: ({g.world.hero_x}, {g.world.hero_y}, {g.world.hero_z})");
+  // a step, and the next pushes the barrel on
+  assert(rules::walk(g.world, 0 - o.dx, 0 - o.dy) == rules::Step.Walked, "a step into the house");
+  assert(rules::walk(g.world, 0 - o.dx, 0 - o.dy) == rules::Step.Pushed, "the barrel pushed");
+  assert(tile_world::top(g.world.w, o.x - 3 * o.dx, o.y - 3 * o.dy, rm.z) == barrel && tile_world::top(g.world.w, o.x - 2 * o.dx, o.y - 2 * o.dy, rm.z) != barrel, "a tile on");
+}
