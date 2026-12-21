@@ -77,6 +77,8 @@ use tile_world;
 use rules;
 use motion;
 use hexterrain;
+use levels;
+use editor;
 
 /// A picture spans this much of a face each way, in metres (as the game's 3D view lays them).
 const TILE = 1.5;
@@ -2066,6 +2068,13 @@ fn hero_back(g: game::Game, st: const Playing) {
   g.free_y = 0;
 }
 
+// The place as edited written to `path`, as the game's editor writes a place (game::save, which
+// names the file by the game's own order of levels and not by the place played here).
+fn save_place(g: game::Game, path: text) -> boolean {
+  g.file.adjusted = editor::adjusted(g.ed, g.file);
+  file(path).write(levels::save_with(g.file, g.mats)).ok()
+}
+
 fn main(args: vector<text>) {
   which = (args[0] ?? "8") as integer ?? 8;
   place = args[1] ?? "orbury";
@@ -2169,6 +2178,9 @@ fn main(args: vector<text>) {
     game::toggle_editor(g);
     cursor_home(g, fr, st);
     for word in edits.split(' ') { game::edit(g, word); }
+    // TW_SAVEAS=<file.json>: the place as edited written there (Ctrl+S writes levels/<place>.json)
+    save_to = env_variable("TW_SAVEAS") ?? "";
+    if save_to != "" { println("@saved {save_to}: {save_place(g, save_to)}"); }
     if (env_variable("TW_EDITING") ?? "") != "1" {
       game::toggle_editor(g);
       hero_back(g, st);
@@ -2208,6 +2220,7 @@ fn main(args: vector<text>) {
   was_space = false;
   was_mark = false;
   was_buttons = 0;
+  was_saving = false;
   gclock = 0;
   last = ticks();
   while dev!.poll() {
@@ -2297,8 +2310,16 @@ fn main(args: vector<text>) {
         if space { keys[32] = true; }
         ahead = map_way(fr, fx, fy);
         aside = map_way(fr, fy, 0.0 - fx);
-        // with Ctrl the letters are the editor's own (Ctrl+S saves the place's file)
-        if d.key_down(133) { keys[115] = d.key_down(115); }
+        // Ctrl+S saves the place as edited, to its own file; Ctrl+O (the game's next level) is not for here
+        if d.key_down(133) {
+          keys[111] = false;
+          saving = d.key_down(115);
+          if saving && !was_saving {
+            g.note = if save_place(g, "levels/{place}.json") { "SAVED" } else { "NOT SAVED!" };
+            println("{g.note}: levels/{place}.json");
+          }
+          was_saving = saving;
+        }
         else if fwd { keys[key_way(ahead.0, ahead.1)] = true; }
         else if back { keys[key_way(0 - ahead.0, 0 - ahead.1)] = true; }
         else if right { keys[key_way(aside.0, aside.1)] = true; }

@@ -16,8 +16,8 @@
 # into a thing pushes it, Q takes what is before the hero and puts it down, E swings.  F2 opens
 # the game's editor on the place, seen from behind its cursor: W/A/S/D step the cursor, Q/E turn
 # the eye, Tab walks the palette (1-9 its groups), Space paints, Backspace erases, a
-# click sets the cursor on the tile under the pointer, Ctrl+Z undoes, Ctrl+S saves the place's
-# file; F2 or P plays the place as edited, the hero where it stood.  Space flies (Q/E up and
+# click sets the cursor on the tile under the pointer, Ctrl+Z undoes, Ctrl+S saves the place
+# as edited to levels/<place>.json; F2 or P plays the place as edited, the hero where it stood.  Space flies (Q/E up and
 # down, through walls), Esc ends.  F4 marks the place under the mouse pointer (or the cross in the
 # middle): a red pin there, and a MARK line saying what it is, in the play log
 # (logs/house-<date>.log) and house-marks.txt; F9 echoes the log on the terminal.
