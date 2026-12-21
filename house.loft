@@ -1689,6 +1689,10 @@ struct Frame {
   z0: integer,
   z1: integer,
   parts: vector<Rect>,
+  // how far the map's tiles are moved from where the game has them on the ground, to stand in
+  // the middle of the shell the libraries draw (metres; what the game holds + this is what is seen)
+  dx: float,
+  dy: float,
   // the ground's window of hexes: q0 .. qn, r0 .. rn
   q0: integer,
   r0: integer,
@@ -1713,7 +1717,7 @@ struct Playing {
   kept_cz: integer = 0
 }
 
-fn frame_of(g: game::Game, basement: boolean, storeys: integer) -> Frame {
+fn frame_of(g: game::Game, h: const hexscene::House, basement: boolean, storeys: integer) -> Frame {
   q0 = hex_field::hexset_q0(g.fplay.ground.fixed);
   r0 = hex_field::hexset_r0(g.fplay.ground.fixed);
   body = g.fplay.rooms[0]!;
@@ -1721,7 +1725,27 @@ fn frame_of(g: game::Game, basement: boolean, storeys: integer) -> Frame {
   s = gridroom::way(body.turn + 9);
   parts: vector<Rect> = [];
   for rm in g.fplay.rooms { parts += [Rect { x0: rm.x0, y0: rm.y0, w: rm.w, h: rm.h }]; }
-  Frame { x0: body.x0, y0: body.y0, z: body.z, ox: body.ox, oy: body.oy, ex: e.0, ey: e.1, sx: s.0, sy: s.1,
+  // the shell's middle along the house's own two ways, and the middle of the map's tiles there:
+  // the game sets a house's tiles round the hex its middle is nearest to, the hex town its walls
+  // on the hexes' edges, and the two are not the same place
+  lo_e = 0.0;
+  hi_e = 0.0;
+  lo_s = 0.0;
+  hi_s = 0.0;
+  for i in 0..len(h.xs) {
+    pe = (h.xs[i] ?? 0.0) * e.0 + (h.ys[i] ?? 0.0) * e.1;
+    ps = (h.xs[i] ?? 0.0) * s.0 + (h.ys[i] ?? 0.0) * s.1;
+    if i == 0 || pe < lo_e { lo_e = pe; }
+    if i == 0 || pe > hi_e { hi_e = pe; }
+    if i == 0 || ps < lo_s { lo_s = ps; }
+    if i == 0 || ps > hi_s { hi_s = ps; }
+  }
+  mid = gridroom::tile_centre(body, (body.x0 as float) + ((body.w - 1) as float) * 0.5, (body.y0 as float) + ((body.h - 1) as float) * 0.5);
+  de = (lo_e + hi_e) * 0.5 - (mid.0 * e.0 + mid.1 * e.1);
+  ds = (lo_s + hi_s) * 0.5 - (mid.0 * s.0 + mid.1 * s.1);
+  dx = if len(h.xs) == 0 { 0.0 } else { de * e.0 + ds * s.0 };
+  dy = if len(h.xs) == 0 { 0.0 } else { de * e.1 + ds * s.1 };
+  Frame { x0: body.x0, y0: body.y0, z: body.z, ox: body.ox + dx, oy: body.oy + dy, dx: dx, dy: dy, ex: e.0, ey: e.1, sx: s.0, sy: s.1,
           z0: body.z - (if basement { 1 } else { 0 }), z1: body.z + storeys - 1, parts: parts,
           q0: q0, r0: r0, qn: q0 + hex_field::hexset_w(g.fplay.ground.fixed), rn: r0 + hex_field::hexset_h(g.fplay.ground.fixed) }
 }
@@ -1882,7 +1906,7 @@ fn cards_now(st: Playing, g: const game::Game, gs: scene3d::Scene, b: const Buil
       if t == 0 { continue; }
       c = hexterrain::centre(q, r);
       size = if rules::thing_height(w, t) == 0 { 0.5 * TILE } else { 0.8 * TILE };
-      card_m(out, spic(st, g, gs, theme::thing_sprite(g.look, t)), b, c.0, c.1, feet_at(b, c.0, c.1), size, yaw);
+      card_m(out, spic(st, g, gs, theme::thing_sprite(g.look, t)), b, c.0 + fr.dx, c.1 + fr.dy, feet_at(b, c.0 + fr.dx, c.1 + fr.dy), size, yaw);
     }
   }
   out
@@ -1956,8 +1980,17 @@ fn overlay_now(st: Playing, g: const game::Game, w: integer, h: integer) -> vect
 fn say_game(g: const game::Game, b: const Built, fr: const Frame) {
   w = &g.world;
   held = if w.hero_item == 0 { "nothing" } else { rules::thing_name(g.kinds, w.hero_item) };
-  if g.on_field { println("@hero on the ground at ({g.fplay.x:.2}, {g.fplay.y:.2}) holds {held}"); }
+  println("@fit the map's tiles stand ({fr.dx:.2}, {fr.dy:.2}) from where the game has them, in the middle of the shell");
+  if g.on_field { println("@hero on the ground at ({g.fplay.x + fr.dx:.2}, {g.fplay.y + fr.dy:.2}) holds {held}"); }
   else { println("@hero on tile ({w.hero_x}, {w.hero_y}, {w.hero_z}) holds {held}"); }
+  for rm in g.fplay.rooms {
+    for o in rm.openings {
+      out = gridroom::outside(rm, o);
+      println("@way tile ({o.x}, {o.y}) out ({o.dx}, {o.dy}) onto the ground at ({out.0 + fr.dx:.2}, {out.1 + fr.dy:.2}), hex ({o.q}, {o.r}){if o.low { " low" } else { "" }}{if o.exact { " exact" } else { "" }}");
+    }
+  }
+  c0 = tile_m(fr, fr.x0 as float, fr.y0 as float);
+  println("@frame tile ({fr.x0}, {fr.y0}) at ({c0.0:.2}, {c0.1:.2}), east ({fr.ex:.3}, {fr.ey:.3}), south ({fr.sx:.3}, {fr.sy:.3}), layer {fr.z} at {b.floor:.2}");
   for r in fr.parts {
     for z in fr.z0..=fr.z1 {
       for y in r.y0..r.y0 + r.h {
@@ -2042,9 +2075,10 @@ fn main(args: vector<text>) {
       b = build(s, h, ground_name, true);
     }
   }
-  fr = if playing { frame_of(g, g.file.intent.houses[which]!.basement, storeys) }
-       else { Frame { x0: 0, y0: 0, z: 0, ox: 0.0, oy: 0.0, ex: 1.0, ey: 0.0, sx: 0.0, sy: -1.0, z0: 0, z1: 0, parts: [], q0: 0, r0: 0, qn: 0, rn: 0 } };
+  fr = if playing { frame_of(g, h, g.file.intent.houses[which]!.basement, storeys) }
+       else { Frame { x0: 0, y0: 0, z: 0, ox: 0.0, oy: 0.0, ex: 1.0, ey: 0.0, sx: 0.0, sy: -1.0, z0: 0, z1: 0, parts: [], dx: 0.0, dy: 0.0, q0: 0, r0: 0, qn: 0, rn: 0 } };
   st = Playing {};
+  if playing { fieldplay::put_hero(g.fplay, b.start.0 - fr.dx, b.start.1 - fr.dy); }
   // the window: through Metal on a Mac (TW_GPU=gl for OpenGL), the whole screen with TW_FULL=1
   on_gpu = env_variable("TW_GPU") ?? "";
   table = if gpu_metal::table() != 0 && on_gpu != "gl" { gpu_metal::table() } else { gpu_gl::table() };
@@ -2096,7 +2130,7 @@ fn main(args: vector<text>) {
     flying = ez > feet + EYE + 0.5;
     if playing && !flying {
       // the body stands there: on the ground, facing that way
-      fieldplay::put_hero(g.fplay, x, y);
+      fieldplay::put_hero(g.fplay, x - fr.dx, y - fr.dy);
       g.fplay.face_x = sin(yaw * PI / 180.0);
       g.fplay.face_y = cos(yaw * PI / 180.0);
     }
@@ -2311,8 +2345,8 @@ fn main(args: vector<text>) {
             g.fplay.face_x = fx;
             g.fplay.face_y = fy;
           }
-          x = g.fplay.x;
-          y = g.fplay.y;
+          x = g.fplay.x + fr.dx;
+          y = g.fplay.y + fr.dy;
           yaw = atan2(g.fplay.face_x, g.fplay.face_y) * 180.0 / PI;
           feet = feet_at(b, x, y);
         } else {
