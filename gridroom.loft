@@ -439,8 +439,13 @@ pub fn reached(rm: Room, x: integer, y: integer, z: integer, gx: integer, gy: in
 /// first, then straight on, then the other side, then back.  A maze this answers true for is
 /// walked through without a thought; bridges over other walkways, and paths that hang on no
 /// wall, are what make it answer false (owner, 2026-11-16).
-pub fn one_hand(rm: Room, x: integer, y: integer, z: integer, dx: integer, dy: integer,
+pub fn one_hand(rm: Room, from_x: integer, from_y: integer, from_z: integer, from_dx: integer, from_dy: integer,
                 gx: integer, gy: integer, gz: integer, left: boolean) -> boolean {
+  x = from_x;
+  y = from_y;
+  z = from_z;
+  dx = from_dx;
+  dy = from_dy;
   seen: vector<integer> = [];
   for _n in 0..16 * rm.w * rm.h * 4 {
     if x == gx && y == gy && z == gz { return true; }
@@ -711,8 +716,8 @@ pub fn push_in_room(g: Ground, rm: Room, x: integer, y: integer, dx: integer, dy
 /// between two hexes through to the next full hex, when that is free and no fence stands on the
 /// edge it runs along; else aside into one of the two, the side the place prefers first.  Into a
 /// room only from the hex outside an opening, straight in, onto the opening's tile.
-pub fn push_on_ground(g: Ground, rm: Room, q: integer, r: integer, h: integer) -> Move {
-  h = hex_form::head_norm(h);
+pub fn push_on_ground(g: Ground, rm: Room, q: integer, r: integer, heading: integer) -> Move {
+  h = hex_form::head_norm(heading);
   if hex_field::label_get(g.things, q, r) == 0 { return Move { how: BLOCKED, q: q, r: r }; }
   // in through an opening
   for o in rm.openings {

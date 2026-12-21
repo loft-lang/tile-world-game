@@ -1,5 +1,5 @@
-# hex_edge 0.2.12 — public API surface
-# generated from /Users/Jurjen/.loft/registry/hex_edge-0.2.12
+# hex_edge 0.2.13 — public API surface
+# generated from /home/jurjen/.loft/registry/hex_edge-0.2.13
 # use it with: use hex_edge::*;
 
 ## src/hex_edge.loft
@@ -586,6 +586,13 @@ pub fn frame_way(fr: const Frame, dx: float, dy: float, dz: float) -> (float, fl
 
 // A frame in a frame: at its point (x, y, z), its way (ux, uy) in it — a porch's post in the porch's.
 pub fn frame_in(fr: const Frame, x: float, y: float, z: float, ux: float, uy: float) -> Frame
+
+// @FR-HE-Picture @FR-HE-Bend: a piece moved carries its own picture and its circles with it
+// The faces of `q` from `from` on moved into the frame `fr`, as if drawn in it: their corners, the
+// pictures a piece laid on them (`quads_lay`) and the circles they are drawn for (`quad_bend`).  A
+// thing drawn once round the origin then stands anywhere, turned any way: a vehicle parked beside a
+// house.  A face with no picture of its own keeps the world's (@FR-HE-Picture).
+pub fn quads_place(q: Quads, from: integer, fr: const Frame)
 
 // @FR-HE-Scale: a routine drawing a shape at scale s draws the full-size one's faces times s
 // How small a thing is against the size it is judged by to count as none: a polygon's area against

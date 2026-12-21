@@ -1,5 +1,5 @@
 # audio 0.2.8 — public API surface
-# generated from /Users/Jurjen/.loft/registry/audio-0.2.8
+# generated from /home/jurjen/.loft/registry/audio-0.2.8
 # use it with: use audio::*;
 
 ## src/audio.loft

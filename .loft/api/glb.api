@@ -1,5 +1,5 @@
 # glb 0.1.12 — public API surface
-# generated from /Users/Jurjen/.loft/registry/glb-0.1.12
+# generated from /home/jurjen/.loft/registry/glb-0.1.12
 # use it with: use glb::*;
 
 ## src/glb.loft

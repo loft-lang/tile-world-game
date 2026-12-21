@@ -41,17 +41,17 @@ deps = ["hex_draw", "hex_field", "hex_form"]
 
 [[package]]
 name = "hex_draw"
-version = "0.1.13"
-url = "https://github.com/loft-lang/loft-libs-world/releases/download/hex_draw-v0.1.13/hex_draw-0.1.13.tar.gz"
-sha256 = "90756a32ca7aa61189b0c68b1ffaa697983a7151e2c6d1c868b6b796bbc8669e"
+version = "0.1.14"
+url = "https://github.com/loft-lang/loft-libs-world/releases/download/hex_draw-v0.1.14/hex_draw-0.1.14.tar.gz"
+sha256 = "0e36e96ed3c807e1fef2dac8adc738b21b3748d7de0b4b74fa7786ec2842d982"
 source = "registry"
 deps = ["hex_edge", "hex_field", "hex_form", "hex_grid", "hex_roof", "hex_way"]
 
 [[package]]
 name = "hex_roof"
-version = "0.1.13"
-url = "https://github.com/loft-lang/loft-libs-world/releases/download/hex_roof-v0.1.13/hex_roof-0.1.13.tar.gz"
-sha256 = "2b7aa7598e1a9e11b17aa9ba1e6910d3f984f24772fd388ad3044adbdc904847"
+version = "0.1.14"
+url = "https://github.com/loft-lang/loft-libs-world/releases/download/hex_roof-v0.1.14/hex_roof-0.1.14.tar.gz"
+sha256 = "f2e6c4fb8a61a0de9c40fa97cf26aaeff88836b5d8a75a0d35a6daf2e39f4d00"
 source = "registry"
 deps = ["hex_field", "hex_way"]
 
@@ -65,9 +65,9 @@ deps = ["hex_edge", "hex_field"]
 
 [[package]]
 name = "hex_edge"
-version = "0.2.12"
-url = "https://github.com/loft-lang/loft-libs-world/releases/download/hex_edge-v0.2.12/hex_edge-0.2.12.tar.gz"
-sha256 = "55fb0598fee499d09ec2f51dcb352130e73267f37135a2d9cfef3a4d976cc0bf"
+version = "0.2.13"
+url = "https://github.com/loft-lang/loft-libs-world/releases/download/hex_edge-v0.2.13/hex_edge-0.2.13.tar.gz"
+sha256 = "f8274cbbd31d0b9b857fcfb9d51d51c63dc5479b8579f0e42a001c0e7d95f296"
 source = "registry"
 deps = ["hex_field"]
 

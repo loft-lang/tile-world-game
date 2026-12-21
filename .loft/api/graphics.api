@@ -1,5 +1,5 @@
 # graphics 0.14.6 — public API surface
-# generated from /Users/Jurjen/.loft/registry/graphics-0.14.6
+# generated from /home/jurjen/.loft/registry/graphics-0.14.6
 # use it with: use graphics::*;
 
 ## src/graphics.loft

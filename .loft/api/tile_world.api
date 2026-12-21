@@ -1,5 +1,5 @@
 # tile_world 0.14.3 — public API surface
-# generated from /Users/Jurjen/.loft/registry/tile_world-0.14.3
+# generated from /home/jurjen/.loft/registry/tile_world-0.14.3
 # use it with: use tile_world::*;
 
 ## src/tile_world.loft

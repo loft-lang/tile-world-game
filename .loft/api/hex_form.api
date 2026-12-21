@@ -1,5 +1,5 @@
 # hex_form 0.1.10 — public API surface
-# generated from /Users/Jurjen/.loft/registry/hex_form-0.1.10
+# generated from /home/jurjen/.loft/registry/hex_form-0.1.10
 # use it with: use hex_form::*;
 
 ## src/formtext.loft

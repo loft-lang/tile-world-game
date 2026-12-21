@@ -1,5 +1,5 @@
 # input 0.3.3 — public API surface
-# generated from /Users/Jurjen/.loft/registry/input-0.3.3
+# generated from /home/jurjen/.loft/registry/input-0.3.3
 # use it with: use input::*;
 
 ## src/input.loft
