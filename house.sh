@@ -18,13 +18,16 @@
 # the eye, Tab walks the palette (1-9 its groups), Space paints, Backspace erases, a
 # click sets the cursor on the tile under the pointer, Ctrl+Z undoes, Ctrl+S saves the place
 # as edited to levels/<place>.json; F2 or P plays the place as edited, the hero where it stood.  Space flies (Q/E up and
-# down, through walls), Esc ends.  F4 marks the place under the mouse pointer (or the cross in the
+# down, through walls), Esc ends.  PageDown shows the next house of the place and PageUp the one
+# before, in the same window (in the editor they are its own: a layer up, a layer down); the
+# place is read again from its file, so edits not saved are dropped — the first press says so,
+# the second does it.  F4 marks the place under the mouse pointer (or the cross in the
 # middle): a red pin there, and a MARK line saying what it is, in the play log
 # (logs/house-<date>.log) and house-marks.txt; F9 echoes the log on the terminal.
 #
 # With no hand: TW_EDIT="choose=tar_barrel paint" makes those edits first (the words of
 # game::edit, the cursor on the middle of the house; TW_EDITING=1 stays in the editor),
-# TW_HOLD="w 900,d 400" holds keys one after another, TW_HOUSESHOT=<file.png> writes the frame;
+# TW_HOLD="w 900,d 400" holds keys one after another (152 and 151: PageDown and PageUp), TW_HOUSESHOT=<file.png> writes the frame;
 # the run then says what the game holds of the house (@hero, @thing, @figure, @way, @fit).
 #
 # The libraries are the registry's (loft.toml).  TW_LIBS=<dir> puts a directory of newer copies

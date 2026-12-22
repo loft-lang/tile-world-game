@@ -2084,38 +2084,16 @@ fn main(args: vector<text>) {
     println("{place} has houses 0 .. {len(s.houses) - 1}");
     return;
   }
-  h = s.houses[which]!;
   // the ground the house stands in: "hill" (the default) or "flat"
   ground_name = args[2] ?? "hill";
   // TW_PLAIN=1: the house alone, with the review's own rooms and nothing of the game in it
-  playing = (env_variable("TW_PLAIN") ?? "") == "";
-  storeys = round((h.top - h.floor) / s.storey ?? 1.0) as integer;
-  if playing {
-    // the game: the place as a town on the new rules, without sound unless TW_SOUND=1
-    g.quiet = (env_variable("TW_SOUND") ?? "") != "1";
-    g.town_rules = true;
-    if !game::start_world(g, place) || !game::on_town(g) {
-      println("{place} does not play as a town on the new rules: the house alone (TW_PLAIN=1)");
-      playing = false;
-    }
-  }
-  b = build(s, h, ground_name, !playing);
-  if playing {
-    a0 = b.start.2 * PI / 180.0;
-    if !game::town_only(g, which, b.start.0, b.start.1, sin(a0), cos(a0)) {
-      println("the game has no house {which} in {place}: the house alone (TW_PLAIN=1)");
-      playing = false;
-      b = build(s, h, ground_name, true);
-    }
-  }
-  fr = if playing { frame_of(g, h, g.file.intent.houses[which]!.basement, storeys) }
-       else { Frame { x0: 0, y0: 0, z: 0, ox: 0.0, oy: 0.0, ex: 1.0, ey: 0.0, sx: 0.0, sy: -1.0, z0: 0, z1: 0, parts: [], dx: 0.0, dy: 0.0, q0: 0, r0: 0, qn: 0, rn: 0 } };
-  st = Playing {};
-  if playing { fieldplay::put_hero(g.fplay, b.start.0 - fr.dx, b.start.1 - fr.dy); }
+  plain_asked = (env_variable("TW_PLAIN") ?? "") != "";
+  // the game plays without sound unless TW_SOUND=1
+  g.quiet = (env_variable("TW_SOUND") ?? "") != "1";
   // the window: through Metal on a Mac (TW_GPU=gl for OpenGL), the whole screen with TW_FULL=1
   on_gpu = env_variable("TW_GPU") ?? "";
   table = if gpu_metal::table() != 0 && on_gpu != "gl" { gpu_metal::table() } else { gpu_gl::table() };
-  title = "house {which} of {place}";
+  title = "the houses of {place}";
   dev = if (env_variable("TW_FULL") ?? "") == "1" { gpu::open_fullscreen(table, title) } else { null };
   if !dev { dev = gpu::open(table, 1600, 960, title); }
   if !dev {
@@ -2123,79 +2101,16 @@ fn main(args: vector<text>) {
     return;
   }
   gs = scene3d::new_scene(dev!, gpu::INTO_WINDOW, SKY) ?? return;
-  p = pics(g, gs, storeys);
-  faces: vector<single> = [];
-  ground: vector<single> = [];
-  for i in 0..b.q.qd_n {
-    m = b.q.qd_mat[i] ?? 0;
-    // a roof's faces are drawn from `tex`, their pictures laid as the demo's; their shapes in `q` are to point at
-    if m == M_ROOF || m == M_GABLE_END || m == M_DOOR_GABLE || m == M_CHIMNEY { continue; }
-    // the ground is drawn whole below, its corners lit by its normals; its quads are to point at
-    if m == M_GRASS { continue; }
-    faces_of(faces, b.q, i, b, pic_for(p, m));
-  }
-  ground_faces(ground, b, pic_for(p, M_GRASS));
-  for t in b.tex { tex_faces(faces, t, b, pic_for(p, t.mat)); }
-  gs.set_tile(dev!, 0, ground);
-  gs.set_tile(dev!, 1, faces);
-  println("house {which} of {place}: {b.q.qd_n} quads from hex_edge and hex_roof, {len(b.blocks)} stretches that stop the body");
-  if playing {
-    println("the game plays in it: W/S (or up/down) walk, A/D (or left/right) turn; Q takes and puts down, E swings, walking into a thing pushes it");
-    println("F2 opens the editor (W/A/S/D the cursor, Q/E turn, Tab the palette, Space paints, Backspace erases, a click sets the cursor; F2 or P plays again)");
-    println("Space flies (Q/E up and down), F4 marks, Esc ends");
-  } else {
-    println("W/S (or up/down) walk, A/D (or left/right) turn, as in the game's first-person view; Space flies (Q/E up and down), F4 marks, Esc ends");
-  }
-  // where the eye stands: TW_EYE="x y z yaw" (the plan's metres, as a mark gives them), else at the door
-  x = b.start.0;
-  y = b.start.1;
-  yaw = b.start.2;
-  flying = false;
-  feet = feet_at(b, x, y);
-  ez = feet + EYE;
-  eye_asked = (env_variable("TW_EYE") ?? "").split(' ');
-  if len(eye_asked) >= 4 {
-    x = eye_asked[0] as float ?? x;
-    y = eye_asked[1] as float ?? y;
-    ez = eye_asked[2] as float ?? ez;
-    yaw = eye_asked[3] as float ?? yaw;
-    feet = feet_at(b, x, y);
-    flying = ez > feet + EYE + 0.5;
-    if playing && !flying {
-      // the body stands there: on the ground, facing that way
-      fieldplay::put_hero(g.fplay, x - fr.dx, y - fr.dy);
-      g.fplay.face_x = sin(yaw * PI / 180.0);
-      g.fplay.face_y = cos(yaw * PI / 180.0);
-    }
-  }
-  // TW_EDIT="choose=urn d paint": the editor opened on the house, those edits made (the words of
-  // game::edit), and the place played as edited — a play checked with no hand
-  edits = env_variable("TW_EDIT") ?? "";
-  if playing && edits != "" {
-    st.kept_field = true;
-    st.kept_x = g.fplay.x;
-    st.kept_y = g.fplay.y;
-    game::toggle_editor(g);
-    cursor_home(g, fr, st);
-    for word in edits.split(' ') { game::edit(g, word); }
-    // TW_SAVEAS=<file.json>: the place as edited written there (Ctrl+S writes levels/<place>.json)
-    save_to = env_variable("TW_SAVEAS") ?? "";
-    if save_to != "" { println("@saved {save_to}: {save_place(g, save_to)}"); }
-    if (env_variable("TW_EDITING") ?? "") != "1" {
-      game::toggle_editor(g);
-      hero_back(g, st);
-    }
-  }
+  // the pictures of a house of one storey (wood) and of more (stone), made once for every house shown
+  ps = [pics(g, gs, 1), pics(g, gs, 2)];
+  st = Playing {};
   // the play log, as the game keeps it (playlog.loft): to TW_LOG's file (./house.sh names one in
   // logs/), over the WebSocket to the play server, and to the terminal while F9 has it on
   plog = playlog::open(env_variable("TW_LOG") ?? "", playlog::LOG_URL);
   started = ticks() / 1000;
-  playlog::write(plog, "clock 0  start: house {which} of {place}, eye at ({x:.2}, {y:.2}, {ez:.2}) yaw {yaw:.0}");
-  // the cross in the middle, and the pins of the marks set
+  // the cross in the middle
   ow = dev!.width() / OVER;
   oh = dev!.height() / OVER;
-  gs.set_overlay(dev!, cross(ow, oh), ow, oh, OVER);
-  pins = hex_edge::quads_new();
   shot = env_variable("TW_HOUSESHOT") ?? "";
   // TW_MARKAT="px py": F4 at that window pixel once the hold below is over (a mark checked with no hand)
   mark_at = (env_variable("TW_MARKAT") ?? "").split(' ');
@@ -2221,267 +2136,396 @@ fn main(args: vector<text>) {
   was_mark = false;
   was_buttons = 0;
   was_saving = false;
-  gclock = 0;
-  last = ticks();
-  while dev!.poll() {
-    now = ticks();
-    dt = ((now - last) as float) / 1000000.0 ?? 0.0;
-    if dt > 0.1 { dt = 0.1; }
-    if holding { dt = 1.0 / 60.0; }
-    last = now;
-    d = &dev!;
-    clock = ticks() / 1000 - started;
-    if playlog::keys(plog, clock, d.keys(), K_LOG) {
-      plog.console = !plog.console;
-      playlog::write(plog, "clock {clock}  console log {if plog.console { "on" } else { "off" }}");
-    }
-    playlog::send(plog);
-    if d.key_down(27) {
-      playlog::write(plog, "clock {clock}  quit");
-      playlog::send(plog);
-      ended = true;
-      break;
-    }
-    hold_key = "";
-    for i in 0..len(hold_keys) {
-      if hold_key == "" && frames < (hold_ends[i] ?? 0) { hold_key = hold_keys[i] ?? ""; }
-    }
-    // the game's first-person keys: forward and back walk the way the eye looks, left and right turn it
-    fwd = d.key_down(119) || d.key_down(128) || hold_key == "w";
-    back = d.key_down(115) || d.key_down(129) || hold_key == "s";
-    left = d.key_down(97) || d.key_down(130) || hold_key == "a";
-    right = d.key_down(100) || d.key_down(131) || hold_key == "d";
-    key_q = d.key_down(113) || hold_key == "q";
-    key_e = d.key_down(101) || hold_key == "e";
-    editing = playing && g.editing;
-    turn = (if right { 1.0 } else { 0.0 }) - (if left { 1.0 } else { 0.0 });
-    // editing, A and D step the cursor: Q and E turn the eye
-    if editing { turn = (if key_e { 1.0 } else { 0.0 }) - (if key_q { 1.0 } else { 0.0 }); }
-    // the body out on the ground is turned by the game (as its first-person view has it)
-    if !playing || editing || flying || !g.on_field { yaw += TURN * dt * turn; }
-    while yaw > 180.0 { yaw -= 360.0; }
-    while yaw < -180.0 { yaw += 360.0; }
-    space = d.key_down(32) || hold_key == "32";
-    if space && !was_space && !editing { flying = !flying; }
-    was_space = space;
-    fx = sin(yaw * PI / 180.0);
-    fy = cos(yaw * PI / 180.0);
-    go = if fwd { 1.0 } else if back { -1.0 } else { 0.0 };
-    step = WALK * dt;
-    nx = x + fx * go * step;
-    ny = y + fy * go * step;
-    if flying {
-      x = nx;
-      y = ny;
-      if key_q { ez += WALK * 0.3 * dt; }
-      if key_e { ez -= WALK * 0.3 * dt; }
-    } else if !playing {
-      // the walk swept in steps shorter than SUB, the body pushed out of every wall after each:
-      // at the game's pace a frame's move is longer than the body is wide, and a wall would be
-      // stepped through between two looks at it
-      nsub = ceil((step * (if go < 0.0 { 0.0 - go } else { go })) / SUB ?? 0.0) as integer;
-      for _ in 0..nsub {
-        tx = x + fx * go * step / (nsub as float) ?? 0.0;
-        ty = y + fy * go * step / (nsub as float) ?? 0.0;
-        fe = feet_at(b, tx, ty);
-        if fe - feet > STEP_UP { break; }
-        (x, y) = push_out(b, tx, ty, fe);
-        feet = feet_at(b, x, y);
-      }
-      ez = feet + EYE;
-    }
-    // the eye, and what it looks at (level, unless the editor's cursor is looked down on)
-    eye = (x, y, ez);
-    look = (x + fx, y + fy, ez);
+  // PageDown and PageUp show the next house of the place and the one before, in this window;
+  // in the editor they are its own (a layer up, a layer down)
+  was_turn = false;
+  first = true;
+  next = which;
+  while next >= 0 {
+    which = next;
+    next = -1;
+    h = s.houses[which]!;
+    playing = !plain_asked;
+    storeys = round((h.top - h.floor) / s.storey ?? 1.0) as integer;
     if playing {
-      // the keys as the game reads them: its own walking keys are steered here, as its
-      // first-person view steers them (render3d::steer); F3 and F4 are this view's, R and B would
-      // take the hero to the town's start
-      keys: vector<boolean> = [];
-      for k in d.keys() { keys += [k]; }
-      while len(keys) < 256 { keys += [false]; }
-      for k in [119, 97, 115, 100, 128, 129, 130, 131, 137, 138, 114, 98] { keys[k] = false; }
-      code = hold_key as integer ?? -1;
-      if code >= 0 && code < 256 && code != 32 { keys[code] = true; }
-      if editing {
-        // the cursor steps the way the eye looks: forward, back, and to either side
-        keys[113] = false;
-        keys[101] = false;
-        if space { keys[32] = true; }
-        ahead = map_way(fr, fx, fy);
-        aside = map_way(fr, fy, 0.0 - fx);
-        // Ctrl+S saves the place as edited, to its own file; Ctrl+O (the game's next level) is not for here
-        if d.key_down(133) {
-          keys[111] = false;
-          saving = d.key_down(115);
-          if saving && !was_saving {
-            g.note = if save_place(g, "levels/{place}.json") { "SAVED" } else { "NOT SAVED!" };
-            println("{g.note}: levels/{place}.json");
-          }
-          was_saving = saving;
-        }
-        else if fwd { keys[key_way(ahead.0, ahead.1)] = true; }
-        else if back { keys[key_way(0 - ahead.0, 0 - ahead.1)] = true; }
-        else if right { keys[key_way(aside.0, aside.1)] = true; }
-        else if left { keys[key_way(0 - aside.0, 0 - aside.1)] = true; }
-      } else {
-        keys[32] = false;
-        if hold_key == "q" { keys[113] = true; }
-        if hold_key == "e" { keys[101] = true; }
-        walk = if flying { 0.0 } else { go };
-        if flying {
-          keys[113] = false;
-          keys[101] = false;
-        }
-        if g.on_field {
-          g.field_first = true;
-          g.field_turn = if flying { 0 } else { turn as integer };
-          g.field_go = walk as integer;
-        } else {
-          // on the house's tiles the body roams free between them: the way the eye looks, on the map
-          g.free = true;
-          g.free_first = true;
-          g.free_dx = walk * (fx * fr.ex + fy * fr.ey);
-          g.free_dy = walk * (fx * fr.sx + fy * fr.sy);
-          face = map_way(fr, fx, fy);
-          g.world.face_x = face.0;
-          g.world.face_y = face.1;
-        }
-        // where the hero is, should the editor open on this frame
-        st.kept_field = g.on_field;
-        st.kept_x = g.fplay.x;
-        st.kept_y = g.fplay.y;
-        st.kept_cx = g.world.hero_x;
-        st.kept_cy = g.world.hero_y;
-        st.kept_cz = g.world.hero_z;
+      // the game: the place as a town on the new rules, read again from its file for every house
+      g.town_rules = true;
+      if !game::start_world(g, place) || !game::on_town(g) {
+        println("{place} does not play as a town on the new rules: the house alone (TW_PLAIN=1)");
+        playing = false;
       }
-      btn = d.buttons();
-      g.keys.input_tick_from_state(keys, d.pointer_x() as float, d.pointer_y() as float, btn, 0);
-      ms = round(dt * 1000.0) as integer;
-      gclock += ms;
-      was_field = g.on_field;
-      _ = game::update(g, ms, gclock);
-      if g.place != place {
-        println("the hero left {place} for {g.place}: the review is of this house only");
+    }
+    b = build(s, h, ground_name, !playing);
+    if playing {
+      a0 = b.start.2 * PI / 180.0;
+      if !game::town_only(g, which, b.start.0, b.start.1, sin(a0), cos(a0)) {
+        println("the game has no house {which} in {place}: the house alone (TW_PLAIN=1)");
+        playing = false;
+        b = build(s, h, ground_name, true);
+      }
+    }
+    fr = if playing { frame_of(g, h, g.file.intent.houses[which]!.basement, storeys) }
+         else { Frame { x0: 0, y0: 0, z: 0, ox: 0.0, oy: 0.0, ex: 1.0, ey: 0.0, sx: 0.0, sy: -1.0, z0: 0, z1: 0, parts: [], dx: 0.0, dy: 0.0, q0: 0, r0: 0, qn: 0, rn: 0 } };
+    if playing { fieldplay::put_hero(g.fplay, b.start.0 - fr.dx, b.start.1 - fr.dy); }
+    st.built = -1;
+    st.kept_field = true;
+    if !first { for k in 2..5 { gs.drop_tile(k); } }
+    p = ps[if storeys > 1 { 1 } else { 0 }]!;
+    faces: vector<single> = [];
+    ground: vector<single> = [];
+    for i in 0..b.q.qd_n {
+      m = b.q.qd_mat[i] ?? 0;
+      // a roof's faces are drawn from `tex`, their pictures laid as the demo's; their shapes in `q` are to point at
+      if m == M_ROOF || m == M_GABLE_END || m == M_DOOR_GABLE || m == M_CHIMNEY { continue; }
+      // the ground is drawn whole below, its corners lit by its normals; its quads are to point at
+      if m == M_GRASS { continue; }
+      faces_of(faces, b.q, i, b, pic_for(p, m));
+    }
+    ground_faces(ground, b, pic_for(p, M_GRASS));
+    for t in b.tex { tex_faces(faces, t, b, pic_for(p, t.mat)); }
+    gs.set_tile(dev!, 0, ground);
+    gs.set_tile(dev!, 1, faces);
+    println("house {which} of {place}: {b.q.qd_n} quads from hex_edge and hex_roof, {len(b.blocks)} stretches that stop the body");
+    if playing {
+      println("the game plays in it: W/S (or up/down) walk, A/D (or left/right) turn; Q takes and puts down, E swings, walking into a thing pushes it");
+      println("F2 opens the editor (W/A/S/D the cursor, Q/E turn, Tab the palette, Space paints, Backspace erases, a click sets the cursor; F2 or P plays again)");
+      println("Space flies (Q/E up and down), F4 marks, PageDown/PageUp the next house and the one before, Esc ends");
+    } else {
+      println("W/S (or up/down) walk, A/D (or left/right) turn, as in the game's first-person view; Space flies (Q/E up and down), F4 marks, PageDown/PageUp the next house and the one before, Esc ends");
+    }
+    // where the eye stands: TW_EYE="x y z yaw" (the plan's metres, as a mark gives them), else at the door
+    x = b.start.0;
+    y = b.start.1;
+    yaw = b.start.2;
+    flying = false;
+    feet = feet_at(b, x, y);
+    ez = feet + EYE;
+    eye_asked = (if first { env_variable("TW_EYE") ?? "" } else { "" }).split(' ');
+    if len(eye_asked) >= 4 {
+      x = eye_asked[0] as float ?? x;
+      y = eye_asked[1] as float ?? y;
+      ez = eye_asked[2] as float ?? ez;
+      yaw = eye_asked[3] as float ?? yaw;
+      feet = feet_at(b, x, y);
+      flying = ez > feet + EYE + 0.5;
+      if playing && !flying {
+        // the body stands there: on the ground, facing that way
+        fieldplay::put_hero(g.fplay, x - fr.dx, y - fr.dy);
+        g.fplay.face_x = sin(yaw * PI / 180.0);
+        g.fplay.face_y = cos(yaw * PI / 180.0);
+      }
+    }
+    // TW_EDIT="choose=urn d paint": the editor opened on the house, those edits made (the words of
+    // game::edit), and the place played as edited — a play checked with no hand
+    edits = if first { env_variable("TW_EDIT") ?? "" } else { "" };
+    if playing && edits != "" {
+      st.kept_field = true;
+      st.kept_x = g.fplay.x;
+      st.kept_y = g.fplay.y;
+      game::toggle_editor(g);
+      cursor_home(g, fr, st);
+      for word in edits.split(' ') { game::edit(g, word); }
+      // TW_SAVEAS=<file.json>: the place as edited written there (Ctrl+S writes levels/<place>.json)
+      save_to = env_variable("TW_SAVEAS") ?? "";
+      if save_to != "" { println("@saved {save_to}: {save_place(g, save_to)}"); }
+      if (env_variable("TW_EDITING") ?? "") != "1" {
+        game::toggle_editor(g);
+        hero_back(g, st);
+      }
+    }
+    playlog::write(plog, "clock {ticks() / 1000 - started}  start: house {which} of {place}, eye at ({x:.2}, {y:.2}, {ez:.2}) yaw {yaw:.0}");
+    gs.set_overlay(dev!, cross(ow, oh), ow, oh, OVER);
+    // the pins of the marks set
+    pins = hex_edge::quads_new();
+    // edits not saved yet: the house is not left for another before a second press
+    dirty = edits != "";
+    warned = false;
+    seen = if playing { tile_world::changes(g.world.w) } else { 0 };
+    gclock = 0;
+    last = ticks();
+    while dev!.poll() {
+      now = ticks();
+      dt = ((now - last) as float) / 1000000.0 ?? 0.0;
+      if dt > 0.1 { dt = 0.1; }
+      if holding { dt = 1.0 / 60.0; }
+      last = now;
+      d = &dev!;
+      clock = ticks() / 1000 - started;
+      if playlog::keys(plog, clock, d.keys(), K_LOG) {
+        plog.console = !plog.console;
+        playlog::write(plog, "clock {clock}  console log {if plog.console { "on" } else { "off" }}");
+      }
+      playlog::send(plog);
+      if d.key_down(27) {
+        playlog::write(plog, "clock {clock}  quit");
+        playlog::send(plog);
+        ended = true;
         break;
       }
-      if g.editing && !editing { cursor_home(g, fr, st); }
-      if !g.editing && editing { hero_back(g, st); }
-      editing = g.editing;
-      if editing {
-        // the place as edited, the hero standing as the editor's cursor
-        game::edit_scene(g);
-        c = tile_m(fr, g.ed.x as float, g.ed.y as float);
-        cz = layer_m(b, fr, g.ed.z as float);
-        eye = (c.0 - fx * 2.4, c.1 - fy * 2.4, cz + 2.3);
-        look = (c.0, c.1, cz + 0.4);
-        // a click sets the cursor on the tile under the pointer, on the cursor's layer
-        if (btn & 1) != 0 || (was_buttons & 1) != 0 {
-          dir = ray_from(eye, look, d.pointer_x(), d.pointer_y(), d.width(), d.height());
-          if dir.2 < -0.001 {
-            k = (cz - eye.2) / dir.2 ?? 0.0;
-            at = tile_under(fr, eye.0 + dir.0 * k, eye.1 + dir.1 * k);
-            _ = game::editor_cell_pointer(g, at.0, at.1, (btn & 1) != 0, (was_buttons & 1) != 0);
-            game::edit_scene(g);
-          }
-        }
-      } else if !flying {
-        if g.on_field {
-          // out on the ground the body is where the game has it, facing as the game turned it
-          if !was_field {
-            g.fplay.face_x = fx;
-            g.fplay.face_y = fy;
-          }
-          x = g.fplay.x + fr.dx;
-          y = g.fplay.y + fr.dy;
-          yaw = atan2(g.fplay.face_x, g.fplay.face_y) * 180.0 / PI;
-          feet = feet_at(b, x, y);
+      hold_key = "";
+      for i in 0..len(hold_keys) {
+        if hold_key == "" && frames < (hold_ends[i] ?? 0) { hold_key = hold_keys[i] ?? ""; }
+      }
+      turn_house = (if d.key_down(152) || hold_key == "152" { 1 } else { 0 }) - (if d.key_down(151) || hold_key == "151" { 1 } else { 0 });
+      if turn_house != 0 && !was_turn && !(playing && g.editing) {
+        if dirty && !warned {
+          warned = true;
+          g.note = "NOT SAVED! AGAIN DROPS IT";
+          println("house {which} of {place} is edited and not saved (Ctrl+S in the editor): the key again drops the edits");
         } else {
-          // in the house: on its tile, between the tiles as far as it roamed, a step as far as it is taken
-          w = &g.world;
-          pose = motion::fine_pose(g.motion, w.face_x, w.face_y, w.now);
-          ts = g.look.tile_size as float;
-          body = tile_m(fr, (w.hero_x as float) + (pose.x / ts ?? 0.0) + (g.free_x as float) / 256.0,
-                        (w.hero_y as float) + (pose.y / ts ?? 0.0) + (g.free_y as float) / 256.0);
-          x = body.0;
-          y = body.1;
-          feet = layer_m(b, fr, (w.hero_z as float) + faces3d::STEP * (w.hero_h as float));
+          next = (which + turn_house + len(s.houses)) % len(s.houses);
+          playlog::write(plog, "clock {clock}  house {next} of {place}");
+          was_turn = true;
+          break;
+        }
+      }
+      was_turn = turn_house != 0;
+      // the game's first-person keys: forward and back walk the way the eye looks, left and right turn it
+      fwd = d.key_down(119) || d.key_down(128) || hold_key == "w";
+      back = d.key_down(115) || d.key_down(129) || hold_key == "s";
+      left = d.key_down(97) || d.key_down(130) || hold_key == "a";
+      right = d.key_down(100) || d.key_down(131) || hold_key == "d";
+      key_q = d.key_down(113) || hold_key == "q";
+      key_e = d.key_down(101) || hold_key == "e";
+      editing = playing && g.editing;
+      turn = (if right { 1.0 } else { 0.0 }) - (if left { 1.0 } else { 0.0 });
+      // editing, A and D step the cursor: Q and E turn the eye
+      if editing { turn = (if key_e { 1.0 } else { 0.0 }) - (if key_q { 1.0 } else { 0.0 }); }
+      // the body out on the ground is turned by the game (as its first-person view has it)
+      if !playing || editing || flying || !g.on_field { yaw += TURN * dt * turn; }
+      while yaw > 180.0 { yaw -= 360.0; }
+      while yaw < -180.0 { yaw += 360.0; }
+      space = d.key_down(32) || hold_key == "32";
+      if space && !was_space && !editing { flying = !flying; }
+      was_space = space;
+      fx = sin(yaw * PI / 180.0);
+      fy = cos(yaw * PI / 180.0);
+      go = if fwd { 1.0 } else if back { -1.0 } else { 0.0 };
+      step = WALK * dt;
+      nx = x + fx * go * step;
+      ny = y + fy * go * step;
+      if flying {
+        x = nx;
+        y = ny;
+        if key_q { ez += WALK * 0.3 * dt; }
+        if key_e { ez -= WALK * 0.3 * dt; }
+      } else if !playing {
+        // the walk swept in steps shorter than SUB, the body pushed out of every wall after each:
+        // at the game's pace a frame's move is longer than the body is wide, and a wall would be
+        // stepped through between two looks at it
+        nsub = ceil((step * (if go < 0.0 { 0.0 - go } else { go })) / SUB ?? 0.0) as integer;
+        for _ in 0..nsub {
+          tx = x + fx * go * step / (nsub as float) ?? 0.0;
+          ty = y + fy * go * step / (nsub as float) ?? 0.0;
+          fe = feet_at(b, tx, ty);
+          if fe - feet > STEP_UP { break; }
+          (x, y) = push_out(b, tx, ty, fe);
+          feet = feet_at(b, x, y);
         }
         ez = feet + EYE;
-        fx = sin(yaw * PI / 180.0);
-        fy = cos(yaw * PI / 180.0);
-        eye = (x, y, ez);
-        look = (x + fx, y + fy, ez);
       }
-      was_buttons = btn;
-      // the inside, built again when the map changed (a door opened, an edit); the cards every frame
-      key = tile_world::changes(g.world.w) * 2 + (if editing { 1 } else { 0 });
-      if key != st.built {
-        st.built = key;
-        inner = inside_faces(st, g, gs, b, fr);
-        if len(inner) > 0 { gs.set_tile(d, 3, inner); } else { gs.drop_tile(3); }
-      }
-      cards = cards_now(st, g, gs, b, fr, yaw, ms);
-      if editing {
-        // the cursor: a pin on each corner of its tile
-        cur = hex_edge::quads_new();
-        for k in 0..4 {
-          cn = tile_m(fr, (g.ed.x as float) + (if k % 2 == 0 { -0.5 } else { 0.5 }), (g.ed.y as float) + (if k < 2 { -0.5 } else { 0.5 }));
-          pin(cur, cn.0, cn.1, layer_m(b, fr, g.ed.z as float) + 0.08);
+      // the eye, and what it looks at (level, unless the editor's cursor is looked down on)
+      eye = (x, y, ez);
+      look = (x + fx, y + fy, ez);
+      if playing {
+        // the keys as the game reads them: its own walking keys are steered here, as its
+        // first-person view steers them (render3d::steer); F3 and F4 are this view's, R and B would
+        // take the hero to the town's start
+        keys: vector<boolean> = [];
+        for k in d.keys() { keys += [k]; }
+        while len(keys) < 256 { keys += [false]; }
+        for k in [119, 97, 115, 100, 128, 129, 130, 131, 137, 138, 114, 98] { keys[k] = false; }
+        if !editing {
+          keys[151] = false;
+          keys[152] = false;
         }
-        for i in 0..cur.qd_n { faces_of(cards, cur, i, b, p.pin); }
+        code = hold_key as integer ?? -1;
+        if code >= 0 && code < 256 && code != 32 { keys[code] = true; }
+        if editing {
+          // the cursor steps the way the eye looks: forward, back, and to either side
+          keys[113] = false;
+          keys[101] = false;
+          if space { keys[32] = true; }
+          ahead = map_way(fr, fx, fy);
+          aside = map_way(fr, fy, 0.0 - fx);
+          // Ctrl+S saves the place as edited, to its own file; Ctrl+O (the game's next level) is not for here
+          if d.key_down(133) {
+            keys[111] = false;
+            saving = d.key_down(115);
+            if saving && !was_saving {
+              saved = save_place(g, "levels/{place}.json");
+              g.note = if saved { "SAVED" } else { "NOT SAVED!" };
+              if saved { dirty = false; }
+              println("{g.note}: levels/{place}.json");
+            }
+            was_saving = saving;
+          }
+          else if fwd { keys[key_way(ahead.0, ahead.1)] = true; }
+          else if back { keys[key_way(0 - ahead.0, 0 - ahead.1)] = true; }
+          else if right { keys[key_way(aside.0, aside.1)] = true; }
+          else if left { keys[key_way(0 - aside.0, 0 - aside.1)] = true; }
+        } else {
+          keys[32] = false;
+          if hold_key == "q" { keys[113] = true; }
+          if hold_key == "e" { keys[101] = true; }
+          walk = if flying { 0.0 } else { go };
+          if flying {
+            keys[113] = false;
+            keys[101] = false;
+          }
+          if g.on_field {
+            g.field_first = true;
+            g.field_turn = if flying { 0 } else { turn as integer };
+            g.field_go = walk as integer;
+          } else {
+            // on the house's tiles the body roams free between them: the way the eye looks, on the map
+            g.free = true;
+            g.free_first = true;
+            g.free_dx = walk * (fx * fr.ex + fy * fr.ey);
+            g.free_dy = walk * (fx * fr.sx + fy * fr.sy);
+            face = map_way(fr, fx, fy);
+            g.world.face_x = face.0;
+            g.world.face_y = face.1;
+          }
+          // where the hero is, should the editor open on this frame
+          st.kept_field = g.on_field;
+          st.kept_x = g.fplay.x;
+          st.kept_y = g.fplay.y;
+          st.kept_cx = g.world.hero_x;
+          st.kept_cy = g.world.hero_y;
+          st.kept_cz = g.world.hero_z;
+        }
+        btn = d.buttons();
+        g.keys.input_tick_from_state(keys, d.pointer_x() as float, d.pointer_y() as float, btn, 0);
+        ms = round(dt * 1000.0) as integer;
+        gclock += ms;
+        was_field = g.on_field;
+        _ = game::update(g, ms, gclock);
+        if g.place != place {
+          println("the hero left {place} for {g.place}: the review is of this house only");
+          break;
+        }
+        if g.editing && !editing { cursor_home(g, fr, st); }
+        if !g.editing && editing { hero_back(g, st); }
+        editing = g.editing;
+        if editing {
+          // the place as edited, the hero standing as the editor's cursor
+          game::edit_scene(g);
+          c = tile_m(fr, g.ed.x as float, g.ed.y as float);
+          cz = layer_m(b, fr, g.ed.z as float);
+          eye = (c.0 - fx * 2.4, c.1 - fy * 2.4, cz + 2.3);
+          look = (c.0, c.1, cz + 0.4);
+          // a click sets the cursor on the tile under the pointer, on the cursor's layer
+          if (btn & 1) != 0 || (was_buttons & 1) != 0 {
+            dir = ray_from(eye, look, d.pointer_x(), d.pointer_y(), d.width(), d.height());
+            if dir.2 < -0.001 {
+              k = (cz - eye.2) / dir.2 ?? 0.0;
+              at = tile_under(fr, eye.0 + dir.0 * k, eye.1 + dir.1 * k);
+              _ = game::editor_cell_pointer(g, at.0, at.1, (btn & 1) != 0, (was_buttons & 1) != 0);
+              game::edit_scene(g);
+            }
+          }
+        } else if !flying {
+          if g.on_field {
+            // out on the ground the body is where the game has it, facing as the game turned it
+            if !was_field {
+              g.fplay.face_x = fx;
+              g.fplay.face_y = fy;
+            }
+            x = g.fplay.x + fr.dx;
+            y = g.fplay.y + fr.dy;
+            yaw = atan2(g.fplay.face_x, g.fplay.face_y) * 180.0 / PI;
+            feet = feet_at(b, x, y);
+          } else {
+            // in the house: on its tile, between the tiles as far as it roamed, a step as far as it is taken
+            w = &g.world;
+            pose = motion::fine_pose(g.motion, w.face_x, w.face_y, w.now);
+            ts = g.look.tile_size as float;
+            body = tile_m(fr, (w.hero_x as float) + (pose.x / ts ?? 0.0) + (g.free_x as float) / 256.0,
+                          (w.hero_y as float) + (pose.y / ts ?? 0.0) + (g.free_y as float) / 256.0);
+            x = body.0;
+            y = body.1;
+            feet = layer_m(b, fr, (w.hero_z as float) + faces3d::STEP * (w.hero_h as float));
+          }
+          ez = feet + EYE;
+          fx = sin(yaw * PI / 180.0);
+          fy = cos(yaw * PI / 180.0);
+          eye = (x, y, ez);
+          look = (x + fx, y + fy, ez);
+        }
+        was_buttons = btn;
+        // the inside, built again when the map changed (a door opened, an edit); the cards every frame
+        if editing && tile_world::changes(g.world.w) != seen { dirty = true; }
+        seen = tile_world::changes(g.world.w);
+        key = tile_world::changes(g.world.w) * 2 + (if editing { 1 } else { 0 });
+        if key != st.built {
+          st.built = key;
+          inner = inside_faces(st, g, gs, b, fr);
+          if len(inner) > 0 { gs.set_tile(d, 3, inner); } else { gs.drop_tile(3); }
+        }
+        cards = cards_now(st, g, gs, b, fr, yaw, ms);
+        if editing {
+          // the cursor: a pin on each corner of its tile
+          cur = hex_edge::quads_new();
+          for k in 0..4 {
+            cn = tile_m(fr, (g.ed.x as float) + (if k % 2 == 0 { -0.5 } else { 0.5 }), (g.ed.y as float) + (if k < 2 { -0.5 } else { 0.5 }));
+            pin(cur, cn.0, cn.1, layer_m(b, fr, g.ed.z as float) + 0.08);
+          }
+          for i in 0..cur.qd_n { faces_of(cards, cur, i, b, p.pin); }
+        }
+        if len(cards) > 0 { gs.set_tile(d, 4, cards); } else { gs.drop_tile(4); }
+        if frames % 6 == 0 { gs.set_overlay(d, overlay_now(st, g, ow, oh), ow, oh, OVER); }
       }
-      if len(cards) > 0 { gs.set_tile(d, 4, cards); } else { gs.drop_tile(4); }
-      if frames % 6 == 0 { gs.set_overlay(d, overlay_now(st, g, ow, oh), ow, oh, OVER); }
-    }
-    scripted = holding && frames + 1 >= hold_frames && len(mark_at) == 2;
-    mark = d.key_down(K_MARK) || scripted;
-    if mark && !was_mark && !editing {
-      marks += 1;
-      // where it points: the pointer where it is in the window, else the cross in the middle
-      mpx = if scripted { mark_at[0] as integer ?? 0 } else { d.pointer_x() };
-      mpy = if scripted { mark_at[1] as integer ?? 0 } else { d.pointer_y() };
-      if mpx < 0 || mpy < 0 || mpx >= d.width() || mpy >= d.height() {
-        mpx = d.width() / 2;
-        mpy = d.height() / 2;
+      scripted = holding && frames + 1 >= hold_frames && len(mark_at) == 2;
+      mark = d.key_down(K_MARK) || scripted;
+      if mark && !was_mark && !editing {
+        marks += 1;
+        // where it points: the pointer where it is in the window, else the cross in the middle
+        mpx = if scripted { mark_at[0] as integer ?? 0 } else { d.pointer_x() };
+        mpy = if scripted { mark_at[1] as integer ?? 0 } else { d.pointer_y() };
+        if mpx < 0 || mpy < 0 || mpx >= d.width() || mpy >= d.height() {
+          mpx = d.width() / 2;
+          mpy = d.height() / 2;
+        }
+        dir = ray(yaw, mpx, mpy, d.width(), d.height());
+        hit = pick(b.q, (x, y, ez), dir);
+        on = "nothing";
+        if hit.0 >= 0 {
+          hx = x + dir.0 * hit.1;
+          hy = y + dir.1 * hit.1;
+          hz = ez + dir.2 * hit.1;
+          on = "{what(b.q.qd_mat[hit.0] ?? 0, b.q.qd_part[hit.0] ?? 0)} at ({hx:.2}, {hy:.2}, {hz:.2}), {hit.1:.2} m off";
+          pin(pins, hx - dir.0 * 0.05, hy - dir.1 * 0.05, hz - dir.2 * 0.05);
+          pf: vector<single> = [];
+          for i in 0..pins.qd_n { faces_of(pf, pins, i, b, p.pin); }
+          gs.set_tile(d, 2, pf);
+        }
+        line = "MARK {marks}  house {which} of {place}  {on}  eye ({x:.2}, {y:.2}, {ez:.2}) yaw {yaw:.0}  TW_EYE=\"{x:.2} {y:.2} {ez:.2} {yaw:.0}\"";
+        println(line);
+        playlog::write(plog, "clock {clock}  {line}");
+        // added to what the file holds, so every mark of every run is kept
+        before = file("house-marks.txt").content() ?? "";
+        _ = file("house-marks.txt").write("{before}{line}\n");
       }
-      dir = ray(yaw, mpx, mpy, d.width(), d.height());
-      hit = pick(b.q, (x, y, ez), dir);
-      on = "nothing";
-      if hit.0 >= 0 {
-        hx = x + dir.0 * hit.1;
-        hy = y + dir.1 * hit.1;
-        hz = ez + dir.2 * hit.1;
-        on = "{what(b.q.qd_mat[hit.0] ?? 0, b.q.qd_part[hit.0] ?? 0)} at ({hx:.2}, {hy:.2}, {hz:.2}), {hit.1:.2} m off";
-        pin(pins, hx - dir.0 * 0.05, hy - dir.1 * 0.05, hz - dir.2 * 0.05);
-        pf: vector<single> = [];
-        for i in 0..pins.qd_n { faces_of(pf, pins, i, b, p.pin); }
-        gs.set_tile(d, 2, pf);
+      was_mark = mark;
+      // the eye level, as the game's first-person view holds it
+      gs.free_camera((eye.0 - b.cx, eye.2 - b.ground, b.cy - eye.1), (look.0 - b.cx, look.2 - b.ground, b.cy - look.1), FIELD);
+      gs.draw(d);
+      frames += 1;
+      if holding && frames >= hold_frames {
+        println("@walk {x:.2} {y:.2} feet {feet:.2} yaw {yaw:.0}");
+        if playing { say_game(g, b, fr); }
+        if shot != "" { println("@houseshot {shot}: written {save_frame(d, shot)}"); }
+        break;
       }
-      line = "MARK {marks}  house {which} of {place}  {on}  eye ({x:.2}, {y:.2}, {ez:.2}) yaw {yaw:.0}  TW_EYE=\"{x:.2} {y:.2} {ez:.2} {yaw:.0}\"";
-      println(line);
-      playlog::write(plog, "clock {clock}  {line}");
-      // added to what the file holds, so every mark of every run is kept
-      before = file("house-marks.txt").content() ?? "";
-      _ = file("house-marks.txt").write("{before}{line}\n");
+      if shot != "" && !holding && frames == 20 {
+        if playing { say_game(g, b, fr); }
+        println("@houseshot {shot}: written {save_frame(d, shot)}");
+        break;
+      }
+      d.present();
     }
-    was_mark = mark;
-    // the eye level, as the game's first-person view holds it
-    gs.free_camera((eye.0 - b.cx, eye.2 - b.ground, b.cy - eye.1), (look.0 - b.cx, look.2 - b.ground, b.cy - look.1), FIELD);
-    gs.draw(d);
-    frames += 1;
-    if holding && frames >= hold_frames {
-      println("@walk {x:.2} {y:.2} feet {feet:.2} yaw {yaw:.0}");
-      if playing { say_game(g, b, fr); }
-      if shot != "" { println("@houseshot {shot}: written {save_frame(d, shot)}"); }
-      break;
-    }
-    if shot != "" && !holding && frames == 20 {
-      if playing { say_game(g, b, fr); }
-      println("@houseshot {shot}: written {save_frame(d, shot)}");
-      break;
-    }
-    d.present();
+    first = false;
   }
   // the window closed by its own button (no Esc): said too, so a short log says how it ended
   if !ended && !holding && shot == "" {
