@@ -4,9 +4,9 @@ schema_version = 1
 
 [[package]]
 name = "tile_world"
-version = "0.14.4"
-url = "https://github.com/loft-lang/loft-libs-world/releases/download/tile_world-v0.14.4/tile_world-0.14.4.tar.gz"
-sha256 = "fb33787575b5d81a29b0cd8b77b5b85bf90e2e0ae530291be1f1c82082858d9a"
+version = "0.14.5"
+url = "https://github.com/loft-lang/loft-libs-world/releases/download/tile_world-v0.14.5/tile_world-0.14.5.tar.gz"
+sha256 = "b37d623fc21d0246685615d93f0bb76bd88ad44dd421622555e35ed1c4116436"
 source = "registry"
 
 [[package]]
@@ -41,17 +41,17 @@ deps = ["hex_draw", "hex_field", "hex_form"]
 
 [[package]]
 name = "hex_draw"
-version = "0.1.14"
-url = "https://github.com/loft-lang/loft-libs-world/releases/download/hex_draw-v0.1.14/hex_draw-0.1.14.tar.gz"
-sha256 = "0e36e96ed3c807e1fef2dac8adc738b21b3748d7de0b4b74fa7786ec2842d982"
+version = "0.1.16"
+url = "https://github.com/loft-lang/loft-libs-world/releases/download/hex_draw-v0.1.16/hex_draw-0.1.16.tar.gz"
+sha256 = "7c04bce5579b5c323d51560cb4c26b553635addc90502fa537b6ba7865cd9e4c"
 source = "registry"
 deps = ["hex_edge", "hex_field", "hex_form", "hex_grid", "hex_roof", "hex_way"]
 
 [[package]]
 name = "hex_roof"
-version = "0.1.14"
-url = "https://github.com/loft-lang/loft-libs-world/releases/download/hex_roof-v0.1.14/hex_roof-0.1.14.tar.gz"
-sha256 = "f2e6c4fb8a61a0de9c40fa97cf26aaeff88836b5d8a75a0d35a6daf2e39f4d00"
+version = "0.1.15"
+url = "https://github.com/loft-lang/loft-libs-world/releases/download/hex_roof-v0.1.15/hex_roof-0.1.15.tar.gz"
+sha256 = "c4b0e0423474362b16345ddd92a53cf0694ce380a04a67e50ece4c5e4c71602a"
 source = "registry"
 deps = ["hex_field", "hex_way"]
 
@@ -65,9 +65,9 @@ deps = ["hex_edge", "hex_field"]
 
 [[package]]
 name = "hex_edge"
-version = "0.2.13"
-url = "https://github.com/loft-lang/loft-libs-world/releases/download/hex_edge-v0.2.13/hex_edge-0.2.13.tar.gz"
-sha256 = "f8274cbbd31d0b9b857fcfb9d51d51c63dc5479b8579f0e42a001c0e7d95f296"
+version = "0.2.14"
+url = "https://github.com/loft-lang/loft-libs-world/releases/download/hex_edge-v0.2.14/hex_edge-0.2.14.tar.gz"
+sha256 = "d685ba83e4ccff375d73f372d9a23fb87ab7b499291bdeb6b65829caef833ebf"
 source = "registry"
 deps = ["hex_field"]
 
@@ -81,9 +81,9 @@ deps = ["hex_draw", "hex_edge", "hex_field", "hex_place", "hex_roof"]
 
 [[package]]
 name = "hex_shape"
-version = "0.1.12"
-url = "https://github.com/loft-lang/loft-libs-world/releases/download/hex_shape-v0.1.12/hex_shape-0.1.12.tar.gz"
-sha256 = "f1c8b14753251d374595c3fa4ccb557856d91432adf96e81e85d1fbf676ccde8"
+version = "0.1.13"
+url = "https://github.com/loft-lang/loft-libs-world/releases/download/hex_shape-v0.1.13/hex_shape-0.1.13.tar.gz"
+sha256 = "1dc4a3e8397710bd141f85cc4bc00f7596582a3ebe7696f2201d7c4fb421a8f9"
 source = "registry"
 deps = ["hex_field", "hex_form", "hex_grid"]
 
@@ -112,9 +112,9 @@ deps = ["glb", "gpu", "gpu_gl", "gpu_host", "imaging", "mesh3d"]
 
 [[package]]
 name = "glb"
-version = "0.1.12"
-url = "https://github.com/loft-lang/loft-libs-assets/releases/download/glb-v0.1.12/glb-0.1.12.tar.gz"
-sha256 = "fb3b3abc430ba13fe5038d255f1cc8e447deaa4894bf3b012315533c7eb9e978"
+version = "0.1.13"
+url = "https://github.com/loft-lang/loft-libs-assets/releases/download/glb-v0.1.13/glb-0.1.13.tar.gz"
+sha256 = "7202ef399d68d86af243bdc54fef5a615cf9e3287f7c7c3d65fba61c4da86af6"
 source = "registry"
 deps = ["mesh3d"]
 
@@ -226,8 +226,8 @@ deps = ["web"]
 
 [[package]]
 name = "gpu_paint"
-version = "0.2.6"
-url = "https://github.com/loft-lang/loft-libs-graphics/releases/download/gpu_paint-v0.2.6/gpu_paint-0.2.6.tar.gz"
-sha256 = "d1b62b45e5f902b2d32f8dedee29a1712e837781bf97cb6583458d1da2ca4013"
+version = "0.2.7"
+url = "https://github.com/loft-lang/loft-libs-graphics/releases/download/gpu_paint-v0.2.7/gpu_paint-0.2.7.tar.gz"
+sha256 = "6c0adf29223ee514c3c02595fe11fe35e2b18a9785f011e8c7a67cbb09d302f7"
 source = "registry"
 deps = ["gpu"]

@@ -1,5 +1,5 @@
-# hex_draw 0.1.13 — public API surface
-# generated from /Users/Jurjen/.loft/registry/hex_draw-0.1.13
+# hex_draw 0.1.16 — public API surface
+# generated from /home/jurjens/.loft/registry/hex_draw-0.1.16
 # use it with: use hex_draw::*;
 
 ## src/balustrade.loft
@@ -578,6 +578,8 @@ pub use details::*
 
 pub use shell::*
 
+pub use rings::*
+
 pub use balustrade::*
 
 pub use spiral::*
@@ -639,21 +641,21 @@ pub fn surface_of(p: Plan, cells: HexSet, side: integer) -> WallSurface
 // run's length and carries no claim.
 // 
 // Example: @HXD-002
-pub fn surface_heading(w: WallSurface) -> integer
+pub fn surface_heading(w: const WallSurface) -> integer
 
 // Does this surface run along one of the exact headings?  An inexact one is still drawable
 // but cannot be reasoned about on the lattice, so ask before treating it as integer.
-pub fn surface_is_exact(w: WallSurface) -> boolean
+pub fn surface_is_exact(w: const WallSurface) -> boolean
 
 // World position of the mean, and the unit perpendicular to the mean direction.
-pub fn surface_mean_x(w: WallSurface) -> float
+pub fn surface_mean_x(w: const WallSurface) -> float
 
 // The surface's mean point in world y — the companion of `surface_mean_x`, and where a
 // label or a normal is anchored.
-pub fn surface_mean_y(w: WallSurface) -> float
+pub fn surface_mean_y(w: const WallSurface) -> float
 
 // The surface's direction as a unit vector in world units ((0, 0) for a surface of no edges).
-pub fn surface_dir(w: WallSurface) -> (float, float)
+pub fn surface_dir(w: const WallSurface) -> (float, float)
 
 // The perpendicular extent of the run's CORNERS about the mean line — the band of §6.2.
 // 
@@ -868,10 +870,82 @@ pub fn grow_ring(src: HexSet, dst: HexSet)
 // Example: @HXD-007
 pub fn draw_roof(p: Plan, cells: HexSet, hz: Heights, eave: float, pitch: float, hip_steps: integer)
 
+## src/rings.loft
+
+// Lengths within this part of the sizes involved are one, and angles within it (radians) are one:
+// float noise at 32 bits is a ten-millionth (hex_roof's `ROOF_NEAR` the same).  Where a line touches
+// a ring, noise in its offset becomes a chord of its square root — a millionth of a metre a
+// millimetre — so a touch is decided to it.
+pub const RING_NEAR = 0.000001
+
+// A circle on the plan: its centre and radius.
+pub struct Ring {
+  rg_x: float,
+  rg_y: float,
+  rg_r: float,
+}
+
+// The corners of ring `rg` at the angles an arc's wall breaks at (`hex_edge::ARC_PIECES` a turn,
+// the first at angle 0): a floor or a roof in a round wall meets its face exactly.
+pub fn ring_corners(rg: const Ring) -> (vector<float>, vector<float>)
+
+// @FR-HD-Rings: a wall between rings runs on the headings, every 30°, or every 15° asked for
+// Whether `deg` is a heading a straight wall between rings may run at: a multiple of `step`
+// degrees, where `step` is 30 (the lattice's twelve headings) or 15 (the twenty-four); any other
+// step admits none.
+pub fn ring_heading_ok(deg: float, step: float = 30.0) -> boolean
+
+// The outward normal of a wall running at heading `deg` (degrees anticlockwise from +x), its inside
+// on its left: the heading turned a quarter clockwise.
+pub fn ring_heading_normal(deg: float) -> (float, float)
+
+// Where the line n·p = k crosses ring `rg`, the line run along its heading (n turned a quarter
+// anticlockwise): `leaving` the later crossing, else the earlier — the touching point where the line
+// touches the ring.  The half chord comes from how far the line lies in from touching, `inset`,
+// as inset·(2r − inset), not as r² less the line's distance squared, which near a touch is float
+// noise and its root far more; an inset within `RING_NEAR` of the sizes is a touch.  The line is to reach the
+// ring (`ring_run` and `shell_of_rings` see that it does); one that misses it answers the touching
+// point's foot.
+pub fn ring_crossing(rg: const Ring, n: (float, float), k: float, leaving: boolean) -> (float, float)
+
+// Whether the line n·p = k reaches ring `rg`: it lies no further from the ring's centre than its
+// radius (`RING_NEAR` of the sizes allowed, a touch in float noise reaching it).
+pub fn ring_reaches(rg: const Ring, n: (float, float), k: float) -> boolean
+
+// A straight wall between two rings: its surface (`hex_edge::surf_straight`, down the wall's middle)
+// and its ends along it in `surf_param`'s measure, its + side (the outside) from `rr_out0` to
+// `rr_out1`, its - side from `rr_in0` to `rr_in1` — `hex_edge::wall_quads`' out0, out1, in0, in1.
+// `rr_why` empty when it was made, else what is wrong, and no surface.
+pub struct RingRun {
+  rr_surf: integer,
+  rr_out0: float,
+  rr_out1: float,
+  rr_in0: float,
+  rr_in1: float,
+  rr_why: text,
+}
+
+// @FR-HD-Rings
+// The straight wall `thick` thick from ring `a` to ring `b` along heading `deg` (`ring_heading_ok` at
+// `step`), its outside on its right, its outer face on the line n·p = k (n `ring_heading_normal`):
+// its surface in `sf` and its ends, where its outer face leaves ring a and meets ring b and its
+// inner face does the same on the rings `in_less` smaller — 0 for a wall run into a tower's wall
+// (both faces end on the circle down its middle), the wall's thickness for one mitred to an arc wall
+// as thick (each face ends on its own face of the arc).  Names what is wrong instead: a heading off
+// the headings, a face that misses a ring, or ring b met before ring a is left.
+pub fn ring_run(sf: hex_edge::Surfaces, a: const Ring, b: const Ring, deg: float, k: float, thick: float, in_less: float = 0.0, step: float = 30.0) -> RingRun
+
+// Where a whole ring's seam goes — where its measure along the arc starts and ends, which no opening
+// may cross (`hex_edge::wall_quads`) — given its doors' headings (degrees): opposite its one door, in
+// the middle of the widest gap between two doors in turn, or at 180° with none.  In degrees from
+// -180 to 180.
+pub fn ring_seam(ats: const vector<float>) -> float
+
 ## src/shell.loft
 
 // A building's shell: per wall of its outline (wall i runs from corner i - 1 to corner i), its
-// surface — the line down the wall's middle — and its outward normal; per corner (where wall i
+// surface — the line down the wall's middle, or for an arc wall the circle — and its outward normal
+// (an arc wall's at its middle); per corner (where wall i
 // meets wall i + 1), the walls' outer, inner and middle sides meeting; its walls' thickness.
 pub struct Shell {
   sh_surf: vector<integer>,
@@ -888,6 +962,12 @@ pub struct Shell {
 pub fn shell_of(sf: hex_edge::Surfaces, xs: const vector<float>, ys: const vector<float>, thick: float) -> Shell
 
 // @FR-HD-Shell
+// The shell of a building whose outline (xs, ys), either way round, runs down its walls' middle —
+// a plan drawn on the walls' centre lines, as a town laid out before its walls had a thickness —
+// its walls `thick` thick, half of it each side: `shell_of` on that outline grown by half a wall.
+pub fn shell_of_middle(sf: hex_edge::Surfaces, xs: const vector<float>, ys: const vector<float>, thick: float) -> Shell
+
+// @FR-HD-Shell
 // The shell of the building standing on `cells`: its outline the cells' (`cells_outlines`, the
 // first loop — a building with a court has more, which this does not draw), `unit` the length of
 // a lattice world unit (a hex's corner from its centre; `hex_ground::ground_unit`).
@@ -899,7 +979,8 @@ pub fn shell_walls(sh: const Shell) -> vector<DetailWall>
 
 // Wall i's ends along its surface (`surf_param`'s measure): its outer side from `.0` to `.1`, its
 // inner side from `.2` to `.3`, the outer side running the surface's way — so each end is one mitre
-// with the next wall's.
+// with the next wall's.  An arc wall's ends run anticlockwise round it, the outer end past the start
+// and, where the measure's seam lies between, a turn on.
 pub fn shell_wall_ends(sf: const hex_edge::Surfaces, sh: const Shell, i: integer) -> (float, float, float, float)
 
 // Wall i of the shell from `z.0` up to `z.1` — or, with `tops`, up to them (`shell_roof_tops`) — as
@@ -910,8 +991,40 @@ pub fn shell_wall_quads(q: hex_edge::Quads, sf: const hex_edge::Surfaces, f: con
 // @FR-HD-Shell: a wall rises to the roof over it
 // Where wall i's top runs under the roof `roof_ridge` makes of track `t` (`peak`, `slope`) with its
 // `details`: the roof along the wall's outer face (`hex_roof::roof_ridge_profile`) as (t, z) pairs
-// along the wall's surface, in order — `shell_wall_quads`' `tops`.
+// along the wall's surface, in order — `shell_wall_quads`' `tops`.  None for an arc wall: its top
+// stays level.
 pub fn shell_roof_tops(sf: const hex_edge::Surfaces, sh: const Shell, i: integer, t: const hex_way::Track, peak: float, slope: float, details: const hex_roof::RoofDetails) -> vector<float>
+
+// The shell's outline on one side of its walls: their outer faces (`side` 1), their inner faces (-1)
+// or their middles (0), from the first wall's start round to its corners in turn, and along an arc
+// wall the corners at the angles it breaks at (`hex_edge::ARC_PIECES` a turn), so a floor on it meets
+// the wall's face exactly.  For a shell of straight walls, its corners.
+pub fn shell_outline(sf: const hex_edge::Surfaces, sh: const Shell, side: float) -> (vector<float>, vector<float>)
+
+// A shell round rings (`shell_of_rings`): the shell; per ring, the wall on it and the angles its
+// outer face runs between, anticlockwise (radians, `rs_to` not short of `rs_from`); `rs_why` empty
+// when it was made, else what is wrong, and no walls.
+pub struct RingShell {
+  rs_shell: Shell,
+  rs_arc: vector<integer>,
+  rs_from: vector<float>,
+  rs_to: vector<float>,
+  rs_why: text,
+}
+
+// @FR-HD-Rings: a shell round rings is arcs on them and straight walls on the headings between
+// The shell of a building round the rings `rgs` — each the outer face of the wall on it, anticlockwise
+// round the building — its walls `thick` thick: on each ring an arc, and from ring i to the next the
+// straight walls of `sides[i]`, each on a heading (`ring_heading_ok` at `step`): one heading, its line
+// set `ins[i]` in from touching whichever of the two rings reaches less far out across it, the other
+// standing out past it and met where the line crosses it; or two, the first set in from touching ring i and the second from
+// touching the next, meeting at a corner.  Set in, a line meets its ring at a corner and the ring
+// stands out past it.  The walls in turn: ring 0's arc, side 0's walls, ring 1's arc, …; each wall a
+// shell's as `shell_of` gives, so `shell_wall_quads` draws it with its openings and its inside's
+// material.  Names what is wrong instead: a heading off the headings, two that are parallel, a side
+// set in past its rings, lines that do not meet between their rings, or walls that do not go once
+// round anticlockwise.
+pub fn shell_of_rings(sf: hex_edge::Surfaces, rgs: const vector<Ring>, sides: const vector<vector<float>>, ins: const vector<float>, thick: float, step: float = 30.0) -> RingShell
 
 // --- floors ---
 

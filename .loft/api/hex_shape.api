@@ -1,5 +1,5 @@
-# hex_shape 0.1.12 — public API surface
-# generated from /Users/Jurjen/.loft/registry/hex_shape-0.1.12
+# hex_shape 0.1.13 — public API surface
+# generated from /home/jurjens/.loft/registry/hex_shape-0.1.13
 # use it with: use hex_shape::*;
 
 ## src/hex_shape.loft
@@ -560,9 +560,9 @@ pub fn run_end_dist(d24: integer, a0: integer, b0: integer, p: integer, tx: floa
 pub fn snap_run_d24(a0: integer, b0: integer, tx: float, ty: float) -> integer
 
 // SNAP 2, length part: the legal period count in that direction nearest the target.
-// 0 when nothing legal was found, which the caller must treat as a refusal.
+// 0 when nothing legal was found, which the caller must treat as a refusal.  Decided in whole
+// numbers: of two legal counts exactly as near, the shorter wins.
 // Example: @HXS-008
-// Whole numbers too: of two legal counts exactly as near, the shorter wins.
 pub fn snap_run_p(d24: integer, a0: integer, b0: integer, tx: float, ty: float) -> integer
 
 // The direction in `D` nearest a world angle in degrees.  The inverse of

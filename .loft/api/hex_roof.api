@@ -1,5 +1,5 @@
-# hex_roof 0.1.13 — public API surface
-# generated from /Users/Jurjen/.loft/registry/hex_roof-0.1.13
+# hex_roof 0.1.15 — public API surface
+# generated from /home/jurjens/.loft/registry/hex_roof-0.1.15
 # use it with: use hex_roof::*;
 
 ## src/hex_roof.loft
@@ -208,6 +208,13 @@ pub struct RoofFaces {
   rfc_side: vector<integer>,
 }
 
+// A level plane at height `z`: a flat floor's or roof's fit, which `roof_eval` answers as `z`
+// everywhere and `roof_plane_faces` draws flat.
+pub fn roof_level(z: float) -> RoofFit
+
+// No faces: the holes of a plane that has none (`roof_plane_faces`, `hex_draw::slab_quads`).
+pub fn roof_faces_none() -> RoofFaces
+
 // A gable standing out of a roof's slope over an outer wall: its front in the wall's plane — the
 // wall runs on up into it, one smooth wall — a ridge level at its peak running from in front of the
 // wall back to where the main roof has risen as high, its two slopes down to its own eaves in front
@@ -241,7 +248,8 @@ pub fn roof_detail_add(d: RoofDetails, kind: integer, x: float, y: float, nx: fl
 // The faces of the roof `roof_ridge` draws with track `t`, `peak` high on its ridges and falling
 // `slope` a unit away from them, over the outline `xs`, `ys` (a simple polygon, either way round;
 // grown by however far the roof runs on past the walls).  Every corner is at
-// `peak - slope * track_distance(t, x, y)`; every face is flat.
+// `peak - slope * track_distance(t, x, y)`; every face is flat, and a slope no line crosses is one face
+// (a convex outline is taken whole, as `roof_plane_faces` takes it).
 // 
 // With `details`, the main roof leaves out what a gable's own footprint covers (its gap), and — unless
 // `detail_faces` is false, for a caller that adds each detail's faces itself (`roof_detail_faces`, as
@@ -254,15 +262,33 @@ pub fn roof_ridge_faces(t: const Track, peak: float, slope: float, xs: const vec
 // main roof; segment -1, side `i`.
 pub fn roof_detail_faces(t: const Track, peak: float, slope: float, details: const RoofDetails, i: integer) -> RoofFaces
 
-// @FR-HR-Plane: a plane's faces cover its outline less its holes, every two faces meeting edge to edge
+// A hole's corners off the plane by less than this part of the outline's size still open it.
+pub const ROOF_FLAT = 0.001
+
+// A piece of less area than this part of the outline's size squared is none, and so is a corner's
+// turn (a cross product) of less.
+pub const ROOF_NONE = 0.0000001
+
+// A point nearer an edge than this part of the outline's size lies on it.
+pub const ROOF_NEAR = 0.000001
+
+// @FR-HR-Plane: a plane's faces cover its outline less its holes, each edge open or wholly shared
 // A plane's faces (`fit` a `ROOF_PLANE`, or any fit — its height is `roof_eval`'s) over the outline
 // (`xs`, `ys`, either way round), less every hole lying on it: a floor and its openings — a stair's
-// well, a hatch — or a stair's slope, a roof of a single pitch.  `holes` are faces too, convex, their
-// corners at the plane's height where they open it (a hole elsewhere is another plane's).  The outline
-// is cut by every hole edge's line, so faces either side of a cut meet along whole edges: give the
-// answer to `roof_thickness_faces` and a band closes each hole's sides and the outline, and nothing
-// between two faces.  A convex outline with no hole on it answers itself, one face; segment 0, side 1.
-pub fn roof_plane_faces(fit: RoofFit, xs: const vector<float>, ys: const vector<float>, holes: const RoofFaces = RoofFaces { rfc_n: [], rfc_xyz: [], rfc_seg: [], rfc_side: [] }) -> RoofFaces
+// well, a hatch, the circle a rotor turns in — or a stair's slope, a roof of a single pitch.  `holes`
+// are faces too, convex, their corners at the plane's height where they open it (a hole elsewhere is
+// another plane's).  An outline that turns in is first cut into a few convex pieces — its ears,
+// merged while two that share a side make one convex piece — a corner that turns not at all dropped
+// first.  Each hole is taken from every piece it reaches, side by side: the part of the
+// piece beyond the hole's first side, then of the rest the part beyond its second, and so on, so a
+// hole of n sides cuts a piece into at most n and leaves a piece it misses whole.  A face has a corner
+// wherever its edge passes a hole's corner, so every edge lies along a hole's side or the outline, or
+// on other faces' edges: give the answer to `roof_thickness_faces` and a band closes each hole's sides
+// and the outline, and nothing between two faces.  A convex outline with no hole on it answers itself,
+// one face; segment 0, side 1.  What it judges none — a hole off the plane, a piece of no area, a
+// corner on an edge — is a part of the outline's size, never a length, so it cuts a plane drawn at any
+// scale as it cuts it at full size.
+pub fn roof_plane_faces(fit: RoofFit, xs: const vector<float>, ys: const vector<float>, holes: const RoofFaces = roof_faces_none()) -> RoofFaces
 
 // The segment `roof_thickness_faces` gives a face's underside, and a band along an open edge.
 pub const ROOF_UNDER = -2

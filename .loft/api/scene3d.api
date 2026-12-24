@@ -1,5 +1,5 @@
 # scene3d 0.6.3 — public API surface
-# generated from /Users/Jurjen/.loft/registry/scene3d-0.6.3
+# generated from /home/jurjens/.loft/registry/scene3d-0.6.3
 # use it with: use scene3d::*;
 
 ## src/scene3d.loft

@@ -1,5 +1,5 @@
 # tiles 0.7.2 — public API surface
-# generated from /Users/Jurjen/.loft/registry/tiles-0.7.2
+# generated from /home/jurjens/.loft/registry/tiles-0.7.2
 # use it with: use tiles::*;
 
 ## src/tiles.loft

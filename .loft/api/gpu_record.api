@@ -1,5 +1,5 @@
-# gpu_record 0.3.3 — public API surface
-# generated from /Users/Jurjen/.loft/registry/gpu_record-0.3.3
+# gpu_record 0.3.6 — public API surface
+# generated from /home/jurjens/.loft/registry/gpu_record-0.3.6
 # use it with: use gpu_record::*;
 
 ## src/gpu_record.loft
