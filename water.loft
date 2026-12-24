@@ -260,11 +260,14 @@ pub fn flow(heights: hex_field::Heights, open: hex_field::HexSet, pools: hex_fie
 /// Where a thing that floats, let go on (q, r), is after `steps` hexes of going with the water:
 /// from hex to hex along the water's way while it runs.
 pub fn drift(wa: Water, q: integer, r: integer, steps: integer) -> (integer, integer) {
+  // where the thing is now, starting from where it was let go
+  cq = q;
+  cr = r;
   for _n in 0..steps {
-    if hex_field::label_get(wa.speed, q, r) <= 0 || hex_field::label_get(wa.way, q, r) < 0 { break; }
-    (nq, nr) = step(q, r, hex_field::label_get(wa.way, q, r));
-    q = nq;
-    r = nr;
+    if hex_field::label_get(wa.speed, cq, cr) <= 0 || hex_field::label_get(wa.way, cq, cr) < 0 { break; }
+    (nq, nr) = step(cq, cr, hex_field::label_get(wa.way, cq, cr));
+    cq = nq;
+    cr = nr;
   }
-  (q, r)
+  (cq, cr)
 }

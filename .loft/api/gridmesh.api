@@ -1,5 +1,5 @@
 # gridmesh 0.2.10 — public API surface
-# generated from /Users/Jurjen/.loft/registry/gridmesh-0.2.10
+# generated from /home/jurjens/.loft/registry/gridmesh-0.2.10
 # use it with: use gridmesh::*;
 
 ## src/gridmesh.loft

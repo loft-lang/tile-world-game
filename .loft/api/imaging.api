@@ -1,5 +1,5 @@
 # imaging 0.5.7 — public API surface
-# generated from /Users/Jurjen/.loft/registry/imaging-0.5.7
+# generated from /home/jurjens/.loft/registry/imaging-0.5.7
 # use it with: use imaging::*;
 
 ## src/imaging.loft

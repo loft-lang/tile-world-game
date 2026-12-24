@@ -1,5 +1,5 @@
-# tile_world 0.14.3 — public API surface
-# generated from /Users/Jurjen/.loft/registry/tile_world-0.14.3
+# tile_world 0.14.5 — public API surface
+# generated from /home/jurjens/.loft/registry/tile_world-0.14.5
 # use it with: use tile_world::*;
 
 ## src/tile_world.loft
@@ -328,3 +328,16 @@ pub fn turned(s: const World, turn: integer, flip: boolean = false) -> World
 // edges with it.
 // Example: @TLW-002
 pub fn lay(w: World, from: const World, x: integer, y: integer, z: integer)
+
+// Lay cell (sx, sy, sz) of stamp `from` on `w` at (x, y, z), mirrored east to west (`flip`) and
+// then turned clockwise `turn` quarters: `lay`'s rule for one cell, for a caller that lists a
+// stamp's cells once and lays them where it likes — a part tried in many places, a part with a row
+// repeated.  The edges the cell holds are written on their turned sides (`turned_side`); a cell the
+// stamp set replaces the cell there — its terrain, rise, slant looking the turned way
+// (`turned_slant`) and ceiling — and its stack (`lay_stack`).  Whether the cell was set.
+pub fn lay_cell(w: World, from: const World, sx: integer, sy: integer, sz: integer, x: integer, y: integer, z: integer, turn: integer = 0, flip: boolean = false) -> boolean
+
+// The stack of (x, y, z) in `w` made the stack of cell (sx, sy, sz) of stamp `from`: what lay
+// there is gone, the stamp's things are placed in their order (none when it has none).  `lay`
+// does this for every cell it sets and every cell it holds things on.
+pub fn lay_stack(w: World, from: const World, sx: integer, sy: integer, sz: integer, x: integer, y: integer, z: integer)

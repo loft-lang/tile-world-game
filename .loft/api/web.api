@@ -1,5 +1,5 @@
 # web 0.5.0 — public API surface
-# generated from /Users/Jurjen/.loft/registry/web-0.5.0
+# generated from /home/jurjens/.loft/registry/web-0.5.0
 # use it with: use web::*;
 
 ## src/web.loft

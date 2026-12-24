@@ -1,5 +1,5 @@
 # gpu 0.6.1 — public API surface
-# generated from /Users/Jurjen/.loft/registry/gpu-0.6.1
+# generated from /home/jurjens/.loft/registry/gpu-0.6.1
 # use it with: use gpu::*;
 
 ## src/gpu.loft

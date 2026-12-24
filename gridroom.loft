@@ -441,25 +441,31 @@ pub fn reached(rm: Room, x: integer, y: integer, z: integer, gx: integer, gy: in
 /// wall, are what make it answer false (owner, 2026-11-16).
 pub fn one_hand(rm: Room, x: integer, y: integer, z: integer, dx: integer, dy: integer,
                 gx: integer, gy: integer, gz: integer, left: boolean) -> boolean {
+  // the walker: where it stands and the way it faces, starting from the parameters
+  wx = x;
+  wy = y;
+  wz = z;
+  wdx = dx;
+  wdy = dy;
   seen: vector<integer> = [];
   for _n in 0..16 * rm.w * rm.h * 4 {
-    if x == gx && y == gy && z == gz { return true; }
-    key = (((z + 8) * 64 + y) * 64 + x) * 4 + (if dx > 0 { 0 } else if dy < 0 { 1 } else if dx < 0 { 2 } else { 3 });
+    if wx == gx && wy == gy && wz == gz { return true; }
+    key = (((wz + 8) * 64 + wy) * 64 + wx) * 4 + (if wdx > 0 { 0 } else if wdy < 0 { 1 } else if wdx < 0 { 2 } else { 3 });
     if seen.contains(key) { return false; }
     seen += [key];
     // the hand's side, straight on, the other side, back (a tile's y runs south)
-    hand = if left { (dy, -dx) } else { (-dy, dx) };
+    hand = if left { (wdy, -wdx) } else { (-wdy, wdx) };
     moved = false;
-    for s in [hand, (dx, dy), (-hand.0, -hand.1), (-dx, -dy)] {
+    for s in [hand, (wdx, wdy), (-hand.0, -hand.1), (-wdx, -wdy)] {
       if moved { continue; }
-      n = walk_from(rm, x, y, z, s.0, s.1);
+      n = walk_from(rm, wx, wy, wz, s.0, s.1);
       if !n.0 { continue; }
       moved = true;
-      x = n.1;
-      y = n.2;
-      z = n.3;
-      dx = s.0;
-      dy = s.1;
+      wx = n.1;
+      wy = n.2;
+      wz = n.3;
+      wdx = s.0;
+      wdy = s.1;
     }
     if !moved { return false; }
   }
@@ -705,14 +711,14 @@ pub fn push_in_room(g: Ground, rm: Room, x: integer, y: integer, dx: integer, dy
 }
 
 // @FR-RG-Twelve, @FR-RG-Aside, @FR-RG-Through: twelve ways; not full, aside; in through an opening
-/// Push the thing on hex (q, r) along heading `h` of the twelve.
+/// Push the thing on hex (q, r) along `heading`, one of the twelve.
 ///
 /// An even heading: to the neighbour, when it is free and no fence stands between.  An odd one:
 /// between two hexes through to the next full hex, when that is free and no fence stands on the
 /// edge it runs along; else aside into one of the two, the side the place prefers first.  Into a
 /// room only from the hex outside an opening, straight in, onto the opening's tile.
-pub fn push_on_ground(g: Ground, rm: Room, q: integer, r: integer, h: integer) -> Move {
-  h = hex_form::head_norm(h);
+pub fn push_on_ground(g: Ground, rm: Room, q: integer, r: integer, heading: integer) -> Move {
+  h = hex_form::head_norm(heading);
   if hex_field::label_get(g.things, q, r) == 0 { return Move { how: BLOCKED, q: q, r: r }; }
   // in through an opening
   for o in rm.openings {

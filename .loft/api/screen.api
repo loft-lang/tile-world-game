@@ -1,5 +1,5 @@
 # screen 0.2.2 — public API surface
-# generated from /Users/Jurjen/.loft/registry/screen-0.2.2
+# generated from /home/jurjens/.loft/registry/screen-0.2.2
 # use it with: use screen::*;
 
 ## src/screen.loft

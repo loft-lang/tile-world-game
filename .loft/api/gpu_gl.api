@@ -1,5 +1,5 @@
-# gpu_gl 0.3.9 — public API surface
-# generated from /Users/Jurjen/.loft/registry/gpu_gl-0.3.9
+# gpu_gl 0.3.10 — public API surface
+# generated from /home/jurjens/.loft/registry/gpu_gl-0.3.10
 # use it with: use gpu_gl::*;
 
 ## src/gpu_gl.loft

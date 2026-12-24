@@ -1,5 +1,5 @@
-# server 0.8.1 — public API surface
-# generated from /Users/Jurjen/.loft/registry/server-0.8.1
+# server 0.8.2 — public API surface
+# generated from /home/jurjens/.loft/registry/server-0.8.2
 # use it with: use server::*;
 
 ## src/server.loft
