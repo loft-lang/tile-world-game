@@ -1063,7 +1063,8 @@ fn hex_build(v: View3D, gl: Gl, g: const game::Game) {
     out = hex_chunk_faces(v, g, s, inp.cell_ixs, inp.key.ck, kinds, false);
     gk = gridmesh::group_of(inp.key.cx, inp.key.cy, HEX_GROUP).gk;
     v.hex_chunks[inp.key.ck] = null;
-    v.hex_chunks += [HexChunk { ck: inp.key.ck, gk: gk, verts: vertices(v, gl, out) }];
+    chunk_verts = vertices(v, gl, out);
+    v.hex_chunks += [HexChunk { ck: inp.key.ck, gk: gk, verts: chunk_verts }];
     seen = false;
     for d in dirty { if d == gk { seen = true; } }
     if !seen { dirty += [gk]; }
