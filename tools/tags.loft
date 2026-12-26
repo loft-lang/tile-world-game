@@ -93,7 +93,7 @@ pub fn anchors_in(line: text) -> vector<text> {
     for f in families() { if piece.starts_with(f.prefix.to_lowercase() + "-") { family = true; } }
     if !family { continue; }
     end = piece.find("\"") ?? -1;
-    if end > 0 { out += [piece.char_slice(0, end)]; }
+    if end > 0 { out += [piece[0..end]]; }
   }
   out
 }
