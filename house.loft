@@ -222,7 +222,7 @@ fn inside(xs: const vector<float>, ys: const vector<float>, x: float, y: float) 
     if (yi > y) != (yj > y) {
       xi = xs[i] ?? 0.0;
       xj = xs[j] ?? 0.0;
-      if x < (xj - xi) * (y - yi) / (yj - yi) + xi ?? x { hit = !hit; }
+      if x < ((xj - xi) * (y - yi) / (yj - yi) + xi ?? x) { hit = !hit; }
     }
   }
   hit

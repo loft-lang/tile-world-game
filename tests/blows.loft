@@ -21,7 +21,7 @@ fn ring(n: integer) -> rules::Level {
 
 fn hp(w: const rules::Level) -> integer {
   e = w.enemies[0];
-  if !e { return 0; }
+  if e == null { return 0; }
   e.hp
 }
 

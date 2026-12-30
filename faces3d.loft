@@ -906,7 +906,7 @@ fn block_house(g: const game::Game, w: const rules::Level, b: const Blocks, out:
     while block_part(g, w, b, x0 - 1, rows.1, z) != 0 { x0 -= 1; }
     while block_part(g, w, b, x1 + 1, rows.1, z) != 0 { x1 += 1; }
     first = g.file.doors[0];
-    if b.lib == 2 || (first && first.x >= x0 && first.x <= x1 && first.y >= rows.0 && first.y <= rows.1 && first.z == z) {
+    if b.lib == 2 || (first != null && first.x >= x0 && first.x <= x1 && first.y >= rows.0 && first.y <= rows.1 && first.z == z) {
       lib_house(g, w, b, out, x, y, z, sh, (x0, rows.0, x1, rows.1), rows.2 == 2);
       return true;
     }
